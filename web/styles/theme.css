@@ -431,9 +431,20 @@ body > nav {
   color: var(--text-main);
   text-decoration: none;
   letter-spacing: -0.01em;
+  min-inline-size: 0;
+}
+
+/* The bar is one line high: a long name is cut short with an ellipsis, and the
+   mark and the controls keep their room. */
+.brand > :first-child { flex-shrink: 0; }
+.brand > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nav-right {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   /* The toggles sit 4px apart. */
