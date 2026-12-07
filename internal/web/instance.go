@@ -42,11 +42,40 @@ var accentPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // only in the browser, where a bound is a suggestion.
 const maxInstanceNameLength = 60
 
+// instanceView is what a page asks for on arrival: how the installation looks,
+// and the foot it ends with.
+type instanceView struct {
+	instanceSettings
+	Foot landing.Settings `json:"foot"`
+}
+
+// foot is the front page's footer as this visitor may follow it, without the
+// rest of the page's settings.
+func (s *Server) foot(r *http.Request) (landing.Settings, error) {
+	stored, err := s.settings().Get(settings.LandingLayout)
+	if err != nil {
+		return landing.Settings{}, err
+	}
+	page, err := landing.Parse(stored)
+	if err != nil {
+		slog.Error("the stored front page could not be read", "error", err)
+		page = landing.Default()
+	}
+	seen := s.withoutUnreadableRoadmapLinks(r, landing.Page{Settings: page.Settings}).Settings
+	return landing.Settings{
+		Footer:           seen.Footer,
+		FooterText:       seen.FooterText,
+		FooterHideBrand:  seen.FooterHideBrand,
+		FooterHideCredit: seen.FooterHideCredit,
+	}, nil
+}
+
 // handleGetInstance answers what this installation calls itself.
 //
-// Readable by anybody, because the name, the mark and the colour are on every
-// public page anyway — a visitor who could not read them would be shown a page
-// wearing somebody else's branding. Only changing them is the administrator's.
+// Readable by anybody, because the name, the mark, the colour and the foot are
+// on every public page anyway — a visitor who could not read them would be shown
+// a page wearing somebody else's branding. Only changing them is the
+// administrator's.
 func (s *Server) handleGetInstance(w http.ResponseWriter, r *http.Request) {
 	store := s.settings()
 	name, err := store.Get(settings.InstanceName)
@@ -64,7 +93,12 @@ func (s *Server) handleGetInstance(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
-	writeJSON(w, http.StatusOK, instanceSettings{Name: name, Logo: logo, Accent: accent})
+	foot, err := s.foot(r)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	writeJSON(w, http.StatusOK, instanceView{instanceSettings{Name: name, Logo: logo, Accent: accent}, foot})
 }
 
 // handleSetInstance changes it.

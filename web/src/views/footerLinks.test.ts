@@ -34,3 +34,15 @@ test("every screen outside the panel ends with it, and the panel does not", () =
   expect(main).toContain('drawFoot(location.pathname === "/" ? "" : landingViews.pageFooter(');
   expect(main).toContain('drawFoot("");');
 });
+
+// The server allows so many requests a minute from one address, so the foot
+// travels with what every page already asks for.
+test("the foot costs a page no request of its own", () => {
+  const main = readFileSync(new URL("../main.ts", import.meta.url), "utf8");
+  const start = main.indexOf("async function loadInstance(");
+  const body = main.slice(start, main.indexOf("\n}", start));
+  expect(start).toBeGreaterThan(0);
+  expect(body).toContain("instance.foot");
+  expect(body).not.toContain("fetchLanding");
+  expect(body).not.toContain("/api/landing");
+});

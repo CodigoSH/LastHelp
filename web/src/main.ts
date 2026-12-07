@@ -413,9 +413,10 @@ async function stopEditing(redraw = true): Promise<void> {
   editor = null;
   landingEditing = false;
   await leaving?.stop();
-  if (!redraw) return;
+  // Read again even when going elsewhere: the next page ends with the foot that
+  // may just have been edited.
   await fetchLanding();
-  drawLanding();
+  if (redraw) drawLanding();
 }
 
 /**
@@ -636,11 +637,11 @@ async function loadInstance(): Promise<void> {
   if (instanceLoaded) return;
   instanceLoaded = true;
   const instance = await api
-    .get<{ name: string; logo: string; accent: string }>("/api/instance")
+    .get<{ name: string; logo: string; accent: string; foot?: landingViews.LandingPage["settings"] }>("/api/instance")
     .catch(() => null);
-  // The front page's settings carry the foot every other page ends with.
-  await fetchLanding();
   if (!instance) return;
+  // The foot every page outside the front one ends with comes along.
+  landing = { ...landing, settings: instance.foot ?? {} };
   instanceName = instance.name;
   instanceLogo = instance.logo;
   instanceAccent = instance.accent;
@@ -4486,9 +4487,12 @@ async function showNotifications(): Promise<void> {
 /** The name, the logo and the accent of this installation. */
 async function showPersonalization(): Promise<void> {
   if (!(await requireAdministrator())) return;
-  const instance = (await api
+  const answer = await api
     .get<{ name: string; logo: string; accent: string }>("/api/instance")
-    .catch(() => null)) ?? { name: "", logo: "", accent: "" };
+    .catch(() => null);
+  // Only what this screen saves: sending the foot back would eat into the room
+  // the request leaves for a logo.
+  const instance = { name: answer?.name ?? "", logo: answer?.logo ?? "", accent: answer?.accent ?? "" };
 
   await showInShell(views.personalizationScreen(instance, text), "/panel/personalization");
 
