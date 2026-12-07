@@ -506,7 +506,7 @@ async function main() {
     ctx.fillStyle = "#1e88e5"; ctx.fillRect(0, 0, 300, 300);
     ctx.fillStyle = "#ffffff"; ctx.fillRect(90, 90, 120, 120);
     const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
-    const input = document.querySelector("#icon-file");
+    const input = document.querySelector("form.repo-settings [data-icon-file]");
     const dt = new DataTransfer();
     dt.items.add(new File([blob], "atlas.png", { type: "image/png" }));
     input.files = dt.files;

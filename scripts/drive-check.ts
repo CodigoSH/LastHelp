@@ -277,13 +277,17 @@ async function main() {
       // it was written for the wizard and copied nowhere.
       oldButtons: [...document.querySelectorAll("button")]
         .filter(b => /Elige|Choose|Quitar|Remove/.test(b.textContent)).length,
+      // No sentence under any box: the one thing this step explains, the
+      // password rule, waits behind the "i" beside its name.
       hints: document.querySelectorAll(".wizard-card .hint").length,
+      tips: [...document.querySelectorAll(".wizard-card [data-tip] .tip-text")].map(t => t.id),
       lead: !!document.querySelector(".wizard-head .lead"),
     };
   `);
   check(
     "the picture is one control, with no furniture around it",
-    picture.pick && picture.badge && !picture.inputInside && picture.hints === 1 && picture.oldButtons === 0,
+    picture.pick && picture.badge && !picture.inputInside && picture.hints === 0 &&
+      JSON.stringify(picture.tips) === JSON.stringify(["password-help"]) && picture.oldButtons === 0,
     JSON.stringify(picture),
   );
   check("and the step does not introduce itself", picture.lead === false);
@@ -1042,10 +1046,13 @@ async function main() {
       })(),
       eye: !!document.querySelector(".pw-toggle"),
       navLink: !!document.querySelector("body > nav a[href='/sign-in']"),
-      lead: !!document.querySelector(".signin-head .lead"),
+      // The password form's own head: the second step's form sits hidden beside
+      // it and does introduce itself.
+      lead: !!document.querySelector("form.auth .signin-head .lead"),
+      head: !!document.querySelector("form.auth .signin-head"),
     };
   `);
-  check("the sign-in page says its one word once", signIn.times === 1 && !signIn.navLink && !signIn.lead,
+  check("the sign-in page says its one word once", signIn.times === 1 && !signIn.navLink && signIn.head && !signIn.lead,
     JSON.stringify(signIn));
   check("and carries the mark, bare, and an eye on the password", signIn.mark && signIn.eye, JSON.stringify(signIn));
 
@@ -1067,16 +1074,20 @@ async function main() {
   );
 
   // 11b. About, which is the page somebody keeping a server running opens:
-  //      the machine's health, each fact a number, and how full the disk is
-  //      as a bar that is an attribute rather than a style.
-  await goTo("/panel/about", ".about-stat");
+  //      the machine's health behind one button, each fact with its value, and
+  //      how full the disk is as a bar that is an attribute rather than a style.
+  await goTo("/panel/about", ".about-server-button");
+  await evaluate(`document.querySelector(".about-server-button").click();`);
+  await sleep(500);
   const about = await evaluate(`
-    const tiles = [...document.querySelectorAll(".about-stat")];
-    const meter = document.querySelector(".about-meter");
+    const dialog = document.querySelector("#server-modal");
+    const rows = [...(dialog?.querySelectorAll(".about-kv") ?? [])];
+    const meter = dialog?.querySelector(".about-meter");
     const r = meter?.getBoundingClientRect();
     return {
-      tiles: tiles.length,
-      values: tiles.map(t => t.querySelector(".about-stat-value")?.textContent?.trim() ?? ""),
+      open: dialog?.open === true,
+      rows: rows.length,
+      values: rows.map(r => r.querySelector(".about-v")?.textContent?.trim() ?? ""),
       meter: meter ? { value: meter.value, max: meter.max, ancho: Math.round(r.width), alto: Math.round(r.height) } : null,
       links: [...document.querySelectorAll(".about-links a")].map(a => a.getAttribute("href")),
       // Under the version, nothing about the build: the platform and the
@@ -1089,10 +1100,10 @@ async function main() {
         (document.querySelector(".about-logo")?.getBoundingClientRect().bottom ?? 0)),
     };
   `);
-  check("About reports the state of the server", about.tiles >= 4, `${about.tiles} tiles`);
+  check("About reports the state of the server", about.open && about.rows >= 4, `open=${about.open}, ${about.rows} rows`);
   check(
-    "and every tile has a number to report",
-    about.values.every((v: string) => v.length > 0),
+    "and every row has a value to report",
+    about.values.every((v: string) => v.length > 0 && v !== "—"),
     JSON.stringify(about.values),
   );
   check(
@@ -1108,6 +1119,7 @@ async function main() {
       about.plataforma === false,
     JSON.stringify({ meter: about.meter, links: about.links, bajoElLogo: about.bajoElLogo, plataforma: about.plataforma }),
   );
+  await evaluate(`document.querySelector("#server-modal [data-close]").click();`);
 
   // 11c. The panel on a phone: its menu is a strip across the top that scrolls
   //      sideways, every link on the one line. The links live inside a <nav>
@@ -1128,14 +1140,17 @@ async function main() {
       enlaces: fila.length,
       alturas: Math.max(...tops) - Math.min(...tops),
       franja: Math.round(side.getBoundingClientRect().height),
-      salirEnUnaLinea: salir ? salir.height < 40 : false,
+      // Only its icon, in a box of the 44px a finger hits reliably, and no
+      // taller than that: a word broken over two lines made it grow.
+      salirSoloIcono: salir ? salir.width >= 44 && salir.height >= 44 && salir.height <= 48 &&
+        getComputedStyle(side.querySelector(".side-foot .link span")).display === "none" : false,
       desplazaDeLado: side.scrollWidth > side.clientWidth,
     };
   `);
   await page.send("Emulation.clearDeviceMetricsOverride", {});
   check(
     "on a phone the panel's menu is one strip across the top, every link on the one line",
-    franja.enlaces >= 8 && franja.alturas <= 4 && franja.franja < 80 && franja.salirEnUnaLinea === true,
+    franja.enlaces >= 8 && franja.alturas <= 4 && franja.franja < 80 && franja.salirSoloIcono === true,
     JSON.stringify(franja),
   );
 
@@ -3625,12 +3640,14 @@ async function main() {
     await esperar(1300);
     const fuera = rol("ana");
 
+    document.querySelector('[data-open-modal="member-add-modal"]').click();
+    await esperar(500);
     const f = document.querySelector("form.member-add");
     const opciones = [...f.querySelectorAll("#member-role option")].map(o => o.value);
     // Who and which role, on one line: two short choices of one sentence.
     const quien = f.querySelector("#member-who").getBoundingClientRect();
     const cual = f.querySelector("#member-role").getBoundingClientRect();
-    const unaLinea = Math.abs(quien.top - cual.top) < 2 && (cual.left > quien.right || quien.left > cual.right);
+    const unaLinea = quien.width > 0 && Math.abs(quien.top - cual.top) < 2 && (cual.left > quien.right || quien.left > cual.right);
     f.querySelector("#member-who").value = "ana";
     f.querySelector("#member-role").value = "repo:lastboard";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
@@ -3673,7 +3690,7 @@ async function main() {
     return {
       donde: location.pathname,
       tarjetas: document.querySelectorAll(".admin-main .settings-card").length,
-      orden: ["[data-repo-review]", "form.repo-settings", ".settings-list.team", "form.channel", "[data-delete-repo]"]
+      orden: ["[data-repo-review]", "form.repo-settings", "[data-add-question]", ".settings-list.team", "form.channel", "[data-delete-repo]"]
         .map(tarjeta),
       alex: rol("alex"),
       ana: rol("ana"),
@@ -3682,9 +3699,9 @@ async function main() {
     };
   `);
   check(
-    "a repository's row opens its page, with its settings, its team, its channel and its danger zone",
+    "a repository's row opens its page, with its settings, its questions, its team, its channel and its danger zone",
     pagina.donde === "/panel/codigosh/repos/lastboard" &&
-      pagina.tarjetas === 5 && JSON.stringify(pagina.orden) === "[0,1,2,3,4]" &&
+      pagina.tarjetas === 6 && JSON.stringify(pagina.orden) === "[0,1,2,3,4,5]" &&
       pagina.alex === "owner" && pagina.ana === "collaborator" &&
       pagina.quitarAna === true && pagina.quitarAlex === false,
     JSON.stringify(pagina),
