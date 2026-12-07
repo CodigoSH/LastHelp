@@ -10,6 +10,12 @@ file with the stable that carries them.
 
 1.0.0 is the first stable release, so its entry describes the whole product
 rather than a change from an earlier version.
+## [1.4.2] - 2026-12-07
+
+### Fixed
+- **A footer too narrow for one line** is now a centred stack, with the name, the text, the links and the credit each on their own line. A wide screen looks as before.
+- **A long name in the top bar** stays on one line and is cut short with an ellipsis, instead of breaking over several lines and running out of the bar.
+
 ## [1.4.1] - 2026-12-07
 
 ### Changed
