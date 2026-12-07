@@ -28,8 +28,7 @@ jobs:
     # See ci.yml: the label lands on a 2021 Debian image by default. Pinned so
     # what the release is built and published on is a decision in the diff.
     container: node:24-trixie
-    # Without cgo, like ci.yml and like what is published: Go keeps a build cache
-    # per setting, so the tests here reuse what ci.yml compiled.
+    # Without cgo, like ci.yml and like what is published.
     env:
       CGO_ENABLED: "0"
     steps:
@@ -37,11 +36,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The same cache as ci.yml, key and all, so a release starts from the
-      # compiled dependency graph that the last push to main left behind instead
-      # of building SQLite again, twice, for the reproducibility check below.
-      # setup-go's own cache stays off: it saves under a key written with a
-      # capital "Linux" and looks for one with a lower case "linux", so it never hits.
+      # setup-go's own cache stays off: it saves under a key written with a capital
+      # "Linux" and looks for one with a lower case "linux", so it never hits. The
+      # cache below has a key written here, in full.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         id: setup-go
         with:
@@ -54,14 +51,17 @@ jobs:
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
           echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
+      # Its own entry, not ci.yml's: these builds are cross-compiled with -trimpath,
+      # and Go keeps a separate object for each setting. Under ci.yml's key a hit
+      # saved nothing, so they were compiled again on every release.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ steps.gocache.outputs.build }}
             ${{ steps.gocache.outputs.mod }}
-          key: go-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          key: go-release-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}
           restore-keys: |
-            go-${{ steps.setup-go.outputs.go-version }}-
+            go-release-${{ steps.setup-go.outputs.go-version }}-
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -166,15 +166,25 @@ jobs:
           # Retry transient gateway errors (e.g. 504) on external downloads.
           CURL="curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30"
 
+          # Both run with the Docker socket and the registry token in reach, so
+          # each is checked against a fixed sum before it is unpacked or run. A
+          # new version needs its new sum here, or this step fails. Buildx
+          # publishes its sums (checksums.txt on the release); Docker publishes
+          # none for the static archive, so that one is the sum of the file as
+          # it was when the version was pinned.
+
           # Docker CLI static binary (pinned, no apt/systemd deps)
           $CURL "https://download.docker.com/linux/static/stable/x86_64/docker-29.9.2.tgz" \
-            | tar xz --strip-components=1 -C /usr/local/bin docker/docker
+            -o /tmp/docker-cli.tgz
+          echo "9ac225999fd5e863f7694c728ef23d480616b1e5639328fa309befd4243d69eb  /tmp/docker-cli.tgz" | sha256sum -c -
+          tar xzf /tmp/docker-cli.tgz --strip-components=1 -C /usr/local/bin docker/docker
 
           # Buildx plugin (pinned)
           mkdir -p /usr/lib/docker/cli-plugins
           $CURL "https://github.com/docker/buildx/releases/download/v0.38.1/buildx-v0.38.1.linux-amd64" \
-            -o /usr/lib/docker/cli-plugins/docker-buildx
-          chmod +x /usr/lib/docker/cli-plugins/docker-buildx
+            -o /tmp/docker-buildx
+          echo "e25d5cd675092bb5d1d03632fdc46cdf3fede7b514dc5f023a105e00d3ce5ad4  /tmp/docker-buildx" | sha256sum -c -
+          install -m 0755 /tmp/docker-buildx /usr/lib/docker/cli-plugins/docker-buildx
 
       - name: Set lowercase image name
         id: vars
@@ -226,20 +236,29 @@ jobs:
       - name: Login to registry
         env:
           CI_TOKEN: ${{ secrets.CI_TOKEN }}
-        run: echo "${CI_TOKEN}" | docker login git.codigosh.com -u ${{ github.actor }} --password-stdin
+          # Through the environment, so the name reaches the shell as a value and never as script.
+          ACTOR: ${{ github.actor }}
+        run: echo "${CI_TOKEN}" | docker login git.codigosh.com -u "${ACTOR}" --password-stdin
 
       - name: Set up Docker Buildx
         run: |
-          docker buildx create --name multiarch --driver docker-container --use
+          # The builder runs in its own container. Pinned by tag and digest, so the
+          # image that builds a release is the one chosen, not whatever is newest.
+          docker buildx create --name multiarch --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+            --use
           docker buildx inspect --bootstrap
 
       - name: Build and push multi-arch image
+        env:
+          # Through the environment, so the tags reach the shell as values and never as script.
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           TAGS=""
           while IFS= read -r tag; do
             [ -z "$tag" ] && continue
             TAGS="$TAGS --tag $tag"
-          done <<< "${{ steps.meta.outputs.tags }}"
+          done <<< "$IMAGE_TAGS"
 
           # BINARIES=prebuilt: the image takes image-bin/ instead of compiling.
           # Nothing runs on the target platform, so neither architecture is
