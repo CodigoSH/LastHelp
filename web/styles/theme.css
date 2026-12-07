@@ -2404,6 +2404,22 @@ body > main:has(> .lp) {
 
 /* ---- the foot ---- */
 
+/* Outside the front page the foot sits under main, in a column so a short page
+   still ends with it at the bottom. The setup screens and the team's review
+   screen, which fills the window, have none. */
+body:has(> main > :is(.wizard, .review)) > #foot { display: none; }
+body:has(> #foot > .lp-footer):not(:has(> main > :is(.wizard, .review))) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+body:has(> #foot > .lp-footer):not(:has(> main > :is(.wizard, .review))) > main {
+  box-sizing: border-box;
+  inline-size: 100%;
+  flex: 1 0 auto;
+  padding-block-end: 2.5rem;
+}
+
 .lp-footer {
   margin-block-start: auto;
   border-block-start: 1px solid var(--border);

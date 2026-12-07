@@ -83,6 +83,7 @@ const text: views.Text = {
 };
 
 const root = document.getElementById("app");
+const foot = document.getElementById("foot");
 const nav = document.getElementById("nav");
 
 let me: Me | null = null;
@@ -497,11 +498,17 @@ function wireLandingSearch(): void {
   });
 }
 
+function drawFoot(html: string): void {
+  if (foot) foot.innerHTML = html;
+}
+
 function show(html: string): void {
   document.body.classList.remove("admin-view");
   // And leaving it: the toggle has to stop saying the panel is open.
   renderNav();
   if (root) root.innerHTML = html;
+  // The front page draws its own, inside its column.
+  drawFoot(location.pathname === "/" ? "" : landingViews.pageFooter(landing.settings, { name: instanceName, logo: instanceLogo }, text));
   // Every password field on whatever was just drawn, rather than a toggle
   // written into the one form somebody asked about and missing from the rest.
   attachPasswordToggles(root);
@@ -531,6 +538,7 @@ async function showInShell(content: string, path: string): Promise<void> {
   // Where the phone's menu band was scrolled to, so drawing the next screen does not throw it back to
   // its start under the finger that just chose a place on it.
   const bandAt = root?.querySelector<HTMLElement>(".side-band")?.scrollLeft;
+  drawFoot("");
   if (root) {
     root.innerHTML = views.adminShell(
       {
@@ -630,6 +638,8 @@ async function loadInstance(): Promise<void> {
   const instance = await api
     .get<{ name: string; logo: string; accent: string }>("/api/instance")
     .catch(() => null);
+  // The front page's settings carry the foot every other page ends with.
+  await fetchLanding();
   if (!instance) return;
   instanceName = instance.name;
   instanceLogo = instance.logo;

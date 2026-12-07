@@ -719,6 +719,15 @@ function footer(s: LandingSettings, ctx: LandingContext, text: Text): string {
   </footer>`;
 }
 
+/**
+ * The same foot for every other page outside the panel: a visitor who arrives
+ * straight at a project meets the operator's links, a privacy notice among
+ * them, as they would on the front page.
+ */
+export function pageFooter(s: LandingSettings, instance: LandingContext["instance"], text: Text): string {
+  return footer(s, { instance, content: {}, editing: false }, text);
+}
+
 /** One report the search found. */
 export interface LandingSearchHit {
   public_id: string;

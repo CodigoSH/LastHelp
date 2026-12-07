@@ -45,6 +45,13 @@ All three are needed for something the visitor asked for or for security, and
 none carries personal data. In general that kind of cookie does not need a
 consent banner; confirm it for your own country.
 
+## Where your visitors find your notice
+
+Add a link to it in the footer of the front page, from the front page editor.
+The same footer ends the other pages a visitor reaches, such as a project, its
+report form and a report, so somebody who arrives straight at a project can read
+your notice before sending anything. The panel, the review screen and the setup screens have none.
+
 ## What is yours to check
 
 **The proxy in front of LastHelp logs more than LastHelp does.** nginx, Caddy,
