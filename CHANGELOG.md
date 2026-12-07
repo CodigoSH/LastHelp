@@ -10,6 +10,11 @@ file with the stable that carries them.
 
 1.0.0 is the first stable release, so its entry describes the whole product
 rather than a change from an earlier version.
+## [1.4.1] - 2026-12-07
+
+### Changed
+- **The footer of the front page now ends every page outside the panel**, such as a project, its report form, a report and the sign-in page, so its links, a privacy notice among them, are always at hand. It is the same footer, with the same text and choices, and there is nothing to set up. The panel, the review screen and the setup screens have none.
+
 ## [1.4.0] - 2026-11-26
 
 ### Added
