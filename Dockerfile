@@ -27,7 +27,7 @@ COPY web ./web
 RUN bun run build
 
 # ---- binaries, built here -------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS bins-source
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS bins-source
 WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download
