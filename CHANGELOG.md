@@ -10,6 +10,11 @@ file with the stable that carries them.
 
 1.0.0 is the first stable release, so its entry describes the whole product
 rather than a change from an earlier version.
+## [1.4.3] - 2026-12-14
+
+### Security
+- Built with Go 1.27.5, which fixes GO-2026-7052 in the Go standard library: excessive CPU use in `ReverseProxy` when a backend sends a very large number of trailers. The binaries and the container image are built with it.
+
 ## [1.4.2] - 2026-12-07
 
 ### Fixed
