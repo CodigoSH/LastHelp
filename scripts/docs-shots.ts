@@ -200,24 +200,8 @@ if (!Array.isArray(seeded) || seeded.length !== 3) {
   process.exit(1);
 }
 
-await go("/acme/atlas");
-await shoot("board");
-
-await go("/acme/atlas/new");
-await shoot("report");
-
-await go("/acme/atlas/roadmap");
-await shoot("roadmap");
-
-// The queue is Review now: every board in one list, the report beside it.
-await go("/review");
-await shoot("queue", true);
-
 await go(`/i/${seeded[0]}`);
 await shoot("item");
-
-await go("/panel");
-await shoot("panel");
 
 // About, with the update inside it: they are one screen now.
 await go("/panel/about");
@@ -236,16 +220,50 @@ await evaluate(`
   await fetch("/api/session", { method: "DELETE", headers: { "X-CSRF-Token": csrf() } });
 `);
 
-await go("/");
-await shoot("landing");
-
 await go("/acme");
 await shoot("organization");
+
+await go("/acme/atlas/new");
+await shoot("report");
 
 // By the name localhost: a browser offers passkeys on a name or on https and never on a bare address,
 // and the key beside Sign in is part of what the page looks like.
 await go("/sign-in", `http://localhost:${PORT}`);
 await shoot("sign-in");
+
+// --- the screens that need an installation in use ---------------------------
+
+// By the name localhost, so the session of the first instance and this one's do
+// not share a cookie jar: cookies take no notice of the port.
+const RICH = `http://localhost:${process.env.RICH_PORT ?? 8098}`;
+
+await go("/", RICH);
+await shoot("landing");
+
+const signed = await evaluate(`
+  const csrf = document.cookie.split(";").map(c => c.trim())
+    .find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
+  const res = await fetch("/api/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify({ username: "alex", password: "una contraseña larga de verdad" }),
+  });
+  return res.status;
+`);
+if (Number(signed) !== 200) throw new Error("could not sign in to the seeded instance: HTTP " + signed);
+
+await go("/acme/atlas", RICH);
+await shoot("board");
+
+await go("/acme/atlas/roadmap", RICH);
+await shoot("roadmap");
+
+// Review: every project in one list, the report beside it.
+await go("/review", RICH);
+await shoot("queue", true);
+
+await go("/panel", RICH);
+await shoot("panel");
 
 // --- what the repository itself shows ---------------------------------------
 

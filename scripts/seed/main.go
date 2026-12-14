@@ -94,7 +94,7 @@ var reports = []report{
 		[]line{{item.AuthorTeam, "Could not reproduce with a 6 MB file. Which browser?", false}}},
 	{"atlas", item.Idea, "Weekly summary by email",
 		"A short email every Monday with what changed.",
-		80, item.Published, item.StatusNew, 7, nil},
+		80, item.Published, item.StatusInProgress, 7, nil},
 	{"atlas", item.Bug, "Buy cheap watches online",
 		"Best prices on watches, click the link in my profile.",
 		75, item.Spam, item.StatusNew, 0, nil},
@@ -149,6 +149,44 @@ var reports = []report{
 	{"orbit", item.Idea, "Let visitors follow a report",
 		"I would like to be told when a report I voted for changes.",
 		1, item.Pending, item.StatusNew, 0, nil},
+}
+
+// olderIdeas and olderBugs title the older history, where the two alternate.
+var olderIdeas = [15]string{
+	"Filter the list by label",
+	"Remember the chosen language",
+	"A print view for one report",
+	"Show who is working on it",
+	"Sort the roadmap by date",
+	"Link two related reports",
+	"A shortcut to start a new report",
+	"Group closed reports by month",
+	"Quote a comment when replying",
+	"A compact list for small screens",
+	"Export the roadmap as a feed",
+	"Show how long a report has waited",
+	"Let a project hide its votes",
+	"Preview images before sending",
+	"Choose which page opens after signing in",
+}
+
+// Fifteen of each, one per pair of the thirty.
+var olderBugs = [15]string{
+	"Long titles overlap the date",
+	"Back button loses the scroll position",
+	"The counter is off after deleting",
+	"Pasted images arrive twice",
+	"A link in a comment is cut short",
+	"The search box keeps the old text",
+	"The date filter skips the first day",
+	"A tooltip stays open after a tap",
+	"Votes show late on a slow network",
+	"The feed repeats an edited entry",
+	"Focus is lost after closing a dialog",
+	"An emoji breaks the title preview",
+	"The footer covers the last row",
+	"Tables overflow on a narrow window",
+	"The wrong tab opens from a notification",
 }
 
 func main() {
@@ -225,10 +263,10 @@ func seed(path string, now time.Time) error {
 	// the public list: every fourth one answered, the rest still open.
 	all := append([]report(nil), reports...)
 	for i := 0; i < 30; i++ {
-		r := report{"atlas", item.Idea, fmt.Sprintf("Older idea %02d from the first months", i+1),
+		r := report{"atlas", item.Idea, olderIdeas[i/2],
 			"An idea from before most of the team arrived.", 200 - i, item.Published, item.StatusNew, i % 5, nil}
 		if i%2 == 1 {
-			r.kind, r.title, r.votes = item.Bug, fmt.Sprintf("Older bug %02d from the first months", i+1), 0
+			r.kind, r.title, r.votes = item.Bug, olderBugs[i/2], 0
 		}
 		if i%4 == 0 {
 			r.status = map[item.Kind]item.Status{item.Idea: item.StatusDone, item.Bug: item.StatusClosed}[r.kind]
