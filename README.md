@@ -229,7 +229,7 @@ make shots      # regenerate the images this repository shows
 
 ## Support & Recognition
 
-We are an open-source initiative managed through [Open Collective Europe](https://opencollective.com/codigosh).
+We are an open-source initiative managed through [Open Source Europe](https://opencollective.com/codigosh).
 
 ### Financial Support
 If you find our tools useful, consider supporting our infrastructure through an unconditional donation.
