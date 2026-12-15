@@ -3,7 +3,7 @@
  * a browser. These are the cases where the right answer is not the obvious one.
  */
 import { describe, expect, test } from "bun:test";
-import { accountRole, avatar, board, boardDialog, boardDialogList, roadmapDialog, commentEditForm, monthGroups, roadmap, roadmapDialogList, type RoadmapLane, itemTeamView, itemView, overviewNeeds, overviewScreen, type OverviewData, reportForm, rewriteForm, similarItems, type Text, updateZone } from "./templates";
+import { accountRole, avatar, board, boardDialog, boardDialogList, roadmapDialog, commentEditForm, monthGroups, roadmap, roadmapDialogList, type RoadmapLane, itemTeamView, itemView, reviewList, reviewScreen, type ReportsData, type ReviewView, overviewNeeds, overviewScreen, type OverviewData, reportForm, rewriteForm, similarItems, type Text, updateZone } from "./templates";
 import type { ItemDetail } from "../api";
 import { projectForm, projectSummary } from "./templates";
 import { applyPreset, defaultOptions } from "../services/projectOptions";
@@ -1027,5 +1027,30 @@ describe("changing and deleting a report", () => {
     expect(html).not.toContain("data-edit-own");
     expect(html).not.toContain("data-delete-own");
     expect(html).not.toContain("[item.yoursEditable]");
+  });
+});
+
+describe("the counts of the queue", () => {
+  const board = { org: "acme", repo: "atlas", name: "Atlas", organization: "Acme" };
+  const row = { public_id: "a", kind: "bug", title: "One of them", status: "new", moderation: "pending", created_at: 1, board };
+  const data = {
+    items: [row],
+    comments: [],
+    boards: [board],
+    counts: { moderation: {}, status: {}, kind: {}, waiting: { "acme/atlas": 61 } },
+  } as unknown as ReportsData;
+  const view = { mode: "pending", chosen: "a", filters: {}, more: true, now: 2, waiting: 63 } as unknown as ReviewView;
+  const chips = (html: string) => [...html.matchAll(/class="count-chip">([^<]*)</g)].map((m) => m[1]);
+
+  test("a heading says what waits on its board, not how many rows are loaded", () => {
+    expect(chips(reviewList(data, view, text))).toEqual(["61"]);
+  });
+
+  test("and the tab says what the bar says", () => {
+    expect(chips(reviewScreen(data, view, text))[0]).toBe("63");
+  });
+
+  test("an emptied queue keeps no heading", () => {
+    expect(reviewList({ ...data, items: [] }, { ...view, more: false }, text)).not.toContain("rev-group");
   });
 });

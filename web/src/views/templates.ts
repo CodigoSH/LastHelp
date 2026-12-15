@@ -2745,6 +2745,8 @@ export interface ReportsData {
     kind: Record<string, number>;
     /** What each switch would show under the other filters: all, open, closed, done, undone. */
     state?: Record<string, number>;
+    /** Reports waiting on each board, keyed "org/repo". */
+    waiting?: Record<string, number>;
   };
 }
 
@@ -2818,7 +2820,6 @@ export interface ReviewView {
  *     narrow is a queue where something waits unseen.
  */
 export function reviewScreen(data: ReportsData, view: ReviewView, text: Text): string {
-  const total = (data.items ?? []).length + (data.comments ?? []).length;
   return `<div class="review">
     <div class="rev-head">
       <span class="rev-where">${icons.queue(15)}<span>${escapeHTML(text.t("review.title"))}</span></span>
@@ -2826,10 +2827,9 @@ export function reviewScreen(data: ReportsData, view: ReviewView, text: Text): s
         <button class="tab${view.mode === "pending" ? " on" : ""}" data-mode="pending">
           ${escapeHTML(text.t("review.pending"))}
           ${
-            // The waiting count stays on its tab from either mode. In the
-            // queue it is what the list draws; from the archive it is the
+            // The waiting count stays on its tab from either mode. It is the
             // server's, the number the bar shows — the two never disagree.
-            `<span class="count-chip">${escapeHTML(text.number(view.mode === "pending" ? total : (view.waiting ?? 0)))}</span>`
+            `<span class="count-chip">${escapeHTML(text.number(view.waiting ?? 0))}</span>`
           }</button>
         <button class="tab${view.mode === "all" ? " on" : ""}" data-mode="all">${escapeHTML(text.t("review.history"))}</button>
       </div>
@@ -3024,10 +3024,11 @@ export function reviewList(data: ReportsData, view: ReviewView, text: Text): str
 
   // Grouped by board, because moderating is already context-switching and
   // jumping between projects on every row makes it worse.
-  const boards = new Map<string, { name: string; rows: ReportRow[] }>();
+  const boards = new Map<string, { name: string; slug: string; rows: ReportRow[] }>();
   for (const r of rows) {
     const key = r.board ? `${r.board.organization} / ${r.board.name}` : text.t("portal.boards");
-    if (!boards.has(key)) boards.set(key, { name: key, rows: [] });
+    const slug = r.board ? `${r.board.org}/${r.board.repo}` : "";
+    if (!boards.has(key)) boards.set(key, { name: key, slug, rows: [] });
     boards.get(key)!.rows.push(r);
   }
 
@@ -3102,7 +3103,7 @@ export function reviewList(data: ReportsData, view: ReviewView, text: Text): str
           if (view.mode !== "all") {
             // What waits is never put away: a folded heading would hide work.
             return `<p class="rev-group">${escapeHTML(b.name)}
-              <span class="count-chip">${escapeHTML(text.number(b.rows.length))}</span></p>
+              <span class="count-chip">${escapeHTML(text.number(data.counts?.waiting?.[b.slug] ?? b.rows.length))}</span></p>
             ${b.rows.map(reportRow).join("")}`;
           }
           const folded = view.folded?.has(b.name) ?? false;

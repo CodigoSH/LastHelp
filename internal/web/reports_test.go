@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"reflect"
 	"sort"
 	"testing"
 
@@ -271,4 +272,31 @@ func TestTheReportsScreenCanBeNarrowedToHowOldReportsAre(t *testing.T) {
 	if resp := admin.do(http.MethodGet, "/api/reports?age=yesterday", nil); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("an age that does not exist answered %d, want 400", resp.StatusCode)
 	}
+}
+
+// The queue's headings say how many wait on each board, which the rows of one
+// page cannot: the number comes with the listing, and only for boards this
+// account may triage.
+func TestTheQueueSaysHowManyWaitOnEachBoard(t *testing.T) {
+	admin, _, collaborator := teamSetup(t)
+	public := admin.anonymous()
+	first, _ := public.submit("acme", "atlas", "bug", "first waiting report")
+	public.submit("acme", "atlas", "bug", "second waiting report")
+	public.submit("other", "elsewhere", "bug", "somebody else's waiting report")
+
+	waiting := func(who *instance) map[string]any {
+		body := decode(t, who.do(http.MethodGet, "/api/reports?moderation=pending&limit=1", nil))
+		got, _ := body["counts"].(map[string]any)["waiting"].(map[string]any)
+		return got
+	}
+	expect := func(label string, got, want map[string]any) {
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: waiting = %v, want %v", label, got, want)
+		}
+	}
+	expect("before", waiting(collaborator), map[string]any{"acme/atlas": float64(2)})
+	expect("for the administrator", waiting(admin), map[string]any{"acme/atlas": float64(2), "other/elsewhere": float64(1)})
+
+	_ = admin.do(http.MethodPost, "/api/items/"+first+"/moderation", map[string]string{"state": "published"}).Body.Close()
+	expect("after publishing one", waiting(collaborator), map[string]any{"acme/atlas": float64(1)})
 }

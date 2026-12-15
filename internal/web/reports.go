@@ -276,6 +276,21 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Reports waiting on each board, for the headings of the queue: a page of
+	// rows is not all of them.
+	held, err := s.items().PendingByBoard()
+	if err != nil {
+		slog.Error("counting reports", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	waiting := map[string]int{}
+	for _, h := range held {
+		if b, found := byID[h.RepoID]; found && h.Reports > 0 {
+			waiting[b.org.Slug+"/"+b.repo.Slug] = h.Reports
+		}
+	}
+
 	// What each switch of open and closed would show, under every other filter.
 	// Not scope-wide like the counts above, which exist to hide an option that
 	// finds nothing: these are numbers on a switch, and what a switch says is what
@@ -310,6 +325,7 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 			"status":     statuses,
 			"kind":       kinds,
 			"state":      states,
+			"waiting":    waiting,
 		},
 	})
 }

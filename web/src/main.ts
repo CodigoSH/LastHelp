@@ -3803,10 +3803,7 @@ async function showReview(): Promise<void> {
   // Here the two modes ARE the question — what is waiting, or everything ever
   // — and a message that has been dealt with is not waiting.
   if (mode === "pending") {
-    const waiting = await api
-      .get<{ comments: views.WaitingComment[] }>("/api/panel/comments")
-      .catch(() => ({ comments: [] as views.WaitingComment[] }));
-    data.comments = waiting.comments ?? [];
+    data.comments = await waitingMessages();
   }
 
   const rows = data.items ?? [];
@@ -3826,6 +3823,13 @@ async function showReview(): Promise<void> {
   show(views.reviewScreen(data, view, text));
   renderNav();
   await wireReview(data, view, ask);
+}
+
+async function waitingMessages(fallback: views.WaitingComment[] = []): Promise<views.WaitingComment[]> {
+  const body = await api
+    .get<{ comments: views.WaitingComment[] }>("/api/panel/comments")
+    .catch(() => ({ comments: fallback }));
+  return body.comments ?? [];
 }
 
 /**
@@ -3940,6 +3944,7 @@ async function wireReview(
         redrawList();
       }
       await draw(id, false, true);
+      await refresh();
     };
     wireTeamItem(id, team.item, {
       scope: pane,
@@ -4191,15 +4196,16 @@ async function wireReview(
 
   // A further page, appended rather than navigated to: the rows already read
   // stay where they are, and so does the scroll.
-  let loaded = data.items.length;
+  // It asks from what is still listed: what was decided has left the server's
+  // queue too, so counting it would skip as many.
   const more = async () => {
-    const page = await ask(loaded).catch((err) => {
+    const page = await ask(data.items.length).catch((err) => {
       report(err);
       return null;
     });
     if (!page || !list) return;
-    data.items = [...data.items, ...(page.items ?? [])];
-    loaded = data.items.length;
+    const listed = new Set(data.items.map((r) => r.public_id));
+    data.items = [...data.items, ...(page.items ?? []).filter((r) => !listed.has(r.public_id))];
     view.more = (page.items ?? []).length === REVIEW_PAGE;
     const top = list.scrollTop;
     list.innerHTML = views.reviewList(data, view, text);
@@ -4266,35 +4272,65 @@ async function wireReview(
       all[at]?.classList.toggle("out", state === "rejected" || state === "spam");
       teams.delete(id);
       void draw(id, false, true);
-      if (me) me = await api.get<Me>("/api/me").catch(() => me);
-      renderNav();
+      await refresh();
       return;
     }
     drop(id);
   };
 
+  // What a decision changes besides the row: the count in the bar, the one on
+  // the tab and, in the queue, the messages still waiting. Asked of the server,
+  // so work somebody else did meanwhile shows too.
+  async function refresh(): Promise<void> {
+    if (me) me = await api.get<Me>("/api/me").catch(() => me);
+    renderNav();
+    view.waiting = (me?.pending?.reports ?? 0) + (me?.pending?.messages ?? 0);
+    const chip = root?.querySelector<HTMLElement>('[data-mode="pending"] .count-chip');
+    if (chip) chip.textContent = text.number(view.waiting);
+    if (view.mode !== "pending") return;
+    data.comments = await waitingMessages(data.comments);
+    redrawList();
+  }
+
   // Gone from the list and from the data behind it, so stepping and counting
   // agree with what is on the screen; the next row is chosen. What a decision
   // does in the queue, and what deleting does anywhere.
   function drop(id: string): void {
-    const all = order();
-    const at = all.findIndex((el) => el.dataset.pick === id);
-    const after = all[at + 1] ?? all[at - 1];
-    all[at]?.remove();
+    const ids = order().map((el) => el.dataset.pick ?? "");
+    const at = ids.indexOf(id);
+    const gone = rowOf(id);
+    const slug = gone?.board ? `${gone.board.org}/${gone.board.repo}` : "";
+    const held = data.counts?.waiting;
+    if (gone?.moderation === "pending" && held?.[slug]) held[slug] -= 1;
     data.items = data.items.filter((r) => r.public_id !== id);
     if (id.startsWith("c:")) {
       data.comments = (data.comments ?? []).filter((c) => String(c.id) !== id.slice(2));
     }
-    if (after) select(after.dataset.pick ?? "");
-    else {
+    // Drawn again rather than taking one row out: a heading left with nothing
+    // under it goes with its last report.
+    redrawList();
+    const listed = () => order().map((el) => el.dataset.pick ?? "");
+    const choose = (wanted: (string | undefined)[]) => {
+      const rows = listed();
+      const next = wanted.find((pick) => pick && rows.includes(pick)) ?? rows[0];
+      if (next) return select(next);
+      view.chosen = "";
       if (pane) pane.innerHTML = views.reviewDetail(null, [], text);
       shown = "";
       reading(false);
-    }
-    void api.get<Me>("/api/me").then((fresh) => {
-      me = fresh;
-      renderNav();
-    }).catch(() => undefined);
+    };
+    choose([ids[at + 1], ids[at - 1]]);
+    void (async () => {
+      // The page ran out with more behind it: an empty list would say there
+      // is nothing left.
+      if (data.items.length === 0 && view.more) await more();
+      await refresh();
+      if (!data.items.some((r) => r.moderation === "pending")) {
+        bulk.enter(false);
+        root?.querySelector<HTMLElement>(".rev-select")?.remove();
+      }
+      if (!listed().includes(view.chosen)) choose([]);
+    })();
   }
 
   // Delegated, because the detail pane is rewritten on every selection and a
