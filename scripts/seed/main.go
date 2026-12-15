@@ -322,7 +322,7 @@ func seed(path string, now time.Time) error {
 				return fmt.Errorf("%q: comment: %w", r.title, err)
 			}
 			if !l.waiting && c.Moderation == item.Pending {
-				if err := items.ApproveComment(c.ID); err != nil {
+				if err := items.ApproveComment(c.ID, 0); err != nil {
 					return fmt.Errorf("%q: comment: %w", r.title, err)
 				}
 			}

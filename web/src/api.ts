@@ -227,7 +227,19 @@ export interface ItemDetail extends ItemSummary {
   fields?: ReportField[];
   merged_into?: string;
   issue?: { number: number; url: string };
-  comments: Array<{ id?: number; author: string; name: string; avatar?: string; body: string; created_at: number }>;
+  comments: Array<{
+    id?: number;
+    author: string;
+    name: string;
+    avatar?: string;
+    body: string;
+    created_at: number;
+    /** Its reporter reading their own message, and whether it is still theirs to change. */
+    own?: boolean;
+    editable?: boolean;
+  }>;
+  /** What its reporter wrote that is not on the page yet. Only they are sent it. */
+  waiting?: Array<{ id: number; body: string; created_at: number; editable?: boolean }>;
   /** The pictures this reader may see, the report's and each message's. */
   images?: ReportPicture[];
   /** What the reader may do to it, when they work on it; absent for anybody else. */

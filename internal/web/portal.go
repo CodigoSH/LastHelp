@@ -449,7 +449,7 @@ func (s *Server) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fields, answers, ok := s.collectAnswers(w, repo, kind, in.Fields)
+	fields, answers, ok := s.collectAnswers(w, repo, kind, in.Fields, true)
 	if !ok {
 		return
 	}
@@ -515,7 +515,7 @@ func (s *Server) handleSubmit(w http.ResponseWriter, r *http.Request) {
 // carries. Sending a report and changing one both come through here, so what
 // one refuses the other refuses too.
 func (s *Server) collectAnswers(w http.ResponseWriter, repo org.Repository, kind item.Kind,
-	sent map[string]string,
+	sent map[string]string, strict bool,
 ) ([]item.Field, []string, bool) {
 	// Only the questions this kind is actually asked, in the order it asks
 	// them, with the labels the domain owns. Anything else in the request is
@@ -549,6 +549,11 @@ func (s *Server) collectAnswers(w http.ResponseWriter, repo org.Repository, kind
 		}
 		value := strings.TrimSpace(sent[q.Key])
 		if err := q.Check(value); err != nil {
+			// The team may change a report that never had an answer a question
+			// has since come to require: that is not theirs to make up.
+			if !strict && errors.Is(err, form.ErrRequired) {
+				continue
+			}
 			key := "error.field_invalid"
 			if errors.Is(err, form.ErrRequired) {
 				key = "error.field_required"
@@ -617,6 +622,11 @@ func (s *Server) handleItem(w http.ResponseWriter, r *http.Request) {
 			"body":       c.Body,
 			"created_at": c.CreatedAt.Unix(),
 		}
+		// Their own messages, for the person who wrote them: the pencil and the bin.
+		if mine && c.Author == item.AuthorReporter {
+			row["own"] = true
+			row["editable"] = it.MayChangeComments()
+		}
 		// The address, not the picture: it is up to 96 KB, and a thread repeats a
 		// teammate in every reply. Only a team reply from an account with a picture.
 		if c.Author == item.AuthorTeam && c.AuthorID > 0 && c.HasAvatar {
@@ -629,6 +639,25 @@ func (s *Server) handleItem(w http.ResponseWriter, r *http.Request) {
 	body["body"] = it.Body
 	body["fields"] = describeFields(it.Fields)
 	body["comments"] = thread
+	// What its reporter wrote that is not on the page yet, so they can still
+	// change it. Nobody else is told it exists.
+	if mine {
+		waiting, err := store.Comments(it.ID, item.Pending)
+		if err != nil {
+			slog.Error("reading the thread", "error", err)
+			writeError(w, http.StatusInternalServerError, "error.internal")
+			return
+		}
+		own := make([]map[string]any, 0, len(waiting))
+		for _, c := range waiting {
+			if c.Author == item.AuthorReporter {
+				own = append(own, map[string]any{
+					"id": c.ID, "body": c.Body, "created_at": c.CreatedAt.Unix(), "editable": it.MayChangeComments(),
+				})
+			}
+		}
+		body["waiting"] = own
+	}
 	body["images"] = s.visiblePictures(r, it)
 	body["mine"] = mine
 	// Whether whoever wrote it may still change it, and which version of it this

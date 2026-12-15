@@ -691,6 +691,15 @@ var migrations = []migration{
 			return err
 		},
 	},
+	{
+		version: 24,
+		name:    "a message counts its changes, so that publishing names the text that was read",
+		// A message its author changes goes back to the team, and the team may
+		// have it open: revision is how publishing says which text it read.
+		fn: func(tx *sql.Tx) error {
+			return addColumn(tx, "comment", "revision", "INTEGER NOT NULL DEFAULT 0")
+		},
+	},
 }
 
 // renameEmailToUsername is a no-op on any database that already has the column.

@@ -159,6 +159,31 @@ If the reporter changes a report while you have it open, **Publish** is refused
 and the new text is shown, so nothing is published that nobody read. Publishing
 several at once leaves the changed ones waiting.
 
+### Messages
+
+Whoever reported can also change or take back **their own messages** on that
+report, from the same link, until your team closes the report — done, declined or
+closed — and not only while it waits. Working on it, confirming it or planning it
+does not end this. The pencil and the bin sit on each of their messages, and
+what they wrote that is not on the page yet is listed to them under **Your
+messages waiting for review**. Changing a message puts it back in your queue to
+be read again, even if it was already published: it leaves the page until you
+publish the new words. A message you turned down stays turned down, a visitor's
+message is not theirs to change because they have no link, and your team's
+replies are never theirs.
+
+If a message is changed while you have it open, **Publish** is refused and the
+new words are shown, as with a report.
+
+### Version, steps and your own questions
+
+Your team can change the answers to the report's questions — the version and the
+steps of a problem, and the project's own questions — in the same form as its
+title and description (the pencil on the report). It needs the same permission as
+editing the words: **Collaborator** on that project, or more. Nothing there is
+required, so a report sent before a question became required can still be
+tidied; an answer to a question the project no longer asks is kept as it was.
+
 ## Who can do what
 
 | Level | Role | Can |

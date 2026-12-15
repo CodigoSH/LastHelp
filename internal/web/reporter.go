@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/item"
@@ -60,7 +61,7 @@ func (s *Server) handleEditReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fields, answers, ok := s.collectAnswers(w, repo, it.Kind, in.Fields)
+	fields, answers, ok := s.collectAnswers(w, repo, it.Kind, in.Fields, true)
 	if !ok {
 		return
 	}
@@ -151,6 +152,83 @@ func (s *Server) handleDeleteReport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "error.report_locked")
 	case err != nil:
 		slog.Error("deleting a report", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// reporterComment is the message a request names, for whoever holds the follow
+// token of its report, and only while it is theirs to change: written by them,
+// not turned down, on a report the team has not closed. Anybody else is told
+// there is nothing there.
+func (s *Server) reporterComment(w http.ResponseWriter, r *http.Request) (item.Comment, item.Item, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "error.not_found")
+		return item.Comment{}, item.Item{}, false
+	}
+	c, err := s.items().CommentByID(id)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "error.not_found")
+		return item.Comment{}, item.Item{}, false
+	}
+	it, err := s.items().ByID(c.ItemID)
+	if err != nil || !s.mayViewItem(r, it) {
+		writeError(w, http.StatusNotFound, "error.not_found")
+		return item.Comment{}, item.Item{}, false
+	}
+	token := r.Header.Get(FollowTokenHeader)
+	if _, err := s.items().CheckFollowToken(it.PublicID, token); token == "" || err != nil || c.Author != item.AuthorReporter {
+		writeError(w, http.StatusNotFound, "error.not_found")
+		return item.Comment{}, item.Item{}, false
+	}
+	if !it.MayChangeComments() || (c.Moderation != item.Pending && c.Moderation != item.Published) {
+		writeError(w, http.StatusConflict, "error.comment_locked")
+		return item.Comment{}, item.Item{}, false
+	}
+	return c, it, true
+}
+
+// handleEditOwnComment rewrites a message on its author's say-so. It goes back
+// to the team, who are told it is waiting again.
+func (s *Server) handleEditOwnComment(w http.ResponseWriter, r *http.Request) {
+	c, it, ok := s.reporterComment(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, reportBodyLimit)
+	var in struct {
+		Body string `json:"body"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "error.bad_request")
+		return
+	}
+	switch err := s.items().ReporterEditComment(c.ID, in.Body); {
+	case errors.Is(err, item.ErrLocked):
+		writeError(w, http.StatusConflict, "error.comment_locked")
+	case err != nil:
+		writeError(w, http.StatusBadRequest, "error.invalid_comment")
+	default:
+		if err := s.bridge().RequestCommentAnnouncement(it.ID, s.now()); err != nil {
+			slog.Error("queueing a notification", "error", err)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// handleDeleteOwnComment takes a message back, with its pictures.
+func (s *Server) handleDeleteOwnComment(w http.ResponseWriter, r *http.Request) {
+	c, _, ok := s.reporterComment(w, r)
+	if !ok {
+		return
+	}
+	switch err := s.items().ReporterDeleteComment(c.ID); {
+	case errors.Is(err, item.ErrLocked):
+		writeError(w, http.StatusConflict, "error.comment_locked")
+	case err != nil:
+		slog.Error("deleting a comment", "error", err)
 		writeError(w, http.StatusInternalServerError, "error.internal")
 	default:
 		w.WriteHeader(http.StatusNoContent)

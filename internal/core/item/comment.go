@@ -30,6 +30,8 @@ type Comment struct {
 	Body       string
 	Moderation Moderation
 	CreatedAt  time.Time
+	// Revision counts the changes to its words; publishing names the one it read.
+	Revision int
 }
 
 const maxComment = 10_000
@@ -112,7 +114,7 @@ func (s Store) Comments(itemID int64, moderation Moderation) ([]Comment, error) 
 		moderation = Published
 	}
 	rows, err := s.DB.Query(`SELECT c.id, c.item_id, c.author_kind, `+authorName+`, c.body,
-		c.moderation_state, c.created_at, COALESCE(c.author_id, 0), COALESCE(u.avatar, '') <> ''
+		c.moderation_state, c.created_at, COALESCE(c.author_id, 0), COALESCE(u.avatar, '') <> '', c.revision
 		FROM comment c LEFT JOIN app_user u ON u.id = c.author_id
 		WHERE c.item_id = ? AND c.moderation_state = ? ORDER BY c.created_at, c.id`,
 		itemID, string(moderation))
@@ -129,7 +131,7 @@ func (s Store) Comments(itemID int64, moderation Moderation) ([]Comment, error) 
 			mod     string
 			created int64
 		)
-		if err := rows.Scan(&c.ID, &c.ItemID, &author, &c.AuthorRef, &c.Body, &mod, &created, &c.AuthorID, &c.HasAvatar); err != nil {
+		if err := rows.Scan(&c.ID, &c.ItemID, &author, &c.AuthorRef, &c.Body, &mod, &created, &c.AuthorID, &c.HasAvatar, &c.Revision); err != nil {
 			return nil, fmt.Errorf("reading the thread: %w", err)
 		}
 		c.Author = Author(author)
@@ -204,7 +206,7 @@ func (s Store) WaitingCommentsOn(repoIDs []int64, limit int) ([]Waiting, error) 
 	args = append(args, string(Pending), limit)
 
 	rows, err := s.DB.Query(`SELECT c.id, c.item_id, c.author_kind, `+authorName+`, c.body,
-		c.moderation_state, c.created_at, i.public_id, i.title, i.repo_id
+		c.moderation_state, c.created_at, i.public_id, i.title, i.repo_id, c.revision
 		FROM comment c
 		LEFT JOIN app_user u ON u.id = c.author_id
 		JOIN item i ON i.id = c.item_id
@@ -222,7 +224,7 @@ func (s Store) WaitingComments(repoID int64, limit int) ([]Waiting, error) {
 		limit = 50
 	}
 	rows, err := s.DB.Query(`SELECT c.id, c.item_id, c.author_kind, `+authorName+`, c.body,
-		c.moderation_state, c.created_at, i.public_id, i.title, i.repo_id
+		c.moderation_state, c.created_at, i.public_id, i.title, i.repo_id, c.revision
 		FROM comment c
 		LEFT JOIN app_user u ON u.id = c.author_id
 		JOIN item i ON i.id = c.item_id
@@ -236,7 +238,7 @@ func (s Store) WaitingComments(repoID int64, limit int) ([]Waiting, error) {
 	return scanWaiting(rows)
 }
 
-// scanWaiting reads the ten columns both queues select.
+// scanWaiting reads the eleven columns both queues select.
 //
 // Shared rather than written twice: the two queries differ in their WHERE and
 // in nothing else, and a second copy of this loop is a second place to forget a
@@ -251,7 +253,7 @@ func scanWaiting(rows *sql.Rows) ([]Waiting, error) {
 			created int64
 		)
 		if err := rows.Scan(&w.ID, &w.ItemID, &author, &w.AuthorRef, &w.Body, &mod, &created,
-			&w.ItemPublicID, &w.ItemTitle, &w.RepoID); err != nil {
+			&w.ItemPublicID, &w.ItemTitle, &w.RepoID, &w.Revision); err != nil {
 			return nil, fmt.Errorf("reading the comment queue: %w", err)
 		}
 		w.Author = Author(author)
@@ -279,8 +281,8 @@ func (s Store) CommentByID(id int64) (Comment, error) {
 	var c Comment
 	var author, moderation string
 	var created int64
-	err := s.DB.QueryRow(`SELECT c.id, c.item_id, c.author_kind, `+authorName+`, c.body, c.moderation_state, c.created_at
-		FROM comment c LEFT JOIN app_user u ON u.id = c.author_id WHERE c.id = ?`, id).Scan(&c.ID, &c.ItemID, &author, &c.AuthorRef, &c.Body, &moderation, &created)
+	err := s.DB.QueryRow(`SELECT c.id, c.item_id, c.author_kind, `+authorName+`, c.body, c.moderation_state, c.created_at, c.revision
+		FROM comment c LEFT JOIN app_user u ON u.id = c.author_id WHERE c.id = ?`, id).Scan(&c.ID, &c.ItemID, &author, &c.AuthorRef, &c.Body, &moderation, &created, &c.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Comment{}, ErrNotFound
 	}
@@ -315,7 +317,7 @@ func (s Store) EditComment(id int64, body string) error {
 	if tooLong(body, maxComment) {
 		return fmt.Errorf("the comment is longer than %d characters", maxComment)
 	}
-	res, err := s.DB.Exec(`UPDATE comment SET body = ? WHERE id = ?`, body, id)
+	res, err := s.DB.Exec(`UPDATE comment SET body = ?, revision = revision + 1 WHERE id = ?`, body, id)
 	if err != nil {
 		return fmt.Errorf("editing the comment: %w", err)
 	}
@@ -325,14 +327,25 @@ func (s Store) EditComment(id int64, body string) error {
 	return nil
 }
 
-// ApproveComment publishes one that was waiting.
-func (s Store) ApproveComment(id int64) error {
-	res, err := s.DB.Exec(`UPDATE comment SET moderation_state = ? WHERE id = ?`, string(Published), id)
+// ApproveComment publishes one that was waiting, as the text that was read: a
+// message its author changed since is refused, and has to be read again.
+func (s Store) ApproveComment(id int64, revision int) error {
+	res, err := s.DB.Exec(`UPDATE comment SET moderation_state = ? WHERE id = ? AND revision = ?`,
+		string(Published), id, revision)
 	if err != nil {
 		return fmt.Errorf("approving the comment: %w", err)
 	}
-	if n, err := res.RowsAffected(); err == nil && n == 0 {
-		return ErrNotFound
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("approving the comment: %w", err)
+	} else if n == 0 {
+		var there int
+		if err := s.DB.QueryRow(`SELECT count(*) FROM comment WHERE id = ?`, id).Scan(&there); err != nil {
+			return fmt.Errorf("approving the comment: %w", err)
+		}
+		if there == 0 {
+			return ErrNotFound
+		}
+		return ErrChanged
 	}
 	return nil
 }

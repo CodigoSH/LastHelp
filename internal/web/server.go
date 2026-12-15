@@ -273,6 +273,8 @@ func (s *Server) routes() {
 	// what says it is theirs.
 	s.mux.HandleFunc("PATCH /api/items/{id}/report", s.handleEditReport)
 	s.mux.HandleFunc("DELETE /api/items/{id}/report", s.handleDeleteReport)
+	s.mux.HandleFunc("PATCH /api/comments/{id}/mine", s.handleEditOwnComment)
+	s.mux.HandleFunc("DELETE /api/comments/{id}/mine", s.handleDeleteOwnComment)
 
 	// --- Private ------------------------------------------------------------
 	//

@@ -90,3 +90,50 @@ func (s Store) ReporterDelete(id int64) error {
 	}
 	return nil
 }
+
+// MayChangeComments says whether whoever reported may still change or take back
+// their own messages: while the team has not closed the report. Closing it is
+// the team saying the conversation has its answer.
+func (i Item) MayChangeComments() bool { return !i.Status.Closes() }
+
+// ReporterEditComment rewrites a message its reporter wrote, published or not,
+// and sends it back to the team: what was read is no longer what says it. A
+// message the team turned down stays turned down. The report being open is the
+// caller's to check, with the item in hand.
+func (s Store) ReporterEditComment(id int64, body string) error {
+	body = strings.TrimSpace(body)
+	if body == "" {
+		return fmt.Errorf("a comment needs something in it")
+	}
+	if tooLong(body, maxComment) {
+		return fmt.Errorf("the comment is longer than %d characters", maxComment)
+	}
+	res, err := s.DB.Exec(`UPDATE comment SET body = ?, moderation_state = ?, revision = revision + 1
+		WHERE id = ? AND author_kind = ? AND moderation_state IN (?, ?)`,
+		body, string(Pending), id, string(AuthorReporter), string(Pending), string(Published))
+	if err != nil {
+		return fmt.Errorf("editing the comment: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("editing the comment: %w", err)
+	} else if n == 0 {
+		return ErrLocked
+	}
+	return nil
+}
+
+// ReporterDeleteComment takes back a message its reporter wrote, with its
+// pictures.
+func (s Store) ReporterDeleteComment(id int64) error {
+	res, err := s.DB.Exec(`DELETE FROM comment WHERE id = ? AND author_kind = ? AND moderation_state IN (?, ?)`,
+		id, string(AuthorReporter), string(Pending), string(Published))
+	if err != nil {
+		return fmt.Errorf("deleting the comment: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("deleting the comment: %w", err)
+	} else if n == 0 {
+		return ErrLocked
+	}
+	return nil
+}

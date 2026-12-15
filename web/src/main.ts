@@ -2577,6 +2577,39 @@ async function showItem(publicID: string): Promise<void> {
     });
   }
 
+  // Their own messages while the report is open. A change sends the message back
+  // to the team, and the page is read again to show where it went.
+  if (item.mine && token) {
+    const proof = { [FOLLOW_TOKEN_HEADER]: token };
+    const finish = async (said: string) => {
+      toast(said);
+      await showItem(publicID).catch(report);
+    };
+    root?.querySelectorAll<HTMLButtonElement>("[data-edit-own-comment]").forEach((button) =>
+      editInPlace(button, i18n.t("item.commentEditReview"), async (body) => {
+        try {
+          await api.patch(`/api/comments/${button.dataset.editOwnComment}/mine`, { body }, proof);
+          await finish(i18n.t("panel.saved"));
+        } catch (err) {
+          report(err);
+          await showItem(publicID).catch(report);
+        }
+      }),
+    );
+    root?.querySelectorAll<HTMLButtonElement>("[data-delete-own-comment]").forEach((button) =>
+      button.addEventListener("click", async () => {
+        if (!(await askConfirm(i18n.t("item.deleteComment"), i18n.t("item.confirmDeleteComment")))) return;
+        try {
+          await api.del(`/api/comments/${button.dataset.deleteOwnComment}/mine`, proof);
+          await finish(i18n.t("item.commentDeleted"));
+        } catch (err) {
+          report(err);
+          await showItem(publicID).catch(report);
+        }
+      }),
+    );
+  }
+
   root?.querySelectorAll<HTMLButtonElement>("[data-remove-picture]").forEach((button) =>
     button.addEventListener("click", async () => {
       if (!(await askConfirm(i18n.t("pictures.remove"), i18n.t("pictures.confirmRemove")))) return;
@@ -2629,6 +2662,13 @@ async function showItem(publicID: string): Promise<void> {
       }
       commentForm.reset();
       commentTray?.clear();
+      // Its reporter finds what they wrote among their waiting messages, with the
+      // pencil and the bin, so the page is read again rather than left as it was.
+      if (item.mine && token) {
+        toast(said);
+        await showItem(publicID).catch(report);
+        return;
+      }
     } catch (err) {
       said = i18n.t(err instanceof ApiError ? err.key : "error.internal");
     }
@@ -2636,6 +2676,35 @@ async function showItem(publicID: string): Promise<void> {
       commentSent.textContent = said;
       commentSent.hidden = false;
     }
+  });
+}
+
+/**
+ * A message rewritten where it stands: the pencil swaps its text for a form,
+ * Cancel swaps it back untouched, and saving hands the new words on.
+ */
+function editInPlace(button: HTMLButtonElement, hint: string, save: (body: string) => unknown): void {
+  button.addEventListener("click", () => {
+    const comment = button.closest<HTMLElement>(".comment");
+    const words = comment?.querySelector<HTMLElement>(".what");
+    if (!comment || !words || comment.querySelector("form.comment-edit")) return;
+    const holder = document.createElement("div");
+    holder.innerHTML = views.commentEditForm(words.textContent ?? "", text, hint);
+    const form = holder.firstElementChild as HTMLFormElement;
+    words.hidden = true;
+    button.hidden = true;
+    words.after(form);
+    const area = form.querySelector<HTMLTextAreaElement>("textarea");
+    area?.focus();
+    form.querySelector("[data-comment-cancel]")?.addEventListener("click", () => {
+      form.remove();
+      words.hidden = false;
+      button.hidden = false;
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void save(area?.value ?? "");
+    });
   });
 }
 
@@ -2807,34 +2876,11 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
     }),
   );
 
-  // Rewriting a message where it stands, as the report's own words are: the
-  // pencil swaps the text for a form, Cancel swaps it back untouched.
+  // Rewriting a message where it stands, as the report's own words are.
   scope?.querySelectorAll<HTMLButtonElement>("[data-edit-comment]").forEach((button) =>
-    button.addEventListener("click", () => {
-      const comment = button.closest<HTMLElement>(".comment");
-      const words = comment?.querySelector<HTMLElement>(".what");
-      if (!comment || !words || comment.querySelector("form.comment-edit")) return;
-      const holder = document.createElement("div");
-      holder.innerHTML = views.commentEditForm(words.textContent ?? "", text);
-      const form = holder.firstElementChild as HTMLFormElement;
-      words.hidden = true;
-      button.hidden = true;
-      words.after(form);
-      const area = form.querySelector<HTMLTextAreaElement>("textarea");
-      area?.focus();
-      form.querySelector("[data-comment-cancel]")?.addEventListener("click", () => {
-        form.remove();
-        words.hidden = false;
-        button.hidden = false;
-      });
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        void act(
-          () => api.patch(`/api/comments/${button.dataset.editComment}`, { body: area?.value ?? "" }),
-          "panel.saved",
-        );
-      });
-    }),
+    editInPlace(button, "", (body) =>
+      act(() => api.patch(`/api/comments/${button.dataset.editComment}`, { body }), "panel.saved"),
+    ),
   );
 
   // Deleting, for whoever runs the organisation. Afterwards there is no
@@ -2861,24 +2907,54 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
   // Cancel swaps them back without asking the server anything.
   const words = scope?.querySelector<HTMLElement>(".detail-words");
   const pencil = scope?.querySelector<HTMLButtonElement>("[data-rewrite]");
-  pencil?.addEventListener("click", () => {
+  pencil?.addEventListener("click", async () => {
     if (!words || words.querySelector("form.rewrite")) return;
     const kept = words.innerHTML;
+    // The answers are the project's questions, so the project is asked for them.
+    // Without it the form is the words alone, and saving leaves the answers be.
+    const repo = await api
+      .get<RepositorySummary>(
+        `/api/orgs/${encodeURIComponent(item.repository?.organization?.slug ?? "")}/repos/${encodeURIComponent(item.repository?.slug ?? "")}`,
+      )
+      .catch(() => null);
+    if (words.querySelector("form.rewrite")) return;
     pencil.hidden = true;
-    words.innerHTML = views.rewriteForm({ title: item.title ?? "", body: item.body ?? "" }, text);
+    words.innerHTML = views.rewriteForm(
+      { title: item.title ?? "", body: item.body ?? "" },
+      text,
+      repo ? { repo, kind: item.kind } : undefined,
+    );
+    // The answers of a report are hidden under its words while they are being
+    // changed in them: showing both says everything twice.
+    const next = words.nextElementSibling;
+    const answered = next instanceof HTMLElement && next.classList.contains("answers") ? next : null;
+    if (answered) answered.hidden = true;
+    const form = words.querySelector<HTMLFormElement>("form.rewrite");
+    // Written into the drawn controls, as the reporter's own form is.
+    for (const answer of item.fields ?? []) {
+      const control = form?.elements.namedItem(answer.key);
+      if (control instanceof RadioNodeList || control instanceof HTMLElement) (control as HTMLInputElement).value = answer.value;
+    }
     words.querySelector<HTMLInputElement>("input[name=title]")?.focus();
     words.querySelector("[data-rewrite-cancel]")?.addEventListener("click", () => {
       words.innerHTML = kept;
       pencil.hidden = false;
+      if (answered) answered.hidden = false;
     });
-    const form = words.querySelector<HTMLFormElement>("form.rewrite");
     form?.addEventListener("submit", (e) => {
       e.preventDefault();
       const data = new FormData(form);
-      void act(
-        () => api.patch(base, { title: String(data.get("title") ?? ""), body: String(data.get("body") ?? "") }),
-        "panel.saved",
-      );
+      const change: { title: string; body: string; fields?: Record<string, string> } = {
+        title: String(data.get("title") ?? ""),
+        body: String(data.get("body") ?? ""),
+      };
+      if (repo) {
+        change.fields = {};
+        for (const [key, value] of data.entries()) {
+          if (key !== "title" && key !== "body") change.fields[key] = String(value);
+        }
+      }
+      void act(() => api.patch(base, change), "panel.saved");
     });
   });
 
@@ -4236,7 +4312,9 @@ async function wireReview(
     if (!id.startsWith("c:") && row?.moderation !== "pending") return;
     // The version the pane is showing, or the one the list was drawn with when
     // the pane has not read it yet.
-    const read = id.startsWith("c:") ? undefined : ((await teams.get(id)?.catch(() => null))?.item.revision ?? row?.revision);
+    const read = id.startsWith("c:")
+      ? commentOf(id)?.revision
+      : ((await teams.get(id)?.catch(() => null))?.item.revision ?? row?.revision);
     try {
       const comment = id.startsWith("c:");
       await api.post(
@@ -4251,6 +4329,12 @@ async function wireReview(
       );
     } catch (err) {
       report(err);
+      // The author changed the message while it was open: read it again.
+      if (err instanceof ApiError && err.key === "error.comment_changed") {
+        await refresh();
+        await draw(id, false, true);
+        return;
+      }
       if (err instanceof ApiError && err.key === "error.report_changed") {
         teams.delete(id);
         const fresh = await loadTeam(id).catch(() => null);

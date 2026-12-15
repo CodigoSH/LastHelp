@@ -65,7 +65,7 @@ It is **one static Go binary** and **one SQLite file**. No database server, no r
 ### For the people reporting
 
 - **Reporting without an account** — a problem or an idea, in one form, from anybody. What they get back is a secret link: the only way to their own report, and the reason no sign-up is needed at all.
-- **Theirs until the team acts** — while a report waits for review, its sender can rewrite it, add pictures or delete it from that same link. Publishing what changed after it was read is refused.
+- **Theirs until the team acts** — while a report waits for review, its sender can rewrite it, add pictures or delete it from that same link, and change or take back their own messages until the team closes it. Publishing what changed after it was read is refused.
 - **Problems and ideas are two journeys** — a problem can be asked which version and how to see it happen, and is not voted; an idea is one sentence, and gathers votes.
 - **The questions each project needs** — up to ten of its own on the report form (a line, a paragraph, a choice or a date), asked of problems, ideas or both, and carried to the public page, the export and the forge issue.
 - **Screenshots with the report** — the person reporting attaches up to five pictures and the team replies with its own. Nothing is shown before the team has looked, the location and camera data in a photo are removed, and the pictures are erased thirty days after the report closes.
@@ -76,7 +76,7 @@ It is **one static Go binary** and **one SQLite file**. No database server, no r
 ### For the team
 
 - **One screen for everything that arrives** — **Reports**, in the top bar: every project you work on in one list, the report beside it, and publish, reject and spam with a key each. It opens on what is waiting, and is also the archive of every report ever sent, with its filters in the address so a narrowed view can be sent to somebody else.
-- **The whole report where you decide** — edit its words, change its status, reply, edit or delete any comment, fold a duplicate into the original, open or link a forge issue.
+- **The whole report where you decide** — edit its words and the answers to its questions (version, steps and your own), change its status, reply, edit or delete any comment, fold a duplicate into the original, open or link a forge issue.
 - **An overview that says what to do next** — what is waiting and for how long, which published reports nobody on the team has answered, how fast the team replies, and the work per project, with ideas and problems counted apart. Every figure opens the lines it counts, and the chart goes back a week, a month or three months.
 - **A project made the way it will stay** — one dialog with everything its settings have: a use to start from (software, community, ideas only or custom), what it receives, whether ideas are voted, whether its roadmap is public, who can see it and whether the team is told.
 - **Two levels of trust** — a **lead** runs an organization, its forge token and its projects; a **collaborator** triages the projects they are given and never sees the token.

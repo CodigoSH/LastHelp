@@ -836,3 +836,16 @@ func (s Store) Edit(id int64, title, body string, now time.Time) error {
 	}
 	return s.Touch(id, now)
 }
+
+// EditAnswers is Edit and the answers to the report's questions together,
+// replaced as a whole. Several statements, so the caller hands in a Store on a
+// transaction.
+func (s Store) EditAnswers(id int64, title, body string, fields []Field, now time.Time) error {
+	if err := s.Edit(id, title, body, now); err != nil {
+		return err
+	}
+	if _, err := s.DB.Exec(`DELETE FROM item_field WHERE item_id = ?`, id); err != nil {
+		return fmt.Errorf("replacing the answers: %w", err)
+	}
+	return s.writeFields(id, fields)
+}

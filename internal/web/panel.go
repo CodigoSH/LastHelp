@@ -284,6 +284,9 @@ type moderationChange struct {
 type textChange struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
+	// Fields are the answers to the report's questions. Absent, they stay as they
+	// are; present, they replace the lot.
+	Fields map[string]string `json:"fields"`
 }
 
 // handleEditItem rewrites the title and the description of a report.
@@ -311,6 +314,14 @@ func (s *Server) handleEditItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if in.Fields != nil {
+		if !s.editWithAnswers(w, it, in) {
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"title": strings.TrimSpace(in.Title)})
+		return
+	}
+
 	if err := s.items().Edit(it.ID, in.Title, in.Body, s.now()); err != nil {
 		if errors.Is(err, item.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "error.not_found")
@@ -323,6 +334,51 @@ func (s *Server) handleEditItem(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"title": strings.TrimSpace(in.Title)})
+}
+
+// editWithAnswers rewrites a report and its answers on the team's say-so, as
+// one change. The questions are the ones put to a report of its kind today,
+// and an answer to one the project has stopped asking is kept: the form no
+// longer shows it, so nobody meant to remove it.
+func (s *Server) editWithAnswers(w http.ResponseWriter, it item.Item, in textChange) bool {
+	repo, err := s.orgs().RepositoryByID(it.RepoID)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "error.not_found")
+		return false
+	}
+	fields, _, ok := s.collectAnswers(w, repo, it.Kind, in.Fields, false)
+	if !ok {
+		return false
+	}
+	asked, err := s.askedKeys(repo, it.Kind)
+	if err != nil {
+		slog.Error("reading a project's questions", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return false
+	}
+	fields = keepUnasked(fields, it.Fields, asked)
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		slog.Error("editing a report", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return false
+	}
+	defer func() { _ = tx.Rollback() }()
+	err = item.Store{DB: tx}.EditAnswers(it.ID, in.Title, in.Body, fields, s.now())
+	if err == nil {
+		err = tx.Commit()
+	}
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, item.ErrNotFound):
+		writeError(w, http.StatusNotFound, "error.not_found")
+	default:
+		// About what was typed, not about the server.
+		writeError(w, http.StatusBadRequest, "error.bad_request")
+	}
+	return false
 }
 
 // handleModerate approves, rejects or marks as spam.
@@ -462,6 +518,7 @@ func (s *Server) handleCommentQueue(w http.ResponseWriter, r *http.Request) {
 			"author":     string(c.Author),
 			"body":       c.Body,
 			"created_at": c.CreatedAt.Unix(),
+			"revision":   c.Revision,
 			"item":       map[string]any{"public_id": c.ItemPublicID, "title": c.ItemTitle},
 		})
 	}
@@ -526,6 +583,7 @@ func (s *Server) handleAllWaitingComments(w http.ResponseWriter, r *http.Request
 			"author":     string(c.Author),
 			"body":       c.Body,
 			"created_at": c.CreatedAt.Unix(),
+			"revision":   c.Revision,
 			"item":       map[string]any{"public_id": c.ItemPublicID, "title": c.ItemTitle},
 		}
 		if board, ok := where[c.RepoID]; ok {
@@ -568,13 +626,9 @@ func (s *Server) handleModerateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !s.touch(w, it.ID) {
-		return
-	}
-
 	switch item.Moderation(in.State) {
 	case item.Published:
-		err = s.items().ApproveComment(id)
+		err = s.items().ApproveComment(id, in.Revision)
 	case item.Rejected:
 		err = s.items().RejectComment(id)
 	default:
@@ -582,12 +636,20 @@ func (s *Server) handleModerateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		if errors.Is(err, item.ErrNotFound) {
+		switch {
+		case errors.Is(err, item.ErrNotFound):
 			writeError(w, http.StatusNotFound, "error.not_found")
-			return
+		case errors.Is(err, item.ErrChanged):
+			writeError(w, http.StatusConflict, "error.comment_changed")
+		default:
+			slog.Error("moderating a comment", "error", err)
+			writeError(w, http.StatusInternalServerError, "error.internal")
 		}
-		slog.Error("moderating a comment", "error", err)
-		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	// Decided, so the team has this report. After the decision and not before: a
+	// refusal is nothing done, and leaves the reporter their report.
+	if !s.touch(w, it.ID) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"state": in.State})

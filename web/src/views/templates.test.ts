@@ -1030,6 +1030,79 @@ describe("changing and deleting a report", () => {
   });
 });
 
+describe("changing the answers and the messages", () => {
+  const repo = {
+    slug: "atlas",
+    name: "Atlas",
+    accepts_bugs: true,
+    accepts_ideas: true,
+    can_notify: false,
+    asks_version: true,
+    asks_steps: true,
+    fields: [
+      { key: "f00000001", label: "Room", type: "choice" as const, required: true, options: ["Kitchen", "Hall"], for: "bug" as const },
+      { key: "f00000002", label: "Budget", type: "short" as const, required: false, options: [], for: "idea" as const },
+    ],
+  };
+
+  test("the team's rewrite holds the questions the report was asked, none of them required", () => {
+    const html = rewriteForm({ title: "t", body: "b" }, text, { repo, kind: "bug" });
+    expect(html).toContain('name="version"');
+    expect(html).toContain('name="steps"');
+    expect(html).toContain('name="f00000001"');
+    expect(html).not.toContain('name="f00000002"');
+    expect(html).not.toMatch(/name="f00000001" required/);
+    // Another kind has its own questions and none of a problem's two.
+    const idea = rewriteForm({ title: "t", body: "b" }, text, { repo, kind: "idea" });
+    expect(idea).toContain('name="f00000002"');
+    expect(idea).not.toContain('name="version"');
+    // Their ids do not collide with the report form's.
+    expect(html).not.toContain('id="report-version"');
+    // Without the project it is the words alone.
+    expect(rewriteForm({ title: "t", body: "b" }, text)).not.toContain('name="version"');
+  });
+
+  test("a reporter gets the pencil and the bin on their own messages, and only on those", () => {
+    const html = itemView(
+      report({
+        mine: true,
+        comments: [
+          { id: 1, author: "reporter", name: "You", body: "mine", created_at: 1, own: true, editable: true },
+          { id: 2, author: "team", name: "Ana", body: "theirs", created_at: 2 },
+        ],
+      }),
+      text,
+    );
+    expect(html.match(/data-edit-own-comment="(\d+)"/g)).toEqual(['data-edit-own-comment="1"']);
+    expect(html.match(/data-delete-own-comment="(\d+)"/g)).toEqual(['data-delete-own-comment="1"']);
+    expect(html).not.toContain("data-edit-comment=");
+  });
+
+  test("and not once the report is closed, nor to somebody who is not the reporter", () => {
+    const closed = itemView(
+      report({ mine: true, comments: [{ id: 1, author: "reporter", name: "You", body: "mine", created_at: 1, own: true, editable: false }] }),
+      text,
+    );
+    expect(closed).not.toContain("data-edit-own-comment");
+    const stranger = itemView(report({ comments: [{ id: 1, author: "reporter", name: "Someone", body: "x", created_at: 1 }] }), text);
+    expect(stranger).not.toContain("data-edit-own-comment");
+    expect(stranger).not.toContain("[item.waitingHead]");
+  });
+
+  test("what waits for review is listed for its author, with the same tools", () => {
+    const html = itemView(report({ mine: true, waiting: [{ id: 7, body: "waiting words", created_at: 3, editable: true }] }), text);
+    expect(html).toContain("[item.waitingHead]");
+    expect(html).toContain("waiting words");
+    expect(html).toContain('data-edit-own-comment="7"');
+    expect(html).toContain('data-delete-own-comment="7"');
+  });
+
+  test("the edit form says where a change goes", () => {
+    expect(commentEditForm("b", text, "goes back")).toContain("goes back");
+    expect(commentEditForm("b", text)).not.toContain('class="hint"');
+  });
+});
+
 describe("the counts of the queue", () => {
   const board = { org: "acme", repo: "atlas", name: "Atlas", organization: "Acme" };
   const row = { public_id: "a", kind: "bug", title: "One of them", status: "new", moderation: "pending", created_at: 1, board };

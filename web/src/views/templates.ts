@@ -710,6 +710,34 @@ function ownQuestionControl(q: Question, id: string, text: Text): string {
   }
 }
 
+/** A problem's two questions, the ones the project turned on. */
+function versionAndSteps(repo: RepositorySummary, text: Text, prefix: string): string {
+  return [
+    repo.asks_version
+      ? field(
+          {
+            id: `${prefix}-version`,
+            name: "version",
+            label: text.t("form.version"),
+            hint: text.t("form.versionHelp"),
+            example: "1.4.2",
+          },
+          text,
+        )
+      : "",
+    repo.asks_steps
+      ? areaField({
+          id: `${prefix}-steps`,
+          name: "steps",
+          label: text.t("form.steps"),
+          hint: text.t("form.stepsHelp"),
+          example: text.t("form.stepsPlaceholder"),
+          rows: 4,
+        })
+      : "",
+  ].join("");
+}
+
 /**
  * The form somebody reports through.
  *
@@ -753,30 +781,7 @@ export function reportForm(
   // version and steps are questions for software. The block is drawn once and
   // hidden rather than rebuilt on every choice: rebuilding it would throw away
   // whatever had already been typed in it.
-  const asked = [
-    repo.asks_version
-      ? field(
-          {
-            id: "report-version",
-            name: "version",
-            label: text.t("form.version"),
-            hint: text.t("form.versionHelp"),
-            example: "1.4.2",
-          },
-          text,
-        )
-      : "",
-    repo.asks_steps
-      ? areaField({
-          id: "report-steps",
-          name: "steps",
-          label: text.t("form.steps"),
-          hint: text.t("form.stepsHelp"),
-          example: text.t("form.stepsPlaceholder"),
-          rows: 4,
-        })
-      : "",
-  ].join("");
+  const asked = versionAndSteps(repo, text, "report");
   const bugFields = (edit ? kind === "bug" : repo.accepts_bugs) && asked
     ? `<div class="kind-fields" data-for="bug"${kind === "bug" ? "" : " hidden"}>
         ${asked}
@@ -1090,6 +1095,14 @@ function reportTools(edit: string, remove: string): string {
   return `<span class="detail-tools">${edit}${remove}</span>`;
 }
 
+/** Changing and taking back a message, in the same place whoever may press them. */
+function commentTools(text: Text, id: number, edit: string, remove: string): string {
+  return `<span class="comment-tools">
+    ${iconButton("edit", text.t("action.edit"), `class="icon-button" ${edit}="${id}"`)}
+    ${iconButton("remove", text.t("action.delete"), `class="icon-button danger" ${remove}="${id}"`)}
+  </span>`;
+}
+
 /** The pair its reporter gets while the report is still theirs to change. */
 function ownTools(item: ItemDetail, text: Text): string {
   return reportTools(
@@ -1242,6 +1255,7 @@ export function itemView(
                 <span class="who-name">${escapeHTML(who)}</span>
                 ${c.author === "team" ? `<span class="who-badge">${escapeHTML(text.t("comment.team"))}</span>` : ""}
                 <span class="when">${escapeHTML(text.date(c.created_at))}</span>
+                ${c.own && c.editable && c.id !== undefined ? commentTools(text, c.id, "data-edit-own-comment", "data-delete-own-comment") : ""}
               </p>
               <p class="what">${escapeHTML(c.body)}</p>
               ${
@@ -1254,6 +1268,26 @@ export function itemView(
           })
           .join("")}</ul>`;
 
+  // What the reporter wrote that is not on the page yet, so it can still be
+  // changed: their own, and only to them.
+  const unread = item.waiting?.length
+    ? `<div class="own-waiting">
+        <p class="card-sub">${escapeHTML(text.t("item.waitingHead"))}</p>
+        <ul class="comments">${item.waiting
+          .map(
+            (c) => `<li class="comment comment-reporter">
+              <p class="who">
+                <span class="who-name">${escapeHTML(text.t("comment.reporter"))}</span>
+                <span class="when">${escapeHTML(text.date(c.created_at))}</span>
+                ${c.editable ? commentTools(text, c.id, "data-edit-own-comment", "data-delete-own-comment") : ""}
+              </p>
+              <p class="what">${escapeHTML(c.body)}</p>
+            </li>`,
+          )
+          .join("")}</ul>
+      </div>`
+    : "";
+
   return `<div class="page">
     ${crumb}${merged}${waiting}
     ${reportArticle(item, text, item.editable ? ownTools(item, text) : "", view)}
@@ -1264,6 +1298,7 @@ export function itemView(
       <h2>${escapeHTML(text.t("item.comments"))}
         <span class="count-chip">${escapeHTML(text.number(item.comments.length))}</span></h2>
       ${thread}
+      ${unread}
       ${
         item.commentable === false
           ? `<p class="hint comment-closed">${escapeHTML(text.t("item.commentsClosed"))}</p>`
@@ -1379,6 +1414,8 @@ export function secondStepForm(text: Text): string {
  * it, rejecting sits between them.
  */
 export interface WaitingComment {
+  /** Its changes so far, so that publishing names the text that was read. */
+  revision?: number;
   id: number;
   author: string;
   body: string;
@@ -4823,12 +4860,7 @@ export function itemTeamView(
                   // Everybody who works on this board looks after its
                   // conversation: the server checks the same permission as
                   // this view, and one for the pencil and the bin together.
-                  c.id !== undefined
-                    ? `<span class="comment-tools">
-                        ${iconButton("edit", text.t("action.edit"), `class="icon-button" data-edit-comment="${c.id}"`)}
-                        ${iconButton("remove", text.t("action.delete"), `class="icon-button danger" data-delete-comment="${c.id}"`)}
-                      </span>`
-                    : ""
+                  c.id !== undefined ? commentTools(text, c.id, "data-edit-comment", "data-delete-comment") : ""
                 }
               </p>
               <p class="what">${escapeHTML(c.body)}</p>
@@ -4895,8 +4927,28 @@ export function itemTeamView(
     </div>`;
 }
 
-/** The report's words as a form, where they stood. Cancel puts them back. */
-export function rewriteForm(current: { title: string; body: string }, text: Text): string {
+/**
+ * The report's words as a form, where they stood. Cancel puts them back.
+ *
+ * With the project it belongs to, the form also holds the answers to the
+ * questions that report is asked: the version and the steps of a problem, and
+ * the project's own. None is required here, as the team may change a report
+ * that was sent before a question became so.
+ */
+export function rewriteForm(
+  current: { title: string; body: string },
+  text: Text,
+  ask?: { repo: RepositorySummary; kind: string },
+): string {
+  const answers = ask
+    ? [
+        ask.kind === "bug" ? versionAndSteps(ask.repo, text, "rewrite") : "",
+        (ask.repo.fields ?? [])
+          .filter((q) => questionAsks(q, ask.kind))
+          .map((q, i) => ownQuestionControl({ ...q, required: false }, `rewrite-q${i}`, text))
+          .join(""),
+      ].join("")
+    : "";
   return `<form class="rewrite">
     <p class="hint">${escapeHTML(text.t("panel.rewriteHelp"))}</p>
     <div class="field">
@@ -4907,6 +4959,7 @@ export function rewriteForm(current: { title: string; body: string }, text: Text
       <label for="rewrite-body">${escapeHTML(text.t("form.body"))}</label>
       <textarea id="rewrite-body" name="body" rows="6">${escapeHTML(current.body)}</textarea>
     </div>
+    ${answers}
     <div class="settings-actions">
       <button class="button primary" type="submit">${escapeHTML(text.t("action.save"))}</button>
       <button class="button ghost" type="button" data-rewrite-cancel>${escapeHTML(text.t("action.cancel"))}</button>
@@ -4915,8 +4968,9 @@ export function rewriteForm(current: { title: string; body: string }, text: Text
 }
 
 /** A message's words as a form, where they stood. Cancel puts them back. */
-export function commentEditForm(body: string, text: Text): string {
+export function commentEditForm(body: string, text: Text, hint = ""): string {
   return `<form class="comment-edit">
+    ${hint ? `<p class="hint">${escapeHTML(hint)}</p>` : ""}
     <textarea name="body" rows="4" required maxlength="10000"
               aria-label="${escapeAttr(text.t("action.edit"))}">${escapeHTML(body)}</textarea>
     <div class="settings-actions">
