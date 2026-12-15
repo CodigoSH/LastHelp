@@ -138,6 +138,27 @@ report already sent.
 The answers, like the version and the steps, travel with the report: onto its
 public page, into the export, and into the forge issue under the description.
 
+## Changing or withdrawing a report
+
+While a report waits for review, whoever sent it can change it or delete it from
+their follow link: the pencil and the bin at the top of the report, the same two
+your team has.
+
+- **Changing** opens the form it was sent with. The title, the description, the
+  answers and the pictures can change; the type and the email address cannot. The
+  new text goes through the same anti-abuse rules as a new report.
+- **Deleting** removes the report with its pictures and messages. It cannot be
+  recovered.
+
+Both end as soon as your team does anything with the report: publishing,
+rejecting or marking it as spam, setting a status, replying, editing it, merging
+it, creating or linking an issue, reviewing one of its messages or removing one
+of its pictures. A status put back to new does not give them back.
+
+If the reporter changes a report while you have it open, **Publish** is refused
+and the new text is shown, so nothing is published that nobody read. Publishing
+several at once leaves the changed ones waiting.
+
 ## Who can do what
 
 | Level | Role | Can |

@@ -387,6 +387,10 @@ func (b Bridge) announce(ctx context.Context, itemID int64, what string) error {
 	}
 
 	it, err := b.Items.ByID(itemID)
+	// Deleted while the message waited: nothing left to tell, and not a failure.
+	if errors.Is(err, item.ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -414,6 +418,10 @@ func (b Bridge) tellReporter(ctx context.Context, itemID int64, reason string) e
 	}
 
 	it, err := b.Items.ByID(itemID)
+	// Deleted while the message waited: nothing left to tell, and not a failure.
+	if errors.Is(err, item.ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

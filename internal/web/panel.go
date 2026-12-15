@@ -271,6 +271,9 @@ func (s *Server) triageTarget(w http.ResponseWriter, r *http.Request) (item.Item
 
 type moderationChange struct {
 	State string `json:"state"`
+	// Revision is the version of the report that was read. Publishing is refused
+	// when its reporter has changed it since.
+	Revision int `json:"revision"`
 	// AddWord is a word to put on the server's list as this report is turned
 	// down. The list is the administrator's, so it is refused to anybody else
 	// before anything happens to the report: a decision half taken is worse than
@@ -354,13 +357,18 @@ func (s *Server) handleModerate(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch item.Moderation(in.State) {
 	case item.Published:
-		err = s.items().Approve(it.ID, s.now())
+		// A page that sends none read a report nobody had changed, or an older one.
+		err = s.items().ApproveRevision(it.ID, in.Revision, s.now())
 	case item.Rejected:
 		err = s.items().Reject(it.ID, s.now())
 	case item.Spam:
 		err = s.items().MarkSpam(it.ID, s.now())
 	default:
 		writeError(w, http.StatusBadRequest, "error.unknown_state")
+		return
+	}
+	if errors.Is(err, item.ErrChanged) {
+		writeError(w, http.StatusConflict, "error.report_changed")
 		return
 	}
 	if err != nil {
@@ -560,6 +568,10 @@ func (s *Server) handleModerateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.touch(w, it.ID) {
+		return
+	}
+
 	switch item.Moderation(in.State) {
 	case item.Published:
 		err = s.items().ApproveComment(id)
@@ -739,6 +751,10 @@ func (s *Server) commentTarget(w http.ResponseWriter, r *http.Request) (int64, b
 	if !s.may(w, r, authz.Triage, authz.Repository(repo.ID, repo.OrgID)) {
 		return 0, false
 	}
+	// Whatever is about to be done to the message, the team has this report.
+	if !s.touch(w, it.ID) {
+		return 0, false
+	}
 	return id, true
 }
 
@@ -808,4 +824,15 @@ func (s *Server) handleDeleteItem(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("report deleted", "item", it.PublicID)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// touch records that the team acted on a report, which ends the time its
+// reporter may change it.
+func (s *Server) touch(w http.ResponseWriter, itemID int64) bool {
+	if err := s.items().Touch(itemID, s.now()); err != nil {
+		slog.Error("marking a report as handled", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return false
+	}
+	return true
 }

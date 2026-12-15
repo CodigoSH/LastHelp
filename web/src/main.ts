@@ -30,7 +30,7 @@ import { installFilterMenus, syncFilterBar, type FilterApply, type FilterPick } 
 import { filterMenu } from "./views/filterBar";
 import { disablePush, enablePush, loadPush, removePushDevice, resyncPush, testPush, type PushView } from "./services/pushClient";
 import { type Fit, ICON, shrink, TooLarge } from "./services/image";
-import { PICTURES_ON_A_MESSAGE, PICTURES_ON_A_REPORT, removePicture, sendPictures, wireTray } from "./services/reportPictures";
+import { PICTURES_ON_A_MESSAGE, PICTURES_ON_A_REPORT, removePicture, FOLLOW_TOKEN_HEADER, sendPictures, wireTray } from "./services/reportPictures";
 import { attachPictureViewer } from "./services/pictureViewer";
 import { attachTrendHover } from "./services/chartHover";
 import { setRule } from "./services/dynamicStyles";
@@ -2568,6 +2568,15 @@ async function showItem(publicID: string): Promise<void> {
   else show(views.itemView(item, text, view, followUps));
   wireVote(publicID);
 
+  if (item.editable && token) {
+    root?.querySelector<HTMLButtonElement>("[data-edit-own]")?.addEventListener("click", () => {
+      void editOwnReport(publicID, item, token).catch(report);
+    });
+    root?.querySelector<HTMLButtonElement>("[data-delete-own]")?.addEventListener("click", () => {
+      void deleteOwnReport(publicID, item, token);
+    });
+  }
+
   root?.querySelectorAll<HTMLButtonElement>("[data-remove-picture]").forEach((button) =>
     button.addEventListener("click", async () => {
       if (!(await askConfirm(i18n.t("pictures.remove"), i18n.t("pictures.confirmRemove")))) return;
@@ -2628,6 +2637,86 @@ async function showItem(publicID: string): Promise<void> {
       commentSent.hidden = false;
     }
   });
+}
+
+/**
+ * Its reporter changing it, on the same page and the same form it was sent
+ * with. The follow token travels in a header: it is what says this is theirs.
+ */
+async function editOwnReport(publicID: string, item: ItemDetail, token: string): Promise<void> {
+  const org = item.repository?.organization?.slug ?? "";
+  const repo = await api.get<RepositorySummary>(
+    `/api/orgs/${encodeURIComponent(org)}/repos/${encodeURIComponent(item.repository?.slug ?? "")}`,
+  );
+  const already = (item.images ?? []).filter((p) => p.comment_id === 0).length;
+  const room = repo.accepts_images ? Math.max(PICTURES_ON_A_REPORT - already, 0) : 0;
+  show(views.reportForm(repo.organization ?? { slug: org, name: org }, repo, item.kind, text, room, true));
+
+  const form = root?.querySelector<HTMLFormElement>("form.report");
+  if (!form) return;
+  // Written into the drawn controls, before the dropdowns dress themselves, so
+  // each one opens showing what was sent.
+  const fill = (name: string, value: string) => {
+    const control = form.elements.namedItem(name);
+    if (control instanceof RadioNodeList || control instanceof HTMLElement) {
+      (control as HTMLInputElement).value = value;
+    }
+  };
+  fill("title", item.title);
+  fill("body", item.body);
+  for (const answer of item.fields ?? []) fill(answer.key, answer.value);
+
+  const errorLine = form.querySelector<HTMLParagraphElement>(".form-error");
+  const say = (key: string) => {
+    if (!errorLine) return;
+    errorLine.textContent = i18n.t(key);
+    errorLine.hidden = false;
+  };
+  const tray = wireTray(form, { remove: i18n.t("pictures.remove") }, say);
+  form.querySelector("[data-cancel-edit]")?.addEventListener("click", () => {
+    void showItem(publicID).catch(report);
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (errorLine) errorLine.hidden = true;
+    const data = new FormData(form);
+    try {
+      await api.patch(
+        `/api/items/${encodeURIComponent(publicID)}/report`,
+        {
+          title: String(data.get("title") ?? ""),
+          body: String(data.get("body") ?? ""),
+          fields: {
+            version: String(data.get("version") ?? ""),
+            steps: String(data.get("steps") ?? ""),
+            ...Object.fromEntries((repo.fields ?? []).map((q) => [q.key, String(data.get(q.key) ?? "")])),
+          },
+        },
+        { [FOLLOW_TOKEN_HEADER]: token },
+      );
+      const chosen = tray?.pictures() ?? [];
+      const refused = chosen.length > 0 ? await sendPictures(publicID, chosen, { token }) : "";
+      toast(refused ? i18n.t("pictures.someFailed", { reason: i18n.t(refused) }) : i18n.t("panel.saved"));
+      await showItem(publicID);
+    } catch (err) {
+      say(err instanceof ApiError ? err.key : "error.internal");
+    }
+  });
+}
+
+async function deleteOwnReport(publicID: string, item: ItemDetail, token: string): Promise<void> {
+  if (!(await askConfirm(i18n.t("item.delete"), i18n.t("item.confirmDeleteOwn", { title: item.title })))) return;
+  try {
+    await api.del(`/api/items/${encodeURIComponent(publicID)}/report`, { [FOLLOW_TOKEN_HEADER]: token });
+    toast(i18n.t("item.deleted"));
+    const org = item.repository?.organization?.slug ?? "";
+    go(item.repository ? `/${org}/${item.repository.slug}` : "/");
+  } catch (err) {
+    report(err);
+    // The team may have started on it while the page was open.
+    await showItem(publicID).catch(report);
+  }
 }
 
 /** Whether a message on this report may carry pictures: the board takes them and
@@ -2692,6 +2781,8 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
       await (host.changed ?? render)();
     } catch (err) {
       report(err);
+      // Its reporter changed it: put the new text in front of whoever decides.
+      if (err instanceof ApiError && err.key === "error.report_changed") await (host.changed ?? render)();
     }
   };
 
@@ -2702,6 +2793,7 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
         : act(() =>
             api.post(`${base}/moderation`, {
               state: button.dataset.moderate,
+              revision: item.revision ?? 0,
               ...wordToAdd(scope, button.dataset.moderate ?? "", false),
             }),
           ),
@@ -3841,7 +3933,9 @@ async function wireReview(
       const at = data.items.find((r) => r.public_id === id);
       if (fresh && at) {
         at.title = fresh.item.title;
+        at.body = fresh.item.body;
         at.status = fresh.item.status;
+        at.revision = fresh.item.revision;
         if (fresh.item.moderation) at.moderation = fresh.item.moderation;
         redrawList();
       }
@@ -3857,10 +3951,11 @@ async function wireReview(
       moderate: async (state) => {
         if (rowOf(id)?.moderation === "pending") return decide(state);
         try {
-          await api.post(`/api/items/${encodeURIComponent(id)}/moderation`, { state });
+          await api.post(`/api/items/${encodeURIComponent(id)}/moderation`, { state, revision: team.item.revision ?? 0 });
           await changed();
         } catch (err) {
           report(err);
+          if (err instanceof ApiError && err.key === "error.report_changed") await changed();
         }
       },
     });
@@ -3968,7 +4063,11 @@ async function wireReview(
         }
         stopAsking();
         try {
-          const done = await api.post<{ done: number; skipped: number; failed: number }>("/api/reports/bulk", { ids: [...picked], state });
+          const done = await api.post<{ done: number; skipped: number; failed: number }>("/api/reports/bulk", {
+            ids: [...picked],
+            state,
+            revisions: Object.fromEntries([...picked].map((id) => [id, rowOf(id)?.revision ?? 0])),
+          });
           toast(
             [text.t("board.bulkDone", { count: text.number(done.done) }), ...(done.skipped + done.failed > 0 ? [text.t("board.bulkSkipped", { count: text.number(done.skipped + done.failed) })] : [])].join(" · "),
           );
@@ -4129,6 +4228,9 @@ async function wireReview(
     // report published last March would undo somebody's work by accident.
     const row = rowOf(id);
     if (!id.startsWith("c:") && row?.moderation !== "pending") return;
+    // The version the pane is showing, or the one the list was drawn with when
+    // the pane has not read it yet.
+    const read = id.startsWith("c:") ? undefined : ((await teams.get(id)?.catch(() => null))?.item.revision ?? row?.revision);
     try {
       const comment = id.startsWith("c:");
       await api.post(
@@ -4137,11 +4239,21 @@ async function wireReview(
           : `/api/items/${encodeURIComponent(id)}/moderation`,
         {
           state: comment && state === "spam" ? "rejected" : state,
+          revision: read ?? 0,
           ...wordToAdd(root?.querySelector(".rev-detail"), state, comment),
         },
       );
     } catch (err) {
       report(err);
+      if (err instanceof ApiError && err.key === "error.report_changed") {
+        teams.delete(id);
+        const fresh = await loadTeam(id).catch(() => null);
+        if (fresh && row) {
+          Object.assign(row, { title: fresh.item.title, body: fresh.item.body, revision: fresh.item.revision });
+          redrawList();
+        }
+        await draw(id, false, true);
+      }
       return;
     }
     if (view.mode === "all" && view.filters.moderation !== "pending") {

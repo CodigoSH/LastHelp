@@ -291,6 +291,11 @@ type Item struct {
 	// declined, not reproducible — and the zero time while it is still open.
 	// The column was in the table from the first migration and nothing read it.
 	ClosedAt time.Time
+
+	// Revision counts the changes whoever reported it has made.
+	Revision int
+	// Touched says the team has done something with it.
+	Touched bool
 }
 
 // New is what a reporter submits.
@@ -350,14 +355,8 @@ func (s Store) Create(in New, moderation Moderation, now time.Time) (Item, strin
 	}
 	in.Title = strings.TrimSpace(in.Title)
 	in.Body = strings.TrimSpace(in.Body)
-	if in.Title == "" {
-		return Item{}, "", errors.New("a report needs a title")
-	}
-	if tooLong(in.Title, maxTitle) {
-		return Item{}, "", fmt.Errorf("the title is longer than %d characters", maxTitle)
-	}
-	if tooLong(in.Body, maxBody) {
-		return Item{}, "", fmt.Errorf("the description is longer than %d characters", maxBody)
+	if err := checkText(in.Title, in.Body); err != nil {
+		return Item{}, "", err
 	}
 
 	publicID, err := newPublicID()
@@ -393,12 +392,8 @@ func (s Store) Create(in New, moderation Moderation, now time.Time) (Item, strin
 		return Item{}, "", fmt.Errorf("storing the report: %w", err)
 	}
 
-	for i, f := range in.Fields {
-		f.Value = clipped(f.Value, maxValue)
-		if _, err := s.DB.Exec(`INSERT INTO item_field (item_id, key, label, value, position)
-			VALUES (?, ?, ?, ?, ?)`, id, f.Key, f.Label, f.Value, i); err != nil {
-			return Item{}, "", fmt.Errorf("storing the answers: %w", err)
-		}
+	if err := s.writeFields(id, in.Fields); err != nil {
+		return Item{}, "", err
 	}
 
 	return Item{
@@ -406,6 +401,30 @@ func (s Store) Create(in New, moderation Moderation, now time.Time) (Item, strin
 		Title: in.Title, Body: in.Body, Status: StatusNew, Moderation: moderation,
 		Fields: in.Fields, CreatedAt: now,
 	}, token, nil
+}
+
+// checkText is what a title and a description must be, however they arrive.
+func checkText(title, body string) error {
+	switch {
+	case title == "":
+		return errors.New("a report needs a title")
+	case tooLong(title, maxTitle):
+		return fmt.Errorf("the title is longer than %d characters", maxTitle)
+	case tooLong(body, maxBody):
+		return fmt.Errorf("the description is longer than %d characters", maxBody)
+	}
+	return nil
+}
+
+func (s Store) writeFields(id int64, fields []Field) error {
+	for i, f := range fields {
+		f.Value = clipped(f.Value, maxValue)
+		if _, err := s.DB.Exec(`INSERT INTO item_field (item_id, key, label, value, position)
+			VALUES (?, ?, ?, ?, ?)`, id, f.Key, f.Label, f.Value, i); err != nil {
+			return fmt.Errorf("storing the answers: %w", err)
+		}
+	}
+	return nil
 }
 
 func publishedAt(m Moderation, now time.Time) any {
@@ -612,7 +631,7 @@ func BodyHash(title, body string) string {
 // column onto a finished SELECT is how a second table ends up in the FROM and
 // the query silently becomes a cross join.
 const itemColumns = `id, public_id, repo_id, kind, title, body, status,
-	moderation_state, vote_count, COALESCE(merged_into, 0), created_at, closed_at`
+	moderation_state, vote_count, COALESCE(merged_into, 0), created_at, closed_at, revision, touched_at IS NOT NULL`
 
 const selectItem = `SELECT ` + itemColumns + ` FROM item`
 
@@ -630,7 +649,8 @@ func (s Store) scanWith(row interface{ Scan(...any) error }, extra ...any) (Item
 		closed  sql.NullInt64
 	)
 	dest := []any{&it.ID, &it.PublicID, &it.RepoID, &kind, &it.Title, &it.Body,
-		&status, &mod, &it.VoteCount, &it.MergedInto, &created, &closed}
+		&status, &mod, &it.VoteCount, &it.MergedInto, &created, &closed,
+		&it.Revision, &it.Touched}
 	dest = append(dest, extra...)
 
 	err := row.Scan(dest...)
@@ -799,14 +819,8 @@ func (s Store) ForgetEmail(itemID int64) error {
 func (s Store) Edit(id int64, title, body string, now time.Time) error {
 	title = strings.TrimSpace(title)
 	body = strings.TrimSpace(body)
-	if title == "" {
-		return errors.New("a report needs a title")
-	}
-	if tooLong(title, maxTitle) {
-		return fmt.Errorf("the title is longer than %d characters", maxTitle)
-	}
-	if tooLong(body, maxBody) {
-		return fmt.Errorf("the description is longer than %d characters", maxBody)
+	if err := checkText(title, body); err != nil {
+		return err
 	}
 
 	// body_hash goes with it. It is what the flood of copy-paste spam is caught
@@ -820,5 +834,5 @@ func (s Store) Edit(id int64, title, body string, now time.Time) error {
 	if n, err := res.RowsAffected(); err == nil && n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	return s.Touch(id, now)
 }

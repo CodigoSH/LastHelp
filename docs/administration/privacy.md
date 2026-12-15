@@ -9,7 +9,7 @@ advice.
 
 | What | Where | For how long |
 |---|---|---|
-| What the reporter wrote: title, description, the answers to the form | The database | Until your team deletes it. Once approved it is public. |
+| What the reporter wrote: title, description, the answers to the form | The database | Until your team deletes it, or whoever sent it does while it waits for review. Once approved it is public. |
 | The reporter's **email** — *only if you configured a mail relay* | The database | Until the report closes, and the reporter has been told so. Then it is erased. |
 | A hash of the secret link the reporter keeps | The database | As long as the report exists. It is a hash, so a copy of the database cannot be used to reply as the reporter. |
 | A vote | The database, against a random identity, never an address | As long as the report exists. |

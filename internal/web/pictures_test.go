@@ -88,7 +88,11 @@ func TestAPictureWaitsWithItsReport(t *testing.T) {
 		t.Errorf("the report lists %d pictures to a stranger before it is published", len(pics))
 	}
 
-	_ = status(t, team.do(http.MethodPost, "/api/items/"+id+"/moderation", map[string]string{"state": "published"}))
+	// Published as the page does it: naming the version of the report that was
+	// read, which the picture is part of.
+	read := decode(t, team.do(http.MethodGet, "/api/items/"+id, nil))
+	_ = status(t, team.do(http.MethodPost, "/api/items/"+id+"/moderation",
+		map[string]any{"state": "published", "revision": read["revision"]}))
 	served := stranger.do(http.MethodGet, url, nil)
 	_ = served.Body.Close()
 	if served.StatusCode != http.StatusOK {

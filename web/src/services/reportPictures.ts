@@ -20,7 +20,7 @@ export const PICTURES_ON_A_REPORT = 5;
 export const PICTURES_ON_A_MESSAGE = 3;
 
 /** The header the server reads a follow link from. Matches pictures.go. */
-const FOLLOW_TOKEN_HEADER = "X-Follow-Token";
+export const FOLLOW_TOKEN_HEADER = "X-Follow-Token";
 
 async function send(method: string, path: string, body: Blob | undefined, token?: string): Promise<void> {
   const headers: Record<string, string> = { "X-CSRF-Token": csrfToken() };

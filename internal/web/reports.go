@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -242,6 +243,7 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		entry := s.describeItem(it, "")
 		entry["moderation"] = string(it.Moderation)
 		entry["body"] = it.Body
+		entry["revision"] = it.Revision
 		if b, found := byID[it.RepoID]; found {
 			entry["board"] = describeBoard(b)
 		}
@@ -331,8 +333,10 @@ func splitList(raw string) []string {
 const bulkLimit = 100
 
 type bulkModeration struct {
-	IDs   []string `json:"ids"`
-	State string   `json:"state"`
+	// Revisions is the version of each report as it was listed.
+	Revisions map[string]int `json:"revisions"`
+	IDs       []string       `json:"ids"`
+	State     string         `json:"state"`
 }
 
 // handleBulkModerate publishes, rejects or marks as spam several reports in one request.
@@ -379,11 +383,16 @@ func (s *Server) handleBulkModerate(w http.ResponseWriter, r *http.Request) {
 		var apply error
 		switch state {
 		case item.Published:
-			apply = s.items().Approve(it.ID, s.now())
+			apply = s.items().ApproveRevision(it.ID, in.Revisions[id], s.now())
 		case item.Rejected:
 			apply = s.items().Reject(it.ID, s.now())
 		default:
 			apply = s.items().MarkSpam(it.ID, s.now())
+		}
+		// Changed since the list was drawn: left waiting, to be read again.
+		if errors.Is(apply, item.ErrChanged) {
+			skipped++
+			continue
 		}
 		if apply != nil {
 			slog.Error("moderating in bulk", "error", apply)

@@ -166,6 +166,10 @@ func (s *Server) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Before it is queued: what goes to the forge is what was read.
+	if !s.touch(w, it.ID) {
+		return
+	}
 	if err := s.bridge().RequestIssue(it.ID, s.now()); err != nil {
 		slog.Error("queueing an issue", "error", err)
 		writeError(w, http.StatusInternalServerError, "error.internal")
@@ -199,6 +203,10 @@ func (s *Server) handleAttachIssue(w http.ResponseWriter, r *http.Request) {
 	number, err := issueNumber(in.Issue)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "error.bad_issue")
+		return
+	}
+
+	if !s.touch(w, it.ID) {
 		return
 	}
 

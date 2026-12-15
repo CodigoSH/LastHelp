@@ -13,6 +13,32 @@ func (s Store) Approve(id int64, now time.Time) error {
 	return s.setModeration(id, Published, now)
 }
 
+// ApproveRevision publishes the report only if it is still the one that was
+// read, so nothing its reporter wrote afterwards is published unseen.
+func (s Store) ApproveRevision(id int64, revision int, now time.Time) error {
+	res, err := s.DB.Exec(`UPDATE item SET moderation_state = ?,
+		published_at = COALESCE(published_at, ?) WHERE id = ? AND revision = ?`,
+		string(Published), now.Unix(), id, revision)
+	if err != nil {
+		return fmt.Errorf("publishing: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("publishing: %w", err)
+	}
+	if n == 0 {
+		var there int
+		if err := s.DB.QueryRow(`SELECT count(*) FROM item WHERE id = ?`, id).Scan(&there); err != nil {
+			return fmt.Errorf("publishing: %w", err)
+		}
+		if there == 0 {
+			return ErrNotFound
+		}
+		return ErrChanged
+	}
+	return nil
+}
+
 // Reject hides it without deleting it.
 //
 // Kept rather than removed, and for a reason worth stating: without the
@@ -72,7 +98,7 @@ func (s Store) SetStatus(id int64, status Status, now time.Time) error {
 	if err != nil {
 		return fmt.Errorf("setting the status: %w", err)
 	}
-	return nil
+	return s.Touch(id, now)
 }
 
 // Merge folds a duplicate into the one that survives, moving its votes across.
@@ -112,7 +138,11 @@ func (s Store) Merge(duplicateID, survivorID int64, now time.Time) error {
 	if n, err := res.RowsAffected(); err == nil && n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	// The one that survives now carries somebody else's votes and pictures.
+	if err := s.Touch(survivorID, now); err != nil {
+		return err
+	}
+	return s.Touch(duplicateID, now)
 }
 
 // Filter narrows a listing.

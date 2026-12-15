@@ -449,50 +449,9 @@ func (s *Server) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Only the questions this kind is actually asked, in the order it asks
-	// them, with the labels the domain owns. Anything else in the request is
-	// dropped: the label travels with the answer into the forge issue, and a
-	// label the sender chose is a sentence they got the team to print.
-	fields := make([]item.Field, 0, len(in.Fields))
-	answers := make([]string, 0, len(in.Fields))
-	for _, spec := range item.FieldsFor(kind, item.Asks{Version: repo.AsksVersion, Steps: repo.AsksSteps}) {
-		value := strings.TrimSpace(in.Fields[spec.Key])
-		if value == "" {
-			continue
-		}
-		spec.Value = value
-		fields = append(fields, spec)
-		answers = append(answers, value)
-	}
-
-	// Then the project's own questions, the ones put to this kind. Each answer has
-	// to be the kind its question takes: a required one answered, a choice from
-	// the list, a date that is a date. The label stored is the one the question
-	// has now, so rewording it later does not rewrite this report.
-	own, err := s.forms().List(repo.ID)
-	if err != nil {
-		slog.Error("reading a project's questions", "error", err)
-		writeError(w, http.StatusInternalServerError, "error.internal")
+	fields, answers, ok := s.collectAnswers(w, repo, kind, in.Fields)
+	if !ok {
 		return
-	}
-	for _, q := range own {
-		if !q.Asks(string(kind)) {
-			continue
-		}
-		value := strings.TrimSpace(in.Fields[q.Key])
-		if err := q.Check(value); err != nil {
-			key := "error.field_invalid"
-			if errors.Is(err, form.ErrRequired) {
-				key = "error.field_required"
-			}
-			writeError(w, http.StatusBadRequest, key)
-			return
-		}
-		if value == "" {
-			continue
-		}
-		fields = append(fields, item.Field{Key: q.Key, Label: q.Label, Value: value})
-		answers = append(answers, value)
 	}
 
 	verdict, err := s.guard().Inspect(repo.ID, in.Title, in.Body,
@@ -550,6 +509,60 @@ func (s *Server) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		"follow_token": token,
 		"moderation":   string(created.Moderation),
 	})
+}
+
+// collectAnswers turns what was typed into the answers a report of this kind
+// carries. Sending a report and changing one both come through here, so what
+// one refuses the other refuses too.
+func (s *Server) collectAnswers(w http.ResponseWriter, repo org.Repository, kind item.Kind,
+	sent map[string]string,
+) ([]item.Field, []string, bool) {
+	// Only the questions this kind is actually asked, in the order it asks
+	// them, with the labels the domain owns. Anything else in the request is
+	// dropped: the label travels with the answer into the forge issue, and a
+	// label the sender chose is a sentence they got the team to print.
+	fields := make([]item.Field, 0, len(sent))
+	answers := make([]string, 0, len(sent))
+	for _, spec := range item.FieldsFor(kind, item.Asks{Version: repo.AsksVersion, Steps: repo.AsksSteps}) {
+		value := strings.TrimSpace(sent[spec.Key])
+		if value == "" {
+			continue
+		}
+		spec.Value = value
+		fields = append(fields, spec)
+		answers = append(answers, value)
+	}
+
+	// Then the project's own questions, the ones put to this kind. Each answer has
+	// to be the kind its question takes: a required one answered, a choice from
+	// the list, a date that is a date. The label stored is the one the question
+	// has now, so rewording it later does not rewrite this report.
+	own, err := s.forms().List(repo.ID)
+	if err != nil {
+		slog.Error("reading a project's questions", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return nil, nil, false
+	}
+	for _, q := range own {
+		if !q.Asks(string(kind)) {
+			continue
+		}
+		value := strings.TrimSpace(sent[q.Key])
+		if err := q.Check(value); err != nil {
+			key := "error.field_invalid"
+			if errors.Is(err, form.ErrRequired) {
+				key = "error.field_required"
+			}
+			writeError(w, http.StatusBadRequest, key)
+			return nil, nil, false
+		}
+		if value == "" {
+			continue
+		}
+		fields = append(fields, item.Field{Key: q.Key, Label: q.Label, Value: value})
+		answers = append(answers, value)
+	}
+	return fields, answers, true
 }
 
 // handleItem shows one item and its published thread.
@@ -618,6 +631,10 @@ func (s *Server) handleItem(w http.ResponseWriter, r *http.Request) {
 	body["comments"] = thread
 	body["images"] = s.visiblePictures(r, it)
 	body["mine"] = mine
+	// Whether whoever wrote it may still change it, and which version of it this
+	// is, for the publish that follows reading it.
+	body["editable"] = mine && it.Editable()
+	body["revision"] = it.Revision
 	// Whether the form is shown to this reader. An answered report keeps taking
 	// words from the reporter and the team for a while, and `comment_until` says
 	// when that ends so the page can tell them; a visitor's form goes at once.

@@ -45,11 +45,21 @@ var linkPattern = regexp.MustCompile(`(?i)\bhttps?://`)
 //  3. Words the operator listed. Their board, their vocabulary — a word that
 //     means nothing here is somebody else's daily traffic.
 func (g Guard) Inspect(repoID int64, title, body, answers string, stoplist []string, now time.Time) (Verdict, error) {
+	return g.inspect(0, title, body, answers, stoplist, now)
+}
+
+// InspectEdit is Inspect for a report that already exists: the same text on
+// that report is not a second copy of it.
+func (g Guard) InspectEdit(itemID int64, title, body, answers string, stoplist []string, now time.Time) (Verdict, error) {
+	return g.inspect(itemID, title, body, answers, stoplist, now)
+}
+
+func (g Guard) inspect(except int64, title, body, answers string, stoplist []string, now time.Time) (Verdict, error) {
 	hash := item.BodyHash(title, body)
 
 	var seen int
-	err := g.DB.QueryRow(`SELECT count(*) FROM item WHERE body_hash = ? AND created_at > ?`,
-		hash, now.Add(-DuplicateWindow).Unix()).Scan(&seen)
+	err := g.DB.QueryRow(`SELECT count(*) FROM item WHERE body_hash = ? AND created_at > ? AND id <> ?`,
+		hash, now.Add(-DuplicateWindow).Unix(), except).Scan(&seen)
 	if err != nil {
 		return Verdict{}, fmt.Errorf("checking for duplicates: %w", err)
 	}
@@ -75,7 +85,6 @@ func (g Guard) Inspect(repoID int64, title, body, answers string, stoplist []str
 		return Verdict{Reason: "error.rejected", Layer: "stoplist", Word: word}, nil
 	}
 
-	_ = repoID
 	return accepted, nil
 }
 

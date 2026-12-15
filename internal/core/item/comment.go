@@ -94,6 +94,11 @@ func (s Store) write(itemID int64, author Author, authorRef string, authorID int
 	if err != nil {
 		return Comment{}, fmt.Errorf("storing the comment: %w", err)
 	}
+	if author == AuthorTeam {
+		if err := s.Touch(itemID, now); err != nil {
+			return Comment{}, err
+		}
+	}
 	return Comment{
 		ID: id, ItemID: itemID, Author: author, AuthorRef: authorRef,
 		Body: body, Moderation: moderation, CreatedAt: now,

@@ -1007,3 +1007,25 @@ describe("a project's choices", () => {
     expect(projectSummary(text, defaultOptions())).not.toContain("[error.accepts_nothing]");
   });
 });
+
+describe("changing and deleting a report", () => {
+  // The same two buttons, in the same place, whoever may press them.
+  const tools = (html: string) => html.match(/<span class="detail-tools">[\s\S]*?<\/p>/)?.[0] ?? "";
+  const team = { current: "new", statuses: ["new"], can_delete: true };
+
+  test("its reporter gets them on the report, as the team does", () => {
+    const own = tools(itemView(report({ mine: true, editable: true }), text));
+    const theirs = tools(itemTeamView(report(), team, [], text));
+    expect(own).toContain("data-edit-own");
+    expect(own).toContain("data-delete-own");
+    const shape = (html: string) => html.replace(/ data-[a-z-]+(="[^"]*")?/g, "");
+    expect(shape(own)).toBe(shape(theirs));
+  });
+
+  test("and not once the report is no longer theirs to change", () => {
+    const html = itemView(report({ mine: true, editable: false }), text);
+    expect(html).not.toContain("data-edit-own");
+    expect(html).not.toContain("data-delete-own");
+    expect(html).not.toContain("[item.yoursEditable]");
+  });
+});

@@ -65,6 +65,7 @@ It is **one static Go binary** and **one SQLite file**. No database server, no r
 ### For the people reporting
 
 - **Reporting without an account** — a problem or an idea, in one form, from anybody. What they get back is a secret link: the only way to their own report, and the reason no sign-up is needed at all.
+- **Theirs until the team acts** — while a report waits for review, its sender can rewrite it, add pictures or delete it from that same link. Publishing what changed after it was read is refused.
 - **Problems and ideas are two journeys** — a problem can be asked which version and how to see it happen, and is not voted; an idea is one sentence, and gathers votes.
 - **The questions each project needs** — up to ten of its own on the report form (a line, a paragraph, a choice or a date), asked of problems, ideas or both, and carried to the public page, the export and the forge issue.
 - **Screenshots with the report** — the person reporting attaches up to five pictures and the team replies with its own. Nothing is shown before the team has looked, the location and camera data in a photo are removed, and the pictures are erased thirty days after the report closes.

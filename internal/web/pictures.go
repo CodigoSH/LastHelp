@@ -130,6 +130,16 @@ func (s *Server) handleAddPicture(w http.ResponseWriter, r *http.Request) {
 		writePictureError(w, err)
 		return
 	}
+	// A picture on the report is part of what gets published: whoever read it
+	// before this one arrived has not read it. Past review there is no version
+	// left to tell anybody about.
+	if on == nil {
+		if err := s.items().ReporterChanged(it.ID); err != nil && !errors.Is(err, item.ErrLocked) {
+			slog.Error("marking a report as changed", "error", err)
+			writeError(w, http.StatusInternalServerError, "error.internal")
+			return
+		}
+	}
 	writeJSON(w, http.StatusCreated, describePicture(it, img))
 }
 
@@ -212,12 +222,16 @@ func (s *Server) handleRemovePicture(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "error.not_found")
 		return
 	}
-	if !s.pictureRightsFor(r, it).mayRemove(on) {
+	rights := s.pictureRightsFor(r, it)
+	if !rights.mayRemove(on) {
 		writeError(w, http.StatusForbidden, "error.forbidden")
 		return
 	}
 	if err := s.items().RemoveImage(img.ID); err != nil {
 		writePictureError(w, err)
+		return
+	}
+	if !rights.reporter && !s.touch(w, it.ID) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -731,6 +731,8 @@ export function reportForm(
   text: Text,
   /** How many pictures the report may carry; 0 draws no tray. */
   pictures = 0,
+  /** Its reporter changing it: the kind and the address are already settled. */
+  edit = false,
 ): string {
   // A card each, not two words in a row: the choice decides which questions
   // come next, and it is the first thing anybody touches on this page.
@@ -775,7 +777,7 @@ export function reportForm(
         })
       : "",
   ].join("");
-  const bugFields = repo.accepts_bugs && asked
+  const bugFields = (edit ? kind === "bug" : repo.accepts_bugs) && asked
     ? `<div class="kind-fields" data-for="bug"${kind === "bug" ? "" : " hidden"}>
         ${asked}
       </div>`
@@ -805,13 +807,16 @@ export function reportForm(
         <p class="crumb"><a href="/${escapeAttr(org.slug)}">${escapeHTML(org.name)}</a>
           <span aria-hidden="true">${icons.chevron(12)}</span>
           <a href="/${escapeAttr(org.slug)}/${escapeAttr(repo.slug)}">${escapeHTML(repo.name)}</a></p>
-        <h1>${escapeHTML(text.t("board.report"))}</h1>
-        <p class="lead">${escapeHTML(text.t("form.lead"))}</p>
+        <h1>${escapeHTML(text.t(edit ? "form.editTitle" : "board.report"))}</h1>
+        <p class="lead">${escapeHTML(text.t(edit ? "form.editLead" : "form.lead"))}</p>
       </div>
     </header>
 
     <form class="report">
-      <div class="kind-choices">${choices}</div>
+      ${
+        edit
+          ? ""
+          : `      <div class="kind-choices">${choices}</div>
 
       <!--
         The honeypot. Hidden from people by CSS and from assistive technology by
@@ -821,7 +826,8 @@ export function reportForm(
       <div class="trap" aria-hidden="true">
         <label for="report-website">Website</label>
         <input id="report-website" name="website" type="text" tabindex="-1" autocomplete="off" />
-      </div>
+      </div>`
+      }
 
       <div class="wizard-card">
         ${field(
@@ -854,7 +860,7 @@ export function reportForm(
         ${
           // Only when there is a relay to notify with. Asking for an address the
           // server cannot use is collecting personal data for nothing.
-          repo.can_notify
+          repo.can_notify && !edit
             ? field(
                 {
                   id: "report-email",
@@ -873,7 +879,8 @@ export function reportForm(
       <p class="form-error" role="alert" hidden></p>
       <div class="wizard-actions">
         <span class="spacer"></span>
-        <button class="button primary" type="submit">${escapeHTML(text.t("form.send"))}</button>
+        ${edit ? `<button class="button ghost" type="button" data-cancel-edit>${escapeHTML(text.t("action.cancel"))}</button>` : ""}
+        <button class="button primary" type="submit">${escapeHTML(text.t(edit ? "action.save" : "form.send"))}</button>
       </div>
     </form>
   </div>`;
@@ -1076,6 +1083,22 @@ function answers(fields: ReportField[], text: Text): string {
 }
 
 /**
+ * Changing and deleting, drawn at the end of the report's meta line: the same
+ * two buttons in the same place whoever is allowed to press them.
+ */
+function reportTools(edit: string, remove: string): string {
+  return `<span class="detail-tools">${edit}${remove}</span>`;
+}
+
+/** The pair its reporter gets while the report is still theirs to change. */
+function ownTools(item: ItemDetail, text: Text): string {
+  return reportTools(
+    iconButton("edit", text.t("panel.rewrite"), "data-edit-own"),
+    iconButton("remove", text.t("item.delete"), `class="icon-button danger" data-delete-own="${escapeAttr(item.public_id)}"`),
+  );
+}
+
+/**
  * One report, in public.
  *
  * This is the page that travels. Every other screen is reached by walking the
@@ -1092,8 +1115,8 @@ function answers(fields: ReportField[], text: Text): string {
 /**
  * The report itself: what it is, what it says, and its votes. One function for
  * the page everybody reads and the team's, so the two cannot come to show the
- * same report differently. The team's carries a pencil in its meta line that
- * turns the words into a form where they stand.
+ * same report differently. Whoever may change it gets `reportTools` in its meta
+ * line.
  */
 function reportArticle(item: ItemDetail, text: Text, pencil = "", view: PictureView = {}): string {
   // An answered idea keeps its count and loses the button: the number is then
@@ -1203,6 +1226,7 @@ export function itemView(
           <input readonly data-follow-link value="" aria-label="${escapeAttr(text.t("sent.copy"))}" />
           ${actionButton("copy", text.t("sent.copy"), "data-copy")}
         </div>
+        ${item.editable ? `<span class="card-sub">${escapeHTML(text.t("item.yoursEditable"))}</span>` : ""}
       </section>`
     : "";
 
@@ -1232,7 +1256,7 @@ export function itemView(
 
   return `<div class="page">
     ${crumb}${merged}${waiting}
-    ${reportArticle(item, text, "", view)}
+    ${reportArticle(item, text, item.editable ? ownTools(item, text) : "", view)}
 
     ${yours}
 
@@ -2701,6 +2725,8 @@ export interface ReportRow extends Brief {
       glance, which is the whole point of the review screen. */
   body?: string;
   board?: { org: string; repo: string; name: string; organization: string };
+  /** The version of the report this row lists. */
+  revision?: number;
 }
 
 export interface ReportsData {
@@ -4731,14 +4757,12 @@ export function itemTeamView(
   // Editing and, for whoever runs the organisation, deleting: both at the end
   // of the report's meta line, where the thing they act on begins. Deleting
   // was a danger card at the foot of the page, a long way from the report.
-  const pencil = `<span class="detail-tools">
-    ${iconButton("edit", text.t("panel.rewrite"), 'data-rewrite')}
-    ${
-      statuses.can_delete
-        ? iconButton("remove", text.t("item.delete"), `class="icon-button danger" data-delete-item="${escapeAttr(item.public_id)}"`)
-        : ""
-    }
-  </span>`;
+  const pencil = reportTools(
+    iconButton("edit", text.t("panel.rewrite"), "data-rewrite"),
+    statuses.can_delete
+      ? iconButton("remove", text.t("item.delete"), `class="icon-button danger" data-delete-item="${escapeAttr(item.public_id)}"`)
+      : "",
+  );
 
   const status = settingsCard(
     text.t("panel.status"),

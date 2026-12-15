@@ -269,6 +269,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/items/{id}/images/{image}", s.handlePicture)
 	s.mux.HandleFunc("GET /avatars/{id}", s.handleAvatar)
 	s.mux.HandleFunc("DELETE /api/items/{id}/images/{image}", s.handleRemovePicture)
+	// What whoever reported does with their own report; the follow token is
+	// what says it is theirs.
+	s.mux.HandleFunc("PATCH /api/items/{id}/report", s.handleEditReport)
+	s.mux.HandleFunc("DELETE /api/items/{id}/report", s.handleDeleteReport)
 
 	// --- Private ------------------------------------------------------------
 	//

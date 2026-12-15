@@ -27,8 +27,8 @@ export function csrfToken(): string {
   return "";
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = {};
+async function request<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { ...extra };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && method !== "HEAD") headers["X-CSRF-Token"] = csrfToken();
 
@@ -74,7 +74,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
-  patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
+  patch: <T>(path: string, body?: unknown, headers?: Record<string, string>) => request<T>("PATCH", path, body, headers),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   /** A multipart upload. Not JSON, so it does not go through request(). */
   upload: async <T>(path: string, form: FormData): Promise<T> => {
@@ -105,7 +105,7 @@ export const api = {
     if (!response.ok) throw new ApiError(response.status, body.error ?? "error.internal");
     return body as T;
   },
-  del: <T>(path: string, body?: unknown) => request<T>("DELETE", path, body),
+  del: <T>(path: string, headers?: Record<string, string>) => request<T>("DELETE", path, undefined, headers),
 };
 
 // --- what the server answers -------------------------------------------------
@@ -232,6 +232,10 @@ export interface ItemDetail extends ItemSummary {
   images?: ReportPicture[];
   /** What the reader may do to it, when they work on it; absent for anybody else. */
   team?: { current: string; statuses: string[]; can_delete?: boolean; can_add_words?: boolean };
+  /** Whether whoever is reading wrote it and may still change or delete it. */
+  editable?: boolean;
+  /** How many times its reporter has changed it; publishing names the one read. */
+  revision?: number;
 }
 
 /** One picture on a report: on the report itself when comment_id is 0. */

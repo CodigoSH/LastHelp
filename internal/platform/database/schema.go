@@ -667,6 +667,30 @@ var migrations = []migration{
 			return addColumn(tx, "repository", "roadmap_public", "INTEGER NOT NULL DEFAULT 1")
 		},
 	},
+	{
+		version: 23,
+		name:    "whoever reported can change a report until the team acts on it",
+		// revision counts the reporter's changes, so that publishing names the text
+		// that was read. touched_at is when the team first did anything with the
+		// report; from then on it is no longer the reporter's to change.
+		//
+		// A report already waiting when this runs may have been worked on: a
+		// status, a merge, a team reply or an issue says so, and marks it.
+		fn: func(tx *sql.Tx) error {
+			if err := addColumn(tx, "item", "revision", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+				return err
+			}
+			if err := addColumn(tx, "item", "touched_at", "INTEGER"); err != nil {
+				return err
+			}
+			_, err := tx.Exec(`UPDATE item SET touched_at = created_at WHERE touched_at IS NULL AND (
+				status <> 'new' OR merged_into IS NOT NULL
+				OR EXISTS (SELECT 1 FROM item d WHERE d.merged_into = item.id)
+				OR EXISTS (SELECT 1 FROM comment c WHERE c.item_id = item.id AND c.author_kind = 'team')
+				OR EXISTS (SELECT 1 FROM issue_link l WHERE l.item_id = item.id))`)
+			return err
+		},
+	},
 }
 
 // renameEmailToUsername is a no-op on any database that already has the column.

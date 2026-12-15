@@ -930,3 +930,37 @@ func TestAListCanBeNarrowedToHowOldItIs(t *testing.T) {
 		t.Errorf("no limit holds %d, want all 4", got)
 	}
 }
+
+// The condition lives in the statement that writes, not only in the handler
+// that asks first: a team decision taken in between must still win.
+func TestAReportNoLongerTheReportersIsNotWritten(t *testing.T) {
+	s := store(t)
+	act := map[string]func(Item){
+		"touched": func(it Item) {
+			if err := s.Touch(it.ID, epoch); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"rejected": func(it Item) {
+			if err := s.Reject(it.ID, epoch); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, do := range act {
+		it, _ := report(t, s, Bug, "mine "+name, "b")
+		do(it)
+		for op, err := range map[string]error{
+			"edit":    s.ReporterEdit(it.ID, "new", "new", nil),
+			"picture": s.ReporterChanged(it.ID),
+			"delete":  s.ReporterDelete(it.ID),
+		} {
+			if !errors.Is(err, ErrLocked) {
+				t.Errorf("%s once %s: %v, want ErrLocked", op, name, err)
+			}
+		}
+		if now, err := s.ByPublicID(it.PublicID); err != nil || now.Title != "mine "+name {
+			t.Errorf("once %s the report reads %q (%v)", name, now.Title, err)
+		}
+	}
+}

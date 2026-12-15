@@ -2,6 +2,7 @@ package database
 
 import (
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -561,5 +562,44 @@ func TestASessionFromBeforeKeepsWorking(t *testing.T) {
 	}
 	if user != 1 || agent != "" || ip != "" {
 		t.Errorf("the session from before is (%d, %q, %q), want (1, \"\", \"\")", user, agent, ip)
+	}
+}
+
+// A report already waiting when its reporter gained the right to change it may
+// have been worked on. What shows that it was keeps it as the team left it.
+func TestAReportTheTeamHadStartedOnStaysTheTeams(t *testing.T) {
+	db := open(t)
+	item := func(id int, status string) string {
+		return fmt.Sprintf(`INSERT INTO item (id, public_id, repo_id, kind, title, body, status, follow_token_hash, created_at)
+			VALUES (%d, 'p%d', 1, 'bug', 't', 'b', '%s', 'h', 7)`, id, id, status)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO organization (id, slug, name, forge_kind, base_url, forge_owner, created_at) VALUES (1, 'acme', 'Acme', 'none', '', '', 0)`,
+		`INSERT INTO repository (id, org_id, slug, name, forge_repo, created_at) VALUES (1, 1, 'atlas', 'Atlas', '', 0)`,
+		`ALTER TABLE item DROP COLUMN touched_at`,
+		`ALTER TABLE item DROP COLUMN revision`,
+		item(1, "new"), item(2, "confirmed"), item(3, "new"), item(4, "new"), item(5, "new"), item(6, "new"), item(7, "new"),
+		`INSERT INTO comment (item_id, author_kind, body, created_at) VALUES (3, 'team', 'which?', 8)`,
+		`INSERT INTO comment (item_id, author_kind, body, created_at) VALUES (4, 'reporter', 'more', 8)`,
+		`INSERT INTO issue_link (item_id, repo_id, forge_number, forge_url) VALUES (5, 1, 1, 'u')`,
+		`UPDATE item SET merged_into = 7 WHERE id = 6`,
+		`PRAGMA user_version = 22`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int]bool{1: false, 2: true, 3: true, 4: false, 5: true, 6: true, 7: true} {
+		var touched bool
+		var revision int
+		if err := db.QueryRow(`SELECT touched_at IS NOT NULL, revision FROM item WHERE id = ?`, id).Scan(&touched, &revision); err != nil {
+			t.Fatal(err)
+		}
+		if touched != want || revision != 0 {
+			t.Errorf("report %d: touched=%v revision=%d, want %v and 0", id, touched, revision, want)
+		}
 	}
 }
