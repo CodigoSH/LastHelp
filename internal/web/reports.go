@@ -111,9 +111,9 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The order: newest first unless asked, the longest-waiting first, or the most voted.
+	// The order: what changed last first unless asked, the newest reported, the longest-waiting first, or the most voted.
 	order := query.Get("sort")
-	if order != "" && order != "votes" && order != "oldest" {
+	if order != "" && order != "votes" && order != "oldest" && order != "reported" {
 		writeError(w, http.StatusBadRequest, "error.bad_request")
 		return
 	}
@@ -149,14 +149,16 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 	}
 
 	base := item.Filter{
-		RepoIDs:       ids,
-		Kind:          item.Kind(query.Get("kind")),
-		Search:        query.Get("q"),
-		SortByVote:    order == "votes",
-		SortOldest:    order == "oldest",
-		CreatedSince:  since,
-		CreatedBefore: before,
-		Unanswered:    reply == "none",
+		RepoIDs:    ids,
+		Kind:       item.Kind(query.Get("kind")),
+		Search:     query.Get("q"),
+		SortByVote: order == "votes",
+		SortOldest: order == "oldest",
+		// The default: what changed last first. "reported" is the day it was reported, newest first.
+		SortByActivity: order == "",
+		CreatedSince:   since,
+		CreatedBefore:  before,
+		Unanswered:     reply == "none",
 	}
 	// narrowed is the list as asked for one choice of state and outcome, and
 	// whether that choice can hold anything at all given the other filters. The

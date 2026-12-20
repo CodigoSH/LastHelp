@@ -201,7 +201,10 @@ export interface ItemSummary {
   commentable?: boolean;
   /** When an answered report stops taking words from this reader, in seconds; absent when it is not answered or is shut to them. */
   comment_until?: number;
+  /** The day it was reported. It never moves. */
   created_at: number;
+  /** When its status last changed: the day it was reported until it does. */
+  status_changed_at?: number;
   /** When it ended — delivered or turned down. Only on the roadmap's finished lanes. */
   closed_at?: number;
 }
@@ -226,6 +229,8 @@ export interface ItemDetail extends ItemSummary {
   /** The answers to the questions this kind was asked, in the order asked. */
   fields?: ReportField[];
   merged_into?: string;
+  /** Every change of status and the day it happened, the first first. */
+  history?: Array<{ from: string; to: string; at: number }>;
   issue?: { number: number; url: string };
   comments: Array<{
     id?: number;

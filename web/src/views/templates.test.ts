@@ -3,7 +3,7 @@
  * a browser. These are the cases where the right answer is not the obvious one.
  */
 import { describe, expect, test } from "bun:test";
-import { accountRole, avatar, board, boardDialog, boardDialogList, roadmapDialog, commentEditForm, monthGroups, roadmap, roadmapDialogList, type RoadmapLane, itemTeamView, itemView, reviewList, reviewScreen, type ReportsData, type ReviewView, overviewNeeds, overviewScreen, type OverviewData, reportForm, rewriteForm, similarItems, type Text, updateZone } from "./templates";
+import { accountRole, avatar, board, boardDialog, boardDialogList, roadmapDialog, commentEditForm, monthGroups, roadmap, roadmapDialogList, type RoadmapLane, itemTeamView, itemView, reviewList, reviewScreen, type ReportsData, type ReviewView, overviewNeeds, overviewScreen, type OverviewData, reportForm, rewriteForm, similarItems, statusTimeline, type Text, updateZone } from "./templates";
 import type { ItemDetail } from "../api";
 import { projectForm, projectSummary } from "./templates";
 import { applyPreset, defaultOptions } from "../services/projectOptions";
@@ -38,6 +38,37 @@ function report(over: Partial<ItemDetail> = {}): ItemDetail {
     ...over,
   };
 }
+
+describe("the days a report went through each status", () => {
+  const moved = report({
+    created_at: 100,
+    history: [
+      { from: "new", to: "confirmed", at: 200 },
+      { from: "confirmed", to: "closed", at: 300 },
+    ],
+  });
+
+  test("the day it was reported comes first, then each status with its own", () => {
+    const html = statusTimeline(moved, text);
+    const order = ["[item.reported]", "[status.confirmed]", "[status.closed]"].map((k) => html.indexOf(k));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(html.match(/<time /g)?.length).toBe(3);
+    expect(html).toContain("1970-01-01T00:01:40.000Z");
+    expect(html).toContain("1970-01-01T00:05:00.000Z");
+  });
+
+  test("a report that never changed draws nothing", () => {
+    expect(statusTimeline(report(), text)).toBe("");
+    expect(itemView(report(), text)).not.toContain("class=\"timeline\"");
+  });
+
+  test("it is on the page of the report, and once in the team's, which holds that page", () => {
+    expect(itemView(moved, text)).toContain("class=\"timeline\"");
+    const team = itemTeamView(moved, { current: "closed", statuses: ["new", "closed"] }, [], text);
+    expect(team.match(/class="timeline"/g)?.length).toBe(1);
+  });
+});
 
 describe("the answers to the form", () => {
   test("a question the form still asks is drawn in the reader's language", () => {

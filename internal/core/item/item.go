@@ -285,7 +285,11 @@ type Item struct {
 	VoteCount  int
 	Fields     []Field
 	MergedInto int64
-	CreatedAt  time.Time
+	// CreatedAt is the day it was reported, and never moves.
+	CreatedAt time.Time
+	// StatusChangedAt is when its status last changed; the day it was reported
+	// until then. The team's list is ordered by it.
+	StatusChangedAt time.Time
 
 	// ClosedAt is when this reached a status that ends it — done, closed,
 	// declined, not reproducible — and the zero time while it is still open.
@@ -374,11 +378,11 @@ func (s Store) Create(in New, moderation Moderation, now time.Time) (Item, strin
 
 	res, err := s.DB.Exec(`INSERT INTO item
 		(public_id, repo_id, kind, title, body, status, moderation_state,
-		 body_hash, author_email, follow_token_hash, created_at, published_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 body_hash, author_email, follow_token_hash, created_at, status_changed_at, published_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		publicID, in.RepoID, string(in.Kind), in.Title, in.Body,
 		string(StatusNew), string(moderation),
-		BodyHash(in.Title, in.Body), email, hashToken(token), now.Unix(),
+		BodyHash(in.Title, in.Body), email, hashToken(token), now.Unix(), now.Unix(),
 		publishedAt(moderation, now))
 	if err != nil {
 		if strings.Contains(err.Error(), "FOREIGN KEY constraint failed") {
@@ -399,7 +403,7 @@ func (s Store) Create(in New, moderation Moderation, now time.Time) (Item, strin
 	return Item{
 		ID: id, PublicID: publicID, RepoID: in.RepoID, Kind: in.Kind,
 		Title: in.Title, Body: in.Body, Status: StatusNew, Moderation: moderation,
-		Fields: in.Fields, CreatedAt: now,
+		Fields: in.Fields, CreatedAt: now, StatusChangedAt: now,
 	}, token, nil
 }
 
@@ -631,7 +635,8 @@ func BodyHash(title, body string) string {
 // column onto a finished SELECT is how a second table ends up in the FROM and
 // the query silently becomes a cross join.
 const itemColumns = `id, public_id, repo_id, kind, title, body, status,
-	moderation_state, vote_count, COALESCE(merged_into, 0), created_at, closed_at, revision, touched_at IS NOT NULL`
+	moderation_state, vote_count, COALESCE(merged_into, 0), created_at, closed_at, revision, touched_at IS NOT NULL,
+	status_changed_at`
 
 const selectItem = `SELECT ` + itemColumns + ` FROM item`
 
@@ -646,11 +651,12 @@ func (s Store) scanWith(row interface{ Scan(...any) error }, extra ...any) (Item
 		status  string
 		mod     string
 		created int64
+		changed int64
 		closed  sql.NullInt64
 	)
 	dest := []any{&it.ID, &it.PublicID, &it.RepoID, &kind, &it.Title, &it.Body,
 		&status, &mod, &it.VoteCount, &it.MergedInto, &created, &closed,
-		&it.Revision, &it.Touched}
+		&it.Revision, &it.Touched, &changed}
 	dest = append(dest, extra...)
 
 	err := row.Scan(dest...)
@@ -664,6 +670,8 @@ func (s Store) scanWith(row interface{ Scan(...any) error }, extra ...any) (Item
 	it.Status = Status(status)
 	it.Moderation = Moderation(mod)
 	it.CreatedAt = time.Unix(created, 0)
+	// A row written without it (0) has not changed status since it was reported.
+	it.StatusChangedAt = time.Unix(max(changed, created), 0)
 	if closed.Valid {
 		it.ClosedAt = time.Unix(closed.Int64, 0)
 	}

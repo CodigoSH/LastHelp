@@ -639,6 +639,18 @@ func (s *Server) handleItem(w http.ResponseWriter, r *http.Request) {
 	body["body"] = it.Body
 	body["fields"] = describeFields(it.Fields)
 	body["comments"] = thread
+	// The days it went from one status to the next, which the status alone cannot say.
+	changes, err := store.History(it.ID)
+	if err != nil {
+		slog.Error("reading the history", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	history := make([]map[string]any, 0, len(changes))
+	for _, c := range changes {
+		history = append(history, map[string]any{"from": string(c.From), "to": string(c.To), "at": c.At.Unix()})
+	}
+	body["history"] = history
 	// What its reporter wrote that is not on the page yet, so they can still
 	// change it. Nobody else is told it exists.
 	if mine {
@@ -961,6 +973,8 @@ func (s *Server) describeItem(it item.Item, voter string) map[string]any {
 		// False once the team has answered: the thread stays, the form goes.
 		"commentable": it.TakesComments(),
 		"created_at":  it.CreatedAt.Unix(),
+		// When its status last changed; the day it was reported until then.
+		"status_changed_at": it.StatusChangedAt.Unix(),
 	}
 }
 

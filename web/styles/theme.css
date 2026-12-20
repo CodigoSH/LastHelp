@@ -4695,6 +4695,17 @@ body > nav .brand {
 .answers dt { font-size: 0.8rem; font-weight: 600; color: var(--text-dim); }
 .answers dd { margin: 0; white-space: pre-wrap; }
 
+/* The days a report went from one status to the next: the same dashed rule and
+   heading as the answers, and one line per step, the status and its day. */
+.timeline {
+  margin: 0.9rem 0 0;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px dashed var(--border);
+}
+.timeline ol { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.timeline li { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.timeline .when { color: var(--text-dim); font-size: 0.82rem; }
+
 /* Checkboxes in a settings form. They were a row of pills reading "Bug" and
    "Idea", which is the vocabulary of a filter tab rather than of a setting —
    and they broke outright when the public form's cards took the class they

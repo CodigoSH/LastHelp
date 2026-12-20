@@ -1088,6 +1088,27 @@ function answers(fields: ReportField[], text: Text): string {
 }
 
 /**
+ * The days a report went from one status to the next: when it was reported,
+ * then each change with its own day. Nothing is drawn for one that has never
+ * changed, whose only day is the one already beside its title.
+ */
+export function statusTimeline(
+  item: { created_at: number; history?: Array<{ to: string; at: number }> },
+  text: Text,
+): string {
+  const history = item.history ?? [];
+  if (history.length === 0) return "";
+  const step = (label: string, at: number) =>
+    `<li>${label}<time class="when" datetime="${escapeAttr(new Date(at * 1000).toISOString())}">${escapeHTML(text.date(at))}</time></li>`;
+  return `<section class="timeline">
+    <p class="answers-head">${escapeHTML(text.t("item.timeline"))}</p>
+    <ol>${step(`<span class="status status-new">${escapeHTML(text.t("item.reported"))}</span>`, item.created_at)}${history
+      .map((c) => step(`<span class="status status-${escapeAttr(c.to)}">${escapeHTML(text.t(`status.${c.to}`))}</span>`, c.at))
+      .join("")}</ol>
+  </section>`;
+}
+
+/**
  * Changing and deleting, drawn at the end of the report's meta line: the same
  * two buttons in the same place whoever is allowed to press them.
  */
@@ -1187,6 +1208,7 @@ function reportArticle(item: ItemDetail, text: Text, pencil = "", view: PictureV
           <div class="body">${body}</div>
         </div>
         ${answers(item.fields ?? [], text)}
+        ${statusTimeline(item, text)}
         ${
           // The report's own pictures are the reporter's: they or the team take
           // one out.
@@ -2223,6 +2245,8 @@ export interface Brief {
   moderation?: string;
   votes: number;
   created_at: number;
+  /** When its status last changed; absent means it never has. */
+  status_changed_at?: number;
 }
 
 export interface OverviewData {
@@ -3038,7 +3062,8 @@ function reviewFilters(data: ReportsData, filters: ReportFilters, text: Text): s
         label: text.t("board.sort"),
         value: filters.sort,
         options: [
-          { value: "", label: text.t("board.sortNew") },
+          { value: "", label: text.t("review.sortUpdated") },
+          { value: "reported", label: text.t("review.sortReported") },
           { value: "oldest", label: text.t("board.sortOldest") },
           { value: "votes", label: text.t("board.sortVotes") },
         ],
@@ -3119,7 +3144,7 @@ export function reviewList(data: ReportsData, view: ReviewView, text: Text): str
           <span class="rev-t">${escapeHTML(r.title)}</span>
           ${preview(r.body ?? "")}
         </span>
-        ${when(r.created_at)}
+        ${when(r.status_changed_at ?? r.created_at)}
       </button>
       ${kids.map((c) => commentRow(c, false)).join("")}`;
   };

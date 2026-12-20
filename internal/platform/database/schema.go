@@ -700,6 +700,45 @@ var migrations = []migration{
 			return addColumn(tx, "comment", "revision", "INTEGER NOT NULL DEFAULT 0")
 		},
 	},
+	{
+		version: 25,
+		name:    "every change of status is kept with the day it happened",
+		// created_at is the day it was reported and never moves. status_changed_at
+		// is when the status last changed, and what the team's list is ordered by.
+		//
+		// What happened before this ran cannot be known beyond what the report
+		// already says: a closed one has the day it closed, and is given that as
+		// its single change; one moved to a status that does not close has no day
+		// kept, so it takes the day the team first touched it, and no change is
+		// invented for it. The history is exact from here on.
+		fn: func(tx *sql.Tx) error {
+			if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS item_status_change (
+				id          INTEGER PRIMARY KEY,
+				item_id     INTEGER NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+				from_status TEXT    NOT NULL,
+				to_status   TEXT    NOT NULL,
+				at          INTEGER NOT NULL
+			)`); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS item_status_change_by_item ON item_status_change (item_id, at, id)`); err != nil {
+				return err
+			}
+			has, err := hasColumn(tx, "item", "status_changed_at")
+			if err != nil || has {
+				return err
+			}
+			if err := addColumn(tx, "item", "status_changed_at", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE item SET status_changed_at = COALESCE(closed_at, touched_at, created_at)`); err != nil {
+				return err
+			}
+			_, err = tx.Exec(`INSERT INTO item_status_change (item_id, from_status, to_status, at)
+				SELECT id, 'new', status, closed_at FROM item WHERE closed_at IS NOT NULL AND status <> 'new'`)
+			return err
+		},
+	},
 }
 
 // renameEmailToUsername is a no-op on any database that already has the column.

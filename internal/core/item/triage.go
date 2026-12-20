@@ -81,24 +81,64 @@ func (s Store) setModeration(id int64, state Moderation, now time.Time) error {
 // The status set is per kind and closed. A status nobody wrote a screen for
 // renders as blank, so it is refused here rather than stored.
 func (s Store) SetStatus(id int64, status Status, now time.Time) error {
-	var kind string
-	if err := s.DB.QueryRow(`SELECT kind FROM item WHERE id = ?`, id).Scan(&kind); err != nil {
+	var kind, current string
+	if err := s.DB.QueryRow(`SELECT kind, status FROM item WHERE id = ?`, id).Scan(&kind, &current); err != nil {
 		return ErrNotFound
 	}
 	if !validStatus(Kind(kind), status) {
 		return fmt.Errorf("a %s cannot be %q; it may be one of %v", kind, status, StatusesFor(Kind(kind)))
+	}
+	// Choosing the status it already has is not a change: it keeps its day and
+	// adds nothing to the history.
+	if string(status) == current {
+		return s.Touch(id, now)
 	}
 
 	closed := any(nil)
 	if status.Closes() {
 		closed = now.Unix()
 	}
-	_, err := s.DB.Exec(`UPDATE item SET status = ?, closed_at = ? WHERE id = ?`,
-		string(status), closed, id)
+	_, err := s.DB.Exec(`UPDATE item SET status = ?, closed_at = ?, status_changed_at = ? WHERE id = ?`,
+		string(status), closed, now.Unix(), id)
 	if err != nil {
 		return fmt.Errorf("setting the status: %w", err)
 	}
+	if _, err := s.DB.Exec(`INSERT INTO item_status_change (item_id, from_status, to_status, at)
+		VALUES (?, ?, ?, ?)`, id, current, string(status), now.Unix()); err != nil {
+		return fmt.Errorf("keeping the change of status: %w", err)
+	}
 	return s.Touch(id, now)
+}
+
+// StatusChange is one move from a status to another, and the day it happened.
+type StatusChange struct {
+	From, To Status
+	At       time.Time
+}
+
+// History is every change of status the item has had, the first first. Empty
+// for one that has never changed, and for what was moved before changes were
+// kept without a day to say when.
+func (s Store) History(id int64) ([]StatusChange, error) {
+	rows, err := s.DB.Query(`SELECT from_status, to_status, at FROM item_status_change
+		WHERE item_id = ? ORDER BY at, id`, id)
+	if err != nil {
+		return nil, fmt.Errorf("reading the history: %w", err)
+	}
+	defer rows.Close()
+	out := []StatusChange{}
+	for rows.Next() {
+		var from, to string
+		var at int64
+		if err := rows.Scan(&from, &to, &at); err != nil {
+			return nil, fmt.Errorf("reading the history: %w", err)
+		}
+		out = append(out, StatusChange{From: Status(from), To: Status(to), At: time.Unix(at, 0)})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("reading the history: %w", err)
+	}
+	return out, nil
 }
 
 // Merge folds a duplicate into the one that survives, moving its votes across.
@@ -130,8 +170,8 @@ func (s Store) Merge(duplicateID, survivorID int64, now time.Time) error {
 		WHERE item_id = ? AND comment_id IS NULL`, survivorID, survivorID, duplicateID); err != nil {
 		return fmt.Errorf("moving the pictures: %w", err)
 	}
-	res, err := s.DB.Exec(`UPDATE item SET merged_into = ?, moderation_state = ?, closed_at = ?
-		WHERE id = ?`, survivorID, string(Rejected), now.Unix(), duplicateID)
+	res, err := s.DB.Exec(`UPDATE item SET merged_into = ?, moderation_state = ?, closed_at = ?, status_changed_at = ?
+		WHERE id = ?`, survivorID, string(Rejected), now.Unix(), now.Unix(), duplicateID)
 	if err != nil {
 		return fmt.Errorf("merging: %w", err)
 	}
@@ -179,6 +219,9 @@ type Filter struct {
 	// SortOldest is the report that has waited longest first. For a team working through a queue the
 	// useful question is not what arrived last but what has been left the longest.
 	SortOldest bool
+	// SortByActivity is what changed status last first, which is the day it was reported for what has not
+	// changed. Without it a report the team moved yesterday stays where the day it was reported put it.
+	SortByActivity bool
 	// CreatedSince keeps what was made at or after this moment (seconds), and CreatedBefore what was made before it.
 	// For "the last week" and for "what has been there more than a month"; zero means no limit on that side.
 	CreatedSince  int64
@@ -211,6 +254,9 @@ func (s Store) List(f Filter) ([]Item, error) {
 		query += ` ORDER BY closed_at DESC, id DESC`
 	case f.SortOldest:
 		query += ` ORDER BY created_at ASC, id ASC`
+	case f.SortByActivity:
+		// max() because a row written without the column reads 0, and has not changed since it was reported.
+		query += ` ORDER BY max(status_changed_at, created_at) DESC, id DESC`
 	default:
 		// With the id to break a tie: two reports made in the same second must not swap places between two requests.
 		query += ` ORDER BY created_at DESC, id DESC`
