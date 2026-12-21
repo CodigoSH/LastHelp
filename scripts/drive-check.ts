@@ -1371,23 +1371,18 @@ async function main() {
     `${bars.drawn} of ${bars.count} have width`,
   );
 
-  // The front door. It is the page a stranger arrives on, and what it announces
-  // is the installation — its name and its mark — rather than the name of the
-  // software running it, which is on the About screen where an operator looks
-  // for it.
+  // The front door. It is the page a stranger arrives on, and it carries the
+  // installation's name rather than the name of the software running it, which
+  // is on the About screen where an operator looks for it. What it opens with
+  // is the two reasons to come: a door for a problem and one for an idea.
   await goTo("/", ".lp");
   const front = await evaluate(`
-    const mark = document.querySelector(".lp-heading img.lp-logo");
-    const cs = mark ? getComputedStyle(mark) : null;
     return {
+      name: document.querySelector("body > nav .brand")?.textContent?.trim() ?? "",
       title: document.querySelector(".lp-heading h1")?.textContent?.trim() ?? "",
-      mark: mark ? Math.round(mark.getBoundingClientRect().width) : 0,
-      // Bare, as the About screen draws it: nothing wrapped round the mark.
-      framed: !mark || mark.parentElement?.classList.contains("lp-heading") !== true
-        || (cs?.borderTopWidth ?? "") !== "0px" || (cs?.boxShadow ?? "") !== "none",
-      points: document.querySelectorAll(".words.point").length,
-      boards: document.querySelectorAll(".lp-card").length,
-      search: !!document.querySelector(".lp-heading .lp-search input"),
+      doors: [...document.querySelectorAll(".lp-door")].map(d => !!d.querySelector("h2")?.textContent.trim() && !!d.querySelector("a.button")?.getAttribute("href")),
+      boards: document.querySelectorAll(".lp-covers > li").length,
+      search: !!document.querySelector(".lp-search input"),
       // The credit names the product and leads to its page on the house's site.
       credit: (() => {
         const a = document.querySelector(".lp-footer .lp-made a");
@@ -1403,8 +1398,8 @@ async function main() {
     JSON.stringify(front.credit),
   );
   check(
-    "the front page announces the installation, not the software",
-    front.title === "CodigoSH" && front.mark === 80 && !front.framed && front.points === 3 && front.boards === 1 && front.search === true,
+    "the front page carries the installation's name, and opens with a door for each reason to come",
+    front.name === "CodigoSH" && front.title !== "" && front.doors.join() === "true,true" && front.boards === 1 && front.search === true,
     JSON.stringify(front),
   );
 
@@ -1745,10 +1740,30 @@ async function main() {
   `);
   check(
     "the editor opens on the page itself, with its settings beside it and nothing to publish",
-    entrando.secciones.join() === "top,where,activity,how" && entrando.ajustes === 10 &&
+    entrando.secciones.join() === "top,doors,where,find" && entrando.ajustes === 12 &&
       entrando.guardado === true && entrando.sinPublicar === true,
     JSON.stringify(entrando),
   );
+
+  // The rest is walked on a page of the operator's own: the page an
+  // installation starts with is short, and this one has a row of three lists.
+  await evaluate(`document.querySelector("body > nav [data-edit-done]")?.click()`);
+  await waitFor(".lp:not(.lp-editing)");
+  await evaluate(`
+    const csrf = document.cookie.split(";").map(c => c.trim()).find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
+    const list = (id, show) => [{ id, kind: "reports", show, rows: 5 }];
+    const words = (id) => [{ id, kind: "text" }];
+    await fetch("/api/landing", { method: "PUT", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ settings: {}, bands: [
+        { id: "top", columns: "1", background: "soft", spacing: "airy", cells: [[{ id: "heading", kind: "heading", with_search: true, style: "plain" }]] },
+        { id: "where", columns: "1", cells: [[{ id: "where-list", kind: "boards", hide_name: true, style: "plain", rows: 6 }]] },
+        { id: "activity", columns: "1-1-1", cells: [list("most-voted", "most_voted"), list("recently-done", "recently_done"), list("latest", "latest")] },
+        { id: "how", columns: "1-1-1", cells: [words("point-1"), words("point-2"), words("point-3")] },
+      ] }) });
+  `);
+  await goTo("/", ".lp");
+  await evaluate(`document.querySelector("body > nav [data-edit-page]")?.click()`);
+  await waitFor(".lpe .lp-editing");
 
   // Choosing a module and changing what it lists: saved as it is made, and
   // what a visitor is served from then on.
@@ -1772,7 +1787,7 @@ async function main() {
   );
 
   // Undo and redo, from the keyboard, as every editor answers them.
-  await evaluate(`document.querySelector('.lpe-panel [data-tab="appearance"]').click()`);
+  await evaluate(`document.querySelector('.lpe-panel [data-tab="style"]').click()`);
   await evaluate(`document.querySelector('.lpe-panel [data-set="style"][data-value="soft"]').click()`);
   const estilo = () => evaluate(`return [...document.querySelector('[data-module="most-voted"]').classList].find(c => c.startsWith("style-"))`);
   const conEstilo = await estilo();
@@ -1789,6 +1804,8 @@ async function main() {
 
   // The heading draws the mark at the size its module asks for, bare.
   await evaluate(`document.querySelector(".lp-heading").closest("[data-module]").click()`);
+  await waitFor('.lpe-panel [data-tab="design"]');
+  await evaluate(`document.querySelector('.lpe-panel [data-tab="design"]').click()`);
   await waitFor('.lpe-panel [data-set="logo_size"]');
   const logoAncho = () => evaluate(`return Math.round(document.querySelector(".lp-heading img.lp-logo")?.getBoundingClientRect().width ?? 0)`);
   await evaluate(`document.querySelector('.lpe-panel [data-set="logo_size"][data-value="large"]').click()`);
@@ -1803,7 +1820,7 @@ async function main() {
   // The choice was the last div of the panel and a generic rule took its
   // margin, so it sat against the checkbox below: ask for the gap.
   const holgura = await evaluate(`
-    const f = document.querySelector('.lpe-panel [data-set="logo_size"]')?.closest(".field");
+    const f = document.querySelector('.lpe-panel [data-set="logo_size"]')?.closest(".lpe-row, .lpe-tall");
     const next = f?.nextElementSibling;
     return f && next ? Math.round(next.getBoundingClientRect().top - f.getBoundingClientRect().bottom) : -1;
   `);
@@ -1867,8 +1884,8 @@ async function main() {
     JSON.stringify({ ...colocado, huecos }),
   );
   check(
-    "the picker offers all nine modules, each saying what it shows",
-    selector.tarjetas === 9 && selector.explicadas === true,
+    "the picker offers all ten modules, each saying what it shows",
+    selector.tarjetas === 10 && selector.explicadas === true,
     JSON.stringify(selector),
   );
 
@@ -1920,7 +1937,7 @@ async function main() {
   await waitFor(".lpe-layouts");
   await evaluate(`document.querySelector('.lpe-panel [data-set="band.columns"][data-value="1-1"]').click()`);
   await evaluate(`document.querySelector('.lpe-panel [data-set="band.background"][data-value="accent"]').click()`);
-  await evaluate(`const c = document.querySelector('.lpe-panel [data-bind="band.hide_name"]'); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true }))`);
+  await evaluate(`const c = document.querySelector('.lpe-panel [data-bind="band.hide_name"]'); c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true }))`);
   const seccion = await evaluate(`
     const b = document.querySelector('[data-band="where"]');
     const p = document.querySelector(".lpe-panel");
@@ -1953,6 +1970,8 @@ async function main() {
 
   // The page's own settings: the title and description a shared link shows.
   await evaluate(`document.querySelector('[data-bar="settings"]').click()`);
+  await waitFor('.lpe-panel [data-tab="page"]');
+  await evaluate(`document.querySelector('.lpe-panel [data-tab="page"]').click()`);
   await waitFor('.lpe-panel [data-bind="page.title"]');
   await evaluate(`
     const set = (bind, v) => { const i = document.querySelector('.lpe-panel [data-bind="' + bind + '"]');
@@ -2051,8 +2070,9 @@ async function main() {
   // Restoring the default is a change like any other: saved at once, and
   // Ctrl+Z takes it back.
   await evaluate(`document.querySelector("body > nav [data-edit-page]")?.click()`);
-  await waitFor(".lpe .lp-editing");
-  await evaluate(`document.querySelector('[data-bar="settings"]').click()`);
+  // The editor opens on the settings of the page.
+  await waitFor('.lpe-panel [data-tab="page"]');
+  await evaluate(`document.querySelector('.lpe-panel [data-tab="page"]').click()`);
   await waitFor('.lpe-panel [data-act="restore"]');
   await evaluate(`document.querySelector('.lpe-panel [data-act="restore"]').click(); await new Promise(r => setTimeout(r, 300)); document.querySelector('#confirm-dialog [data-confirm="yes"]')?.click();`);
   await sleep(1500);
@@ -2066,7 +2086,7 @@ async function main() {
   const devuelto = await evaluate(`const d = await (async () => { ${leerPublicada} })(); return d.settings?.title ?? ""`);
   check(
     "restoring the default is saved at once, and Ctrl+Z takes it back",
-    restaurado.titulo === "" && restaurado.secciones === "top,where,activity,how" && devuelto === "Our help desk",
+    restaurado.titulo === "" && restaurado.secciones === "top,doors,where,find" && devuelto === "Our help desk",
     JSON.stringify({ ...restaurado, devuelto }),
   );
   await evaluate(`document.querySelector("body > nav [data-edit-done]")?.click()`);
