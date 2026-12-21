@@ -7652,16 +7652,17 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .settings {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  /* Room for the title that stands out above each card. */
+  gap: 26px;
   max-inline-size: 760px;
   margin: 0 0 16px;
-  padding: 0;
+  padding: 10px 0 0;
   list-style: none;
 }
 
 .admin-main .bento-card {
   gap: 0;
-  padding: 16px 20px;
+  padding: 22px 20px 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--sheet);
@@ -7671,13 +7672,27 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .admin-main .bento-card .card-head { gap: 0; color: inherit; margin: 0 0 4px; }
 .admin-main .bento-card .card-head > .icon { display: none; }
 
-/* 13px. */
+/* The card's own name: a small label on its top border, in the mono face. */
 .admin-main .bento-card .card-head h3,
 .admin-main .card-top h3 {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 14px;
+  box-sizing: border-box;
+  flex: none;
+  max-inline-size: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateY(calc(-50% - 1px));
+  z-index: 2;
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tag);
+  background: var(--sheet);
+  font: 700 0.65rem/1.5 var(--font-mono);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-dim);
 }
