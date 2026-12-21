@@ -1927,6 +1927,15 @@ body > main:has(> .lp) {
   padding-inline: 1.25rem;
 }
 
+/* On a large screen the page grows as a whole, words, cards and air alike, so it fills the window about as much as it
+   does on a laptop's instead of standing small in the middle of it. What is measured against the window inside it is
+   divided by the same. */
+.lp-inner { zoom: var(--grown, 1); }
+@container lp-page (min-width: 104rem) { .lp-inner { --grown: 1.1; } }
+@container lp-page (min-width: 120rem) { .lp-inner { --grown: 1.2; } }
+@container lp-page (min-width: 136rem) { .lp-inner { --grown: 1.35; } }
+@container lp-page (min-width: 156rem) { .lp-inner { --grown: 1.5; } }
+
 .lp-band.full > .lp-inner {
   max-inline-size: none;
   padding-inline: clamp(1rem, 2.5vw, 2rem);
@@ -2740,12 +2749,23 @@ body > main:has(> .lp) {
   .frame-split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .frame-split.side-end { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .side-end > .lp-side { order: 2; }
-  .lp-side > .lp-band > .lp-inner { position: sticky; inset-block-start: 49px; }
+  .lp-side > .lp-band > .lp-inner { position: sticky; inset-block-start: calc(49px / var(--grown, 1)); }
   .frame-sidebar > .lp-side > .lp-band { border-inline-end: 1px solid var(--border); }
   .frame-sidebar.side-end > .lp-side > .lp-band { border-inline: 1px solid var(--border); border-inline-end: 0; }
   .frame-split > .lp-side .lp-inner { padding-inline: clamp(1.5rem, 9cqi, 4rem); }
   /* What does not fit in the window has to be reachable: a held column scrolls by itself. */
-  .frame-sidebar > .lp-side .lp-inner { max-block-size: calc(100vh - 49px); overflow-y: auto; scrollbar-width: none; }
+  .frame-sidebar > .lp-side .lp-inner { max-block-size: calc((100vh - 49px) / var(--grown, 1)); overflow-y: auto; scrollbar-width: none; }
+}
+/* A page in two halves grows too, and its side with it; less than a page of one, since each part has less room. */
+@container lp-page (min-width: 120rem) {
+  .lp-frame .lp-inner { --grown: 1.2; }
+  .frame-sidebar { grid-template-columns: 21.6rem minmax(0, 1fr); }
+  .frame-sidebar.side-end { grid-template-columns: minmax(0, 1fr) 21.6rem; }
+}
+@container lp-page (min-width: 156rem) {
+  .lp-frame .lp-inner { --grown: 1.35; }
+  .frame-sidebar { grid-template-columns: 24.3rem minmax(0, 1fr); }
+  .frame-sidebar.side-end { grid-template-columns: minmax(0, 1fr) 24.3rem; }
 }
 .frame-sidebar .lp-side .lp-heading { gap: 0.5rem; }
 .frame-sidebar .lp-side .lp-heading h1 { font-size: 1.35rem; letter-spacing: -0.02em; line-height: 1.2; }
@@ -2776,7 +2796,7 @@ body > main:has(> .lp) {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-block-size: max(32rem, calc(100vh - 49px));
+  min-block-size: max(32rem, calc((100vh - 49px) / var(--grown, 1)));
   padding-block: 3rem;
 }
 .lp-frame .lp-side .lp-band.space-screen > .lp-inner { box-sizing: border-box; }
