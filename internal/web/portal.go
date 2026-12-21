@@ -121,8 +121,12 @@ func (s *Server) handleListItems(w http.ResponseWriter, r *http.Request) {
 		Status:     item.Status(q.Get("status")),
 		Search:     q.Get("q"),
 		SortByVote: q.Get("sort") == "votes",
-		Limit:      intParam(q.Get("limit"), 50),
-		Offset:     intParam(q.Get("offset"), 0),
+		// Newest is what changed last, which for a closed report is the day it was closed and for one nobody has moved
+		// the day it was reported: the day the row shows beside its status. By the day reported alone, a report closed
+		// yesterday that came in months ago never reached the top of Closed.
+		SortByActivity: q.Get("sort") != "votes",
+		Limit:          intParam(q.Get("limit"), 50),
+		Offset:         intParam(q.Get("offset"), 0),
 	}
 	// Open or closed, the way every forge splits its issues: what still waits
 	// for an answer, and what has one. Anything else is refused rather than

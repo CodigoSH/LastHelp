@@ -415,7 +415,7 @@ export function board(
   </div>`;
 }
 
-/** A report in a lane. The kind is the lane's, so the line under the title is its state and its date. */
+/** A report in a lane. The kind is the lane's, so the line under the title is its state and the day it got there: the day it was reported until the team moves it. */
 export function boardLaneRow(item: ItemSummary, text: Text, votes = true): string {
   const lead =
     item.kind === "idea" && votes
@@ -425,7 +425,7 @@ export function boardLaneRow(item: ItemSummary, text: Text, votes = true): strin
       : `<span class="score mark kind-bug" aria-hidden="true">${icons.bug(20)}</span>`;
   return `<a class="bd-row" href="/i/${escapeAttr(item.public_id)}">${lead}
     <span class="bd-text"><span class="bd-title">${escapeHTML(item.title)}</span>
-      <span class="bd-meta"><span class="status status-${escapeAttr(item.status)}">${escapeHTML(text.t(`status.${item.status}`))}</span><span>${escapeHTML(text.date(item.created_at))}</span></span></span>
+      <span class="bd-meta"><span class="status status-${escapeAttr(item.status)}">${escapeHTML(text.t(`status.${item.status}`))}</span><span>${escapeHTML(text.date(item.status_changed_at ?? item.created_at))}</span></span></span>
   </a>`;
 }
 
@@ -511,7 +511,7 @@ export function itemRow(item: ItemSummary, text: Text, votes = true): string {
           ${item.kind === "bug" ? icons.bug(13) : icons.idea(13)}
           <span class="kind-name">${escapeHTML(text.t(`kind.${item.kind}`))}</span>
         </span>
-        <span class="when">${escapeHTML(text.date(item.created_at))}</span>
+        <span class="when">${escapeHTML(text.date(item.status_changed_at ?? item.created_at))}</span>
       </span>
     </span>
     <span class="status status-${escapeAttr(item.status)}">${escapeHTML(text.t(`status.${item.status}`))}</span>

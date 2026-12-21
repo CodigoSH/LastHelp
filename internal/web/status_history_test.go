@@ -189,3 +189,69 @@ func TestEveryFilterOfTheReportsScreenFollowsTheDayOfTheLastChange(t *testing.T)
 		t.Errorf("oldest first lists %v, want the stale bug first", got)
 	}
 }
+
+// The public board's Newest is what changed last: the report closed most recently heads Closed even when it
+// came in first, and the row carries the day of that change.
+func TestThePublicBoardListsTheMostRecentlyClosedFirst(t *testing.T) {
+	admin, _, _ := teamSetup(t)
+	public := admin.anonymous()
+
+	make := func(title string) string {
+		id, _ := public.submit("acme", "atlas", "bug", title)
+		_ = admin.do(http.MethodPost, "/api/items/"+id+"/moderation", map[string]string{"state": "published"}).Body.Close()
+		return id
+	}
+	move := func(id, status string) {
+		resp := admin.do(http.MethodPost, "/api/items/"+id+"/status", map[string]string{"status": status})
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("moving to %s answered %d", status, resp.StatusCode)
+		}
+		_ = resp.Body.Close()
+	}
+	reportedFirst := make("reported first")
+	admin.tick.advance(24 * time.Hour)
+	reportedSecond := make("reported second")
+	admin.tick.advance(24 * time.Hour)
+	untouched := make("untouched")
+	admin.tick.advance(24 * time.Hour)
+	move(reportedSecond, "closed")
+	admin.tick.advance(24 * time.Hour)
+	move(reportedFirst, "closed")
+	_ = untouched
+
+	titles := func(query string) []string {
+		resp := public.do(http.MethodGet, "/api/orgs/acme/repos/atlas/items?"+query, nil)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s answered %d", query, resp.StatusCode)
+		}
+		var out []string
+		for _, raw := range decode(t, resp)["items"].([]any) {
+			out = append(out, raw.(map[string]any)["title"].(string))
+		}
+		return out
+	}
+	if got := titles("state=closed"); !reflect.DeepEqual(got, []string{"reported first", "reported second"}) {
+		t.Errorf("Closed lists %v, want the one closed last first", got)
+	}
+	if got := titles("state=closed&outcome=done"); len(got) != 2 || got[0] != "reported first" {
+		t.Errorf("Closed and done lists %v, want the one closed last first", got)
+	}
+	if got := titles("state=open"); !reflect.DeepEqual(got, []string{"untouched"}) {
+		t.Errorf("Open lists %v", got)
+	}
+	// Moving the open one puts it first among what is open, by the day it was moved.
+	other := make("reported after")
+	admin.tick.advance(time.Hour)
+	move(untouched, "confirmed")
+	_ = other
+	if got := titles("state=open"); !reflect.DeepEqual(got, []string{"untouched", "reported after"}) {
+		t.Errorf("Open lists %v, want the one moved last first", got)
+	}
+	// The row carries the day of its last change.
+	resp := public.do(http.MethodGet, "/api/orgs/acme/repos/atlas/items?state=closed", nil)
+	rows := decode(t, resp)["items"].([]any)
+	row := rows[0].(map[string]any)
+	if row["status_changed_at"].(float64) <= row["created_at"].(float64) {
+		t.Errorf("the closed row carries %v after being reported at %v, want a later day", row["status_changed_at"], row["created_at"])
+	}
+}
