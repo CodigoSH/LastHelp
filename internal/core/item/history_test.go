@@ -129,8 +129,9 @@ func TestTheListByActivityFollowsTheLastChange(t *testing.T) {
 	if got := first(Filter{}); got != fresh.Title {
 		t.Errorf("by the day reported the first is %q, want the newest report", got)
 	}
-	if got := first(Filter{SortOldest: true}); got != "old" {
-		t.Errorf("oldest first is %q", got)
+	// "old" was reported first but moved on day 20, and "fresh" has sat untouched since day 10.
+	if got := first(Filter{SortOldest: true}); got != fresh.Title {
+		t.Errorf("oldest first is %q, want what has been left the longest", got)
 	}
 }
 

@@ -917,12 +917,12 @@ func TestAListCanBeNarrowedToHowOldItIs(t *testing.T) {
 		}
 		return out
 	}
-	week := titles(Filter{CreatedSince: now.Add(-7 * day).Unix()})
+	week := titles(Filter{ChangedSince: now.Add(-7 * day).Unix()})
 	if len(week) != 2 || !week["today"] || !week["last week"] {
 		t.Errorf("the last week: %v", week)
 	}
-	month := titles(Filter{CreatedSince: now.Add(-30 * day).Unix()})
-	older := titles(Filter{CreatedBefore: now.Add(-30 * day).Unix()})
+	month := titles(Filter{ChangedSince: now.Add(-30 * day).Unix()})
+	older := titles(Filter{ChangedBefore: now.Add(-30 * day).Unix()})
 	if !month["on the line"] || older["on the line"] || len(older) != 1 || !older["two months"] {
 		t.Errorf("the line of a month: last month %v, older %v", month, older)
 	}

@@ -216,16 +216,18 @@ type Filter struct {
 	// question does not.
 	AsTyped    bool
 	SortByVote bool
-	// SortOldest is the report that has waited longest first. For a team working through a queue the
-	// useful question is not what arrived last but what has been left the longest.
+	// SortOldest is what has been left the longest first, by the day of its last change of status. For a team
+	// working through a queue the useful question is not what arrived last but what nobody has touched for longest.
 	SortOldest bool
 	// SortByActivity is what changed status last first, which is the day it was reported for what has not
 	// changed. Without it a report the team moved yesterday stays where the day it was reported put it.
 	SortByActivity bool
-	// CreatedSince keeps what was made at or after this moment (seconds), and CreatedBefore what was made before it.
-	// For "the last week" and for "what has been there more than a month"; zero means no limit on that side.
-	CreatedSince  int64
-	CreatedBefore int64
+	// ChangedSince keeps what last changed at or after this moment (seconds), and ChangedBefore what last changed
+	// before it. The day of the last change of status, or the day it was reported for what has not changed: the same
+	// day the list is ordered by and the rows show. For "the last week" and for "what has been left more than a
+	// month"; zero means no limit on that side.
+	ChangedSince  int64
+	ChangedBefore int64
 	// Unanswered keeps what no member of the team has written on. Asked for by
 	// name, and the caller says which states it means: a report that was closed
 	// without a word is a different question from one still waiting for one.
@@ -253,7 +255,7 @@ func (s Store) List(f Filter) ([]Item, error) {
 	case f.SortByClosed:
 		query += ` ORDER BY closed_at DESC, id DESC`
 	case f.SortOldest:
-		query += ` ORDER BY created_at ASC, id ASC`
+		query += ` ORDER BY max(status_changed_at, created_at) ASC, id ASC`
 	case f.SortByActivity:
 		// max() because a row written without the column reads 0, and has not changed since it was reported.
 		query += ` ORDER BY max(status_changed_at, created_at) DESC, id DESC`
@@ -344,13 +346,14 @@ func (f Filter) where() (string, []any) {
 		where = append(where, "status = ?")
 		args = append(args, string(f.Status))
 	}
-	if f.CreatedSince > 0 {
-		where = append(where, "created_at >= ?")
-		args = append(args, f.CreatedSince)
+	// max() because a row written without the column reads 0, and has not changed since it was reported.
+	if f.ChangedSince > 0 {
+		where = append(where, "max(status_changed_at, created_at) >= ?")
+		args = append(args, f.ChangedSince)
 	}
-	if f.CreatedBefore > 0 {
-		where = append(where, "created_at < ?")
-		args = append(args, f.CreatedBefore)
+	if f.ChangedBefore > 0 {
+		where = append(where, "max(status_changed_at, created_at) < ?")
+		args = append(args, f.ChangedBefore)
 	}
 	if f.SortByClosed {
 		where = append(where, "closed_at IS NOT NULL")

@@ -156,8 +156,8 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		SortOldest: order == "oldest",
 		// The default: what changed last first. "reported" is the day it was reported, newest first.
 		SortByActivity: order == "",
-		CreatedSince:   since,
-		CreatedBefore:  before,
+		ChangedSince:   since,
+		ChangedBefore:  before,
 		Unanswered:     reply == "none",
 	}
 	// narrowed is the list as asked for one choice of state and outcome, and

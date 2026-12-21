@@ -115,7 +115,7 @@ is waiting when something is, and on **History**, every report, otherwise.
 The **History** tab is the archive: every report ever sent, found by its words or
 narrowed in four ways that sit together above the list: **No team reply**, a button that is always in sight; the
 **Filters** menu, where you tick as many moderation states and statuses as you want, choose a type, a date
-(the last day, week or month, or older than a month) and, under Closed, a result, and press **Apply** to apply them together; the **Project** button, to choose one
+(the last day, week or month, or older than a month, by the day of the last change of status) and, under Closed, a result, and press **Apply** to apply them together; the **Project** button, to choose one
 project among many, or all, and search for it by name; and an order button (recently updated, newest reported, oldest first, or most voted).
 What is chosen shows under them as chips, each of which comes off by itself, and a line says how many reports
 the list holds. On a phone the menus open as a sheet from the bottom. **All / Open / Closed**
@@ -131,11 +131,12 @@ organization's leads and the administrator, delete the report itself. Each proje
 panel opens the same screen filtered to that project.
 
 The day beside a report's title is the day it was reported, and it never changes. Every change of
-status is kept with its own day and drawn as **Status history** under the report: reported, then each
-status the team moved it to. Choosing the status a report already has changes nothing. The list is
-ordered by **Recently updated** unless you choose another order: what changed status last comes first,
-and a report nobody has moved sits where its day of report puts it; **Newest reported** orders by the
-day of report. A report that was moved before this existed shows no history for those changes, because
+status is kept with its own day and listed under the report in a folded line, **Status history**, that opens
+when you press it: reported, then each status the team moved it to. Choosing the status a report already
+has changes nothing. The list is ordered by **Recently updated** unless you choose another order: what
+changed status last comes first, and a report nobody has moved sits where its day of report puts it.
+The date filter, **Oldest first** and the age on each row count from that same day, so a report moved
+yesterday is in "the last day" and is not old; **Newest reported** is the one order by the day of report. A report that was moved before this existed shows no history for those changes, because
 the days were never kept; one that had been closed keeps the day it closed, and the history is exact
 from then on.
 
