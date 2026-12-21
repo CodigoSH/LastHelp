@@ -3592,21 +3592,9 @@ body.admin-view > main {
 
   /* In a strip the way out is the first thing in it, a button like on the wide screen. Written through .side
      because the rule for the sidebar comes later in the file and would otherwise keep its bottom margin here. */
-  .side .side-public {
-    margin: 0;
-    padding: 6px;
-    flex: none;
-    white-space: nowrap;
-  }
-
-  /* Only its icon fits in the strip without pushing the places out of sight; the words stay for a screen reader. */
-  .side .side-public span {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+  /* Not in the strip at all: the logo in the bar above already leads to the public site, and a phone has no
+     room to say it twice. */
+  .side .side-public { display: none; }
 
   /* Sign out stays in this corner rather than riding the band with the
      places: in the band it would scroll out of sight with them, and finding
