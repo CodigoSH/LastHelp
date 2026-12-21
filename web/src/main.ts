@@ -1896,7 +1896,7 @@ const LIST_MORE = 10;
  * can be sent to somebody; the list itself is the module's, named by its id, so the server decides what it may show.
  */
 async function showList(id: string): Promise<void> {
-  type Answer = { show: string; name?: string; sort: string; projects: listViews.ListProject[]; total: number };
+  type Answer = { show: string; type?: string; name?: string; sort: string; projects: listViews.ListProject[]; total: number };
   const q = new URLSearchParams(location.search);
   let query = q.get("q") ?? "";
   let board = q.get("board") ?? "";

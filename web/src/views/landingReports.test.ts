@@ -38,6 +38,42 @@ describe("the lists of reports on the front page", () => {
   });
 });
 
+describe("a list of reports draws what its operator chose", () => {
+  const row = { public_id: "a1", title: "Dark mode", kind: "idea", status: "planned", votes: 31, board: "Atlas", closed_at: 100, changed_at: 90 };
+  const draw = (over: Partial<LandingModule>) =>
+    module({ id: "m", kind: "reports", show: "latest", ...over } as LandingModule, { instance: {}, content: { m: [row] } } as unknown as LandingContext, text);
+
+  test("by itself: a mark of the kind, the project, no state and no day", () => {
+    const html = draw({});
+    expect(html).toContain("kind-mark");
+    expect(html).toContain("brief-project");
+    expect(html).not.toContain("status-planned");
+    expect(html).not.toContain('class="when"');
+  });
+
+  test("the lead is the operator's: votes, the kind, or nothing", () => {
+    expect(draw({ lead: "votes" })).toContain('class="score small"');
+    expect(draw({ lead: "none" })).toContain("no-lead");
+    expect(draw({ lead: "none" })).not.toContain("kind-mark");
+    expect(draw({ show: "most_voted", lead: "kind" })).toContain("kind-mark");
+  });
+
+  test("the project, the state, the day and the link to the whole list each come and go", () => {
+    expect(draw({ hide_project: true })).not.toContain("brief-project");
+    expect(draw({ show_status: true })).toContain("status-planned");
+    expect(draw({ date: "show" })).toContain('class="when"');
+    expect(draw({ show: "recently_done", date: "hide" })).not.toContain('class="when"');
+    expect(draw({ hide_more: true })).not.toContain("lp-more");
+    expect(draw({})).toContain("lp-more");
+  });
+
+  test("an icon the operator picked replaces the module's own, and a compact list says so", () => {
+    expect(draw({ icon: "bug" })).not.toBe(draw({}));
+    expect(draw({ density: "compact" })).toContain("dense-compact");
+    expect(draw({})).not.toContain("dense-");
+  });
+});
+
 describe("the page a list opens onto", () => {
   const projects = [
     { org: "acme", slug: "atlas", name: "Atlas" },
@@ -82,6 +118,10 @@ describe("the page a list opens onto", () => {
   test("a single emoji is not a search, and does not say it is", () => {
     expect(view({ query: "🔥" })).not.toContain('data-fb-undo="q"');
     expect(view({ query: "🔥🔥" })).toContain('data-fb-undo="q"');
+  });
+
+  test("a list the operator narrowed to one kind has no kind to choose", () => {
+    expect(view({ type: "bug" })).not.toContain("fb-seg");
   });
 
   test("only the states a list can hold are offered", () => {

@@ -57,6 +57,18 @@ export interface LandingModule {
   scope?: string;
   rows?: number;
   show?: "" | "most_voted" | "recently_done" | "latest" | "planned";
+  /** A list of reports narrowed to one kind, and its order, when the operator chose them. */
+  type?: "" | "bug" | "idea";
+  sort?: "" | "new" | "votes";
+  /** What starts a row, whether it names its project and its state, whether it says the day, and the link to the whole list. */
+  lead?: "" | "votes" | "kind" | "none";
+  hide_project?: boolean;
+  show_status?: boolean;
+  date?: "" | "show" | "hide";
+  hide_more?: boolean;
+  /** The mark before a named module's name, and how close a list's rows are. */
+  icon?: string;
+  density?: "" | "compact";
   display?: "" | "list";
   links?: LandingLink[];
   image?: string;
@@ -199,6 +211,8 @@ export function kindName(m: LandingModule, text: Text): string {
 }
 
 export function kindIcon(m: LandingModule): string {
+  const chosen = m.icon ? (icons as Record<string, ((s?: number) => string) | undefined>)[m.icon] : undefined;
+  if (chosen) return chosen(16);
   switch (m.kind) {
     case "boards":
       return icons.repository(16);
@@ -293,14 +307,14 @@ export function module(m: LandingModule, ctx: LandingContext, text: Text): strin
         <h3>${escapeHTML((m.name ?? "").trim() || kindName(m, text))}</h3>
       </header>`
     : "";
-  const style = m.style || "card";
+  const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}`;
   if (!ctx.editing) {
-    return `<article class="lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(style)}" data-module="${escapeAttr(m.id)}">
+    return `<article class="${frame}" data-module="${escapeAttr(m.id)}">
       ${head}${inner}
     </article>`;
   }
   const selected = ctx.selected === m.id;
-  return `<article class="lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(style)}${selected ? " is-selected" : ""}"
+  return `<article class="${frame}${selected ? " is-selected" : ""}"
       data-module="${escapeAttr(m.id)}" tabindex="0" aria-label="${escapeAttr(moduleLabel(m, text))}">
     ${moduleTools(m, text)}
     ${head}${inner}
@@ -553,22 +567,30 @@ function reports(m: LandingModule, rows: LandingReport[], text: Text): string {
   }
   // "More" opens the whole list on a page of its own, at the foot and the end of the module.
   return `<ul class="lp-rows">${rows.map((r) => reportRow(m, r, text)).join("")}</ul>
-    <p class="lp-more"><a href="/list/${escapeAttr(m.id)}">${escapeHTML(text.t("landing.more"))}${icons.chevron(14)}</a></p>`;
+    ${m.hide_more ? "" : `<p class="lp-more"><a href="/list/${escapeAttr(m.id)}">${escapeHTML(text.t("landing.more"))}${icons.chevron(14)}</a></p>`}`;
 }
 
-/** One row of a list of reports, the same in the module on the page and in the page the module opens onto. */
-export function reportRow(m: Pick<LandingModule, "show">, r: LandingReport, text: Text): string {
-  const lead =
-    !m.show || m.show === "most_voted"
+/**
+ * One row of a list of reports, as its module is set to draw it. What starts the row, the project under the
+ * title, the state and the day are each the operator's choice; left alone, the votes lead the most voted, a mark of
+ * the kind leads the rest, every row names its project, and the date closes what was resolved.
+ */
+export function reportRow(m: Pick<LandingModule, "show" | "lead" | "hide_project" | "show_status" | "date">, r: LandingReport, text: Text): string {
+  const lead = m.lead || (!m.show || m.show === "most_voted" ? "votes" : "kind");
+  const start =
+    lead === "votes"
       ? `<span class="score small"><span class="count">${escapeHTML(text.number(r.votes))}</span></span>`
-      : kindMark(r.kind);
-  // Which project it is about, under the title in every list, so the same row reads the same in all
-  // of them; the date closes what was resolved.
-  const project = r.board ? `<span class="brief-project">${escapeHTML(r.board)}</span>` : "";
-  const tail =
-    m.show === "recently_done" && r.closed_at ? `<span class="when">${escapeHTML(text.date(r.closed_at))}</span>` : "";
-  return `<li><a class="brief" href="/i/${escapeAttr(r.public_id)}">
-    ${lead}<span class="brief-text"><span class="brief-title">${escapeHTML(r.title)}</span>${project}</span>${tail}
+      : lead === "kind"
+        ? kindMark(r.kind)
+        : "";
+  const project = !m.hide_project && r.board ? `<span class="brief-project">${escapeHTML(r.board)}</span>` : "";
+  const state = m.show_status && r.status ? `<span class="status status-${escapeAttr(r.status)}">${escapeHTML(text.t(`status.${r.status}`))}</span>` : "";
+  const day = m.date === "show" || (!m.date && m.show === "recently_done") ? (r.closed_at ?? r.changed_at) : undefined;
+  const tail = day ? `<span class="when">${escapeHTML(text.date(day))}</span>` : "";
+  return `<li><a class="brief${start ? "" : " no-lead"}" href="/i/${escapeAttr(r.public_id)}">
+    ${start}<span class="brief-text"><span class="brief-title">${escapeHTML(r.title)}</span>${
+      project || state ? `<span class="brief-sub">${project}${state}</span>` : ""
+    }</span>${tail}
   </a></li>`;
 }
 

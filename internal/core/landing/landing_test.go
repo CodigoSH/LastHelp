@@ -59,7 +59,7 @@ func TestTheDefaultPageOpensWithTheSearch(t *testing.T) {
 	for _, m := range d.Modules() {
 		kinds = append(kinds, string(m.Kind))
 	}
-	want := "heading boards reports reports text text text"
+	want := "heading boards reports reports reports text text text"
 	if got := strings.Join(kinds, " "); got != want {
 		t.Errorf("the default page reads %q, want %q", got, want)
 	}
@@ -374,4 +374,55 @@ func TestTheFooterTextIsBoundedInCharacters(t *testing.T) {
 	if _, err := page.Encode(); err == nil {
 		t.Error("a footer line past the bound was accepted")
 	}
+}
+
+// The page a new installation opens with lists what is most wanted, what was resolved and what just came in, one
+// column each; the operator removes what they do not want.
+func TestTheDefaultPageHasThreeListsOfReports(t *testing.T) {
+	var shows []string
+	for _, m := range Default().Modules() {
+		if m.Kind == Reports {
+			shows = append(shows, m.Show)
+		}
+	}
+	want := []string{ShowMostVoted, ShowRecentlyDone, ShowLatest}
+	if len(shows) != len(want) {
+		t.Fatalf("lists of reports = %v, want %v", shows, want)
+	}
+	for i := range want {
+		if shows[i] != want[i] {
+			t.Errorf("list %d shows %q, want %q", i, shows[i], want[i])
+		}
+	}
+	if _, err := Default().Encode(); err != nil {
+		t.Errorf("the default page does not validate: %v", err)
+	}
+}
+
+// What a list of reports shows is the operator's choice, and only a list of reports takes it.
+func TestAListOfReportsTakesItsOwnChoices(t *testing.T) {
+	list := func(edit func(m *Module)) Page {
+		m := Module{ID: "m", Kind: Reports, Show: ShowLatest, Rows: 12}
+		edit(&m)
+		return Page{Bands: []Band{{ID: "b", Columns: One, Cells: [][]Module{{m}}}}}
+	}
+	mustAccept(t, "every choice at once", list(func(m *Module) {
+		m.Type, m.Sort, m.Lead, m.Date = TypeBug, SortVotes, LeadNone, DateHide
+		m.HideProject, m.ShowStatus, m.HideMore = true, true, true
+		m.Icon, m.Density = "bug", DensityCompact
+	}))
+	for name, edit := range map[string]func(m *Module){
+		"a type that is not a kind": func(m *Module) { m.Type = "question" },
+		"an order nobody wrote":     func(m *Module) { m.Sort = "random" },
+		"a lead nobody wrote":       func(m *Module) { m.Lead = "avatar" },
+		"a date that is neither":    func(m *Module) { m.Date = "maybe" },
+		"an icon outside the set":   func(m *Module) { m.Icon = "../x" },
+		"a density nobody wrote":    func(m *Module) { m.Density = "huge" },
+	} {
+		mustRefuse(t, name, list(edit))
+	}
+	// A choice on a module that does not read it is somebody expecting a page they will not get.
+	other := Page{Bands: []Band{{ID: "b", Columns: One, Cells: [][]Module{{{ID: "t", Kind: Text, Type: TypeBug}}}}}}
+	mustRefuse(t, "a list's choice on a paragraph", other)
+	mustRefuse(t, "an icon on a paragraph", Page{Bands: []Band{{ID: "b", Columns: One, Cells: [][]Module{{{ID: "t", Kind: Text, Icon: "bug"}}}}}})
 }

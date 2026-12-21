@@ -1977,7 +1977,9 @@ body > main:has(> .lp) {
 
 /* The last module of a column takes what is left, which is what lines the
    bottoms up across the band. */
-.lp-col > .lp-mod:last-child { flex: 1 0 auto; }
+.lp-col > .lp-mod:last-child,
+/* While arranging, the button that adds a module comes after the last one. */
+.lp-col > .lp-mod:has(+ .lpe-add:last-child) { flex: 1 0 auto; }
 
 /* Four across is four narrow columns: two by two until there is room. */
 @container lp (max-width: 64rem) {
@@ -2394,6 +2396,14 @@ body > main:has(> .lp) {
 /* The title and, under it, the project the report is about. */
 .brief-text { display: grid; flex: 1; gap: 1px; min-inline-size: 0; }
 .brief-text > .brief-title { flex: none; }
+.brief-sub { display: flex; align-items: center; gap: 0.5rem; min-inline-size: 0; }
+.brief-sub .status { font-size: 10px; padding-block: 0; }
+
+/* A list set to be tighter: rows closer, and the lead smaller to match. */
+.dense-compact .lp-rows { gap: 0; }
+.dense-compact .lp-rows .brief { min-block-size: 2.5rem; padding-block: 0.15rem; }
+.dense-compact .lp-rows .score.small,
+.dense-compact .lp-rows .kind-mark { inline-size: 2rem; block-size: 1.7rem; }
 .brief-project {
   overflow: hidden;
   text-overflow: ellipsis;

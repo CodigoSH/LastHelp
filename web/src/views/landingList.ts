@@ -29,6 +29,8 @@ export interface ListGroup extends ListProject {
 /** What the server answered for a list, and what the visitor has asked of it. */
 export interface ListView {
   show: string;
+  /** The one kind the operator narrowed the list to, or empty. */
+  type?: string;
   /** The name the operator gave the module; empty for the default one. */
   name?: string;
   /** The order the list has now: its own until one is chosen. */
@@ -102,7 +104,7 @@ export function landingList(view: ListView, text: Text): string {
     name: "kind",
     label: text.t("overview.colType"),
     value: view.kind,
-    options: ideasOnly(view.show)
+    options: ideasOnly(view.show) || view.type
       ? []
       : [
           { value: "", label: text.t("board.all") },

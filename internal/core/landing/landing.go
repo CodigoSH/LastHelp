@@ -27,6 +27,7 @@ import (
 	"io"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -167,6 +168,33 @@ const (
 	ShowPlanned      = "planned"
 )
 
+// What a list of reports shows in a row and how it is asked for. Each is the operator's choice on top of Show: the
+// empty value is what the list does by itself.
+const (
+	// Type narrows a list to one kind of report.
+	TypeBug  = "bug"
+	TypeIdea = "idea"
+
+	// Sort is the order: the newest change first, or the most voted.
+	SortNew   = "new"
+	SortVotes = "votes"
+
+	// Lead is what starts a row: the votes, the mark of the kind, or nothing.
+	LeadVotes = "votes"
+	LeadKind  = "kind"
+	LeadNone  = "none"
+
+	// Date is whether a row says the day it got where it is.
+	DateShow = "show"
+	DateHide = "hide"
+
+	// DensityCompact is a list with its rows closer together.
+	DensityCompact = "compact"
+)
+
+// Icons is the marks a named module may draw before its name, by the name the editor offers them under.
+var Icons = []string{"idea", "check", "queue", "bug", "repository", "open", "link", "overview"}
+
 // DisplayList draws a boards module as rows rather than cards.
 const DisplayList = "list"
 
@@ -241,6 +269,23 @@ type Module struct {
 	Rows    int    `json:"rows,omitempty"`
 	Show    string `json:"show,omitempty"`
 	Display string `json:"display,omitempty"`
+
+	// Type, Sort, Lead, HideProject, ShowStatus, Date and HideMore are a list of reports'.
+	// Type narrows it to bugs or ideas; Sort picks the order; Lead is what starts a row;
+	// HideProject leaves out the project under a title, ShowStatus adds the state, Date
+	// says or hides the day, and HideMore leaves out the link to the whole list.
+	Type        string `json:"type,omitempty"`
+	Sort        string `json:"sort,omitempty"`
+	Lead        string `json:"lead,omitempty"`
+	HideProject bool   `json:"hide_project,omitempty"`
+	ShowStatus  bool   `json:"show_status,omitempty"`
+	Date        string `json:"date,omitempty"`
+	HideMore    bool   `json:"hide_more,omitempty"`
+
+	// Icon is the mark before a named module's name, and Density how close a list's rows are.
+	// Both empty is what the module draws by itself.
+	Icon    string `json:"icon,omitempty"`
+	Density string `json:"density,omitempty"`
 
 	// Links is a links module's.
 	Links []Link `json:"links,omitempty"`
@@ -345,10 +390,11 @@ func Default() Page {
 			Cells: [][]Module{{{ID: "where-list", Kind: Boards, HideName: true, Style: StylePlain}}},
 		},
 		{
-			ID: "activity", Columns: Halves,
+			ID: "activity", Columns: Thirds,
 			Cells: [][]Module{
 				{{ID: "most-voted", Kind: Reports, Show: ShowMostVoted, Rows: 5}},
 				{{ID: "recently-done", Kind: Reports, Show: ShowRecentlyDone, Rows: 5}},
+				{{ID: "latest", Kind: Reports, Show: ShowLatest, Rows: 5}},
 			},
 		},
 		{
@@ -607,6 +653,20 @@ func (m Module) validate() error {
 	}
 	if !oneOf(m.Show, "", ShowMostVoted, ShowRecentlyDone, ShowLatest, ShowPlanned) {
 		return fmt.Errorf("module %q shows %q", m.ID, m.Show)
+	}
+	reportsOnly := m.Type != "" || m.Sort != "" || m.Lead != "" || m.HideProject || m.ShowStatus || m.Date != "" || m.HideMore
+	if reportsOnly && m.Kind != Reports {
+		return fmt.Errorf("module %q sets what a list of reports shows and is not one", m.ID)
+	}
+	if !oneOf(m.Type, "", TypeBug, TypeIdea) || !oneOf(m.Sort, "", SortNew, SortVotes) ||
+		!oneOf(m.Lead, "", LeadVotes, LeadKind, LeadNone) || !oneOf(m.Date, "", DateShow, DateHide) {
+		return fmt.Errorf("module %q asks for a list of reports that does not exist", m.ID)
+	}
+	if m.Icon != "" && (!m.Kind.named() || !slices.Contains(Icons, m.Icon)) {
+		return fmt.Errorf("module %q has the icon %q", m.ID, m.Icon)
+	}
+	if !oneOf(m.Density, "", DensityCompact) || (m.Density != "" && !m.Kind.lists()) {
+		return fmt.Errorf("module %q has the density %q", m.ID, m.Density)
 	}
 	if m.Display != "" && m.Kind != Boards {
 		return fmt.Errorf("module %q chooses a display and is not a list of boards", m.ID)

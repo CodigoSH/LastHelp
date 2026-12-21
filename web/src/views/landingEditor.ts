@@ -351,6 +351,7 @@ function modulePanel(m: LandingModule, ctx: PanelContext, text: Text): string {
 
 function appearanceFields(m: LandingModule, text: Text): string {
   const named = NAMED.has(m.kind);
+  const reports = m.kind === "reports";
   return `${choice("style", m.style ?? "", [
     ["", text.t("landing.styleCard")],
     ["soft", text.t("landing.styleSoft")],
@@ -359,7 +360,44 @@ function appearanceFields(m: LandingModule, text: Text): string {
   ${
     named
       ? `${input("name", text.t("landing.name"), m.name ?? "", { placeholder: text.t("landing.nameDefault"), max: 80 })}
-         ${check("hide_name", text.t("landing.hideName"), m.hide_name === true)}`
+         ${check("hide_name", text.t("landing.hideName"), m.hide_name === true)}
+         ${select("icon", text.t("landing.icon"), m.icon ?? "", [
+           ["", text.t("landing.iconDefault")],
+           ["idea", text.t("kind.idea")],
+           ["bug", text.t("kind.bug")],
+           ["check", text.t("landing.iconCheck")],
+           ["queue", text.t("landing.iconQueue")],
+           ["repository", text.t("overview.colRepository")],
+           ["open", text.t("landing.iconOpen")],
+           ["link", text.t("landing.iconLink")],
+           ["overview", text.t("landing.iconOverview")],
+         ])}`
+      : ""
+  }
+  ${
+    m.kind === "boards" || reports
+      ? choice("density", m.density ?? "", [
+          ["", text.t("landing.densityNormal")],
+          ["compact", text.t("landing.densityCompact")],
+        ], text.t("landing.density"))
+      : ""
+  }
+  ${
+    reports
+      ? `${select("lead", text.t("landing.lead"), m.lead ?? "", [
+           ["", text.t("landing.leadAuto")],
+           ["votes", text.t("landing.leadVotes")],
+           ["kind", text.t("landing.leadKind")],
+           ["none", text.t("landing.leadNone")],
+         ])}
+         ${select("date", text.t("landing.date"), m.date ?? "", [
+           ["", text.t("landing.dateAuto")],
+           ["show", text.t("landing.dateShow")],
+           ["hide", text.t("landing.dateHide")],
+         ])}
+         ${check("hide_project", text.t("landing.showProject"), m.hide_project !== true, true)}
+         ${check("show_status", text.t("landing.showStatus"), m.show_status === true)}
+         ${check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)}`
       : ""
   }`;
 }
@@ -407,6 +445,16 @@ function contentFields(m: LandingModule, ctx: PanelContext, text: Text): string 
         ["latest", text.t("landing.moduleActivity")],
         ["planned", text.t("landing.showPlanned")],
       ])}
+        ${choice("type", m.type ?? "", [
+          ["", text.t("board.all")],
+          ["bug", text.t("overview.bugs")],
+          ["idea", text.t("overview.ideas")],
+        ], text.t("overview.colType"))}
+        ${select("sort", text.t("board.sort"), m.sort ?? "", [
+          ["", text.t("landing.sortOwn")],
+          ["new", text.t("board.sortNew")],
+          ["votes", text.t("board.sortVotes")],
+        ])}
         ${input("rows", text.t("landing.rows"), String(m.rows || 5), { type: "number", max: 2 })}
         ${scope()}`;
     case "roadmap":

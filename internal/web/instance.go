@@ -277,7 +277,7 @@ func (s *Server) boardsForLanding(r *http.Request, page landing.Page, composer b
 // that goes down when a board is deleted.
 func landingContentFrom(page landing.Page, boards []org.Board,
 	describe func([]org.Board) []map[string]any,
-	reports func([]org.Board, string) []map[string]any,
+	reports func([]org.Board, landing.Module) []map[string]any,
 	coming func([]org.Board) map[string]any,
 	counted func([]org.Board) map[string]any) map[string]any {
 	content := map[string]any{}
@@ -286,7 +286,11 @@ func landingContentFrom(page landing.Page, boards []org.Board,
 		case landing.Boards:
 			content[m.ID] = cut(describe(inScope(boards, m.Scope)), m.Rows)
 		case landing.Reports:
-			content[m.ID] = cut(reports(inScope(boards, m.Scope), m.Show), m.Rows)
+			rows := m.Rows
+			if rows == 0 {
+				rows = reportsShownByDefault
+			}
+			content[m.ID] = cut(reports(inScope(boards, m.Scope), m), rows)
 		case landing.Roadmap:
 			content[m.ID] = coming(inScope(boards, m.Scope))
 		case landing.Statistics:
@@ -359,10 +363,12 @@ func (s *Server) describeBoards(boards []org.Board) []map[string]any {
 	return out
 }
 
-// reportsOnTheFrontPage is how many reports one module carries at most: enough
-// to fill a tall column, few enough that the one page strangers load stays
-// cheap.
-const reportsOnTheFrontPage = 8
+// reportsOnTheFrontPage is how many reports one module carries at most: what an operator can ask a list for (the
+// bound the page model holds them to), and few enough that the one page strangers load stays cheap.
+const reportsOnTheFrontPage = 20
+
+// reportsShownByDefault is how many a list shows when its operator never said.
+const reportsShownByDefault = 5
 
 // reportsFor answers a reports module, by which list it shows.
 //
@@ -374,26 +380,38 @@ const reportsOnTheFrontPage = 8
 //
 // Published only in every case, the default the item store keeps: the front
 // page must never be where something unreviewed appears.
-func (s *Server) reportsFor(boards []org.Board, show string) []map[string]any {
-	return s.reportsIn(boards, listAsked(show))
+func (s *Server) reportsFor(boards []org.Board, m landing.Module) []map[string]any {
+	return s.reportsIn(boards, listAsked(m))
 }
 
 // listAsked is what each list of the front page asks the item store for. One place, so the module on the
-// page and the page it opens onto can never disagree about what the list is.
-func listAsked(show string) item.Filter {
-	switch show {
+// page and the page it opens onto can never disagree about what the list is. The operator's own choices of
+// type and order sit on top of what the list is by itself.
+func listAsked(m landing.Module) item.Filter {
+	var ask item.Filter
+	switch m.Show {
 	case landing.ShowRecentlyDone:
-		return item.Filter{
+		ask = item.Filter{
 			Statuses:     []item.Status{item.StatusDone, item.StatusClosed},
 			SortByClosed: true,
 		}
 	case landing.ShowLatest:
-		return item.Filter{}
+		ask = item.Filter{}
 	case landing.ShowPlanned:
-		return item.Filter{Statuses: []item.Status{item.StatusPlanned}}
+		ask = item.Filter{Statuses: []item.Status{item.StatusPlanned}}
 	default:
-		return item.Filter{Kind: item.Idea, SortByVote: true}
+		ask = item.Filter{Kind: item.Idea, SortByVote: true}
 	}
+	if m.Type != "" {
+		ask.Kind = item.Kind(m.Type)
+	}
+	switch m.Sort {
+	case landing.SortVotes:
+		ask.SortByVote, ask.SortByClosed, ask.SortByActivity = true, false, false
+	case landing.SortNew:
+		ask.SortByVote, ask.SortByClosed, ask.SortByActivity = false, false, true
+	}
+	return ask
 }
 
 // listPage is how many rows the page of one list reads at a time, and the most it will hand over.
@@ -446,7 +464,7 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 		boards = inScope(boards, pick)
 	}
 
-	ask := listAsked(module.Show)
+	ask := listAsked(*module)
 	if words := strings.TrimSpace(q.Get("q")); len([]rune(words)) >= 2 && len([]rune(words)) <= 100 {
 		ask.Search = words
 		ask.AsTyped = true
@@ -468,7 +486,7 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 	}
 	// The order is the list's own until the visitor picks one.
 	order := "new"
-	if module.Show == "" || module.Show == landing.ShowMostVoted {
+	if module.Sort == landing.SortVotes || (module.Sort == "" && (module.Show == "" || module.Show == landing.ShowMostVoted)) {
 		order = "votes"
 	}
 	switch q.Get("sort") {
@@ -481,7 +499,7 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 	ask.Limit = min(max(intParam(q.Get("limit"), listPageDefault), 1), listPageMax)
 	ask.Offset = max(intParam(q.Get("offset"), 0), 0)
 
-	body := map[string]any{"show": module.Show, "name": module.Name, "sort": order, "projects": projects, "total": 0}
+	body := map[string]any{"show": module.Show, "type": module.Type, "name": module.Name, "sort": order, "projects": projects, "total": 0}
 
 	// By project: a column each, with how many it holds and its first rows. The columns that hold nothing are
 	// left out, so a search shows where the answers are and not a row of empty boxes.

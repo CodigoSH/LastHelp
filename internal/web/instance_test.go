@@ -543,3 +543,54 @@ func TestAListOfTheFrontPageOpensWhole(t *testing.T) {
 		t.Errorf("sort=new answered %v", got)
 	}
 }
+
+// TestAListOfTheFrontPageDoesWhatItsOperatorChose.
+//
+// The rows asked for are the rows delivered, up to what the editor offers (they were capped at eight while the editor
+// allowed twenty), and a list that was never given a number shows five.
+func TestAListOfTheFrontPageDoesWhatItsOperatorChose(t *testing.T) {
+	i := newInstance(t)
+	i.claim()
+	i.createOrg("acme")
+	i.createRepo("acme", "atlas")
+	for n := 0; n < 14; n++ {
+		id, _ := i.submit("acme", "atlas", "idea", "idea number "+strings.Repeat("x", n+1))
+		if got := status(t, i.do(http.MethodPost, "/api/items/"+id+"/moderation", map[string]string{"state": "published"})); got != http.StatusOK {
+			t.Fatalf("publishing: %d", got)
+		}
+	}
+	bug, _ := i.submit("acme", "atlas", "bug", "the one bug")
+	_ = status(t, i.do(http.MethodPost, "/api/items/"+bug+"/moderation", map[string]string{"state": "published"}))
+
+	m := func(id string, extra map[string]any) map[string]any {
+		out := map[string]any{"id": id, "kind": "reports", "show": "latest"}
+		for k, v := range extra {
+			out[k] = v
+		}
+		return out
+	}
+	page := map[string]any{"bands": []map[string]any{{"id": "b", "columns": "1-1-1-1",
+		"cells": [][]map[string]any{
+			{m("twelve", map[string]any{"rows": 12})},
+			{m("unsaid", nil)},
+			{m("bugs", map[string]any{"type": "bug", "rows": 5})},
+			{m("voted", map[string]any{"sort": "votes", "rows": 3})},
+		}}}}
+	if got := status(t, i.do(http.MethodPut, "/api/landing", page)); got != http.StatusOK {
+		t.Fatalf("saving: %d", got)
+	}
+	content, _ := frontPage(t, i.anonymous(), "")["content"].(map[string]any)
+	n := func(id string) int { rows, _ := content[id].([]any); return len(rows) }
+	if got := n("twelve"); got != 12 {
+		t.Errorf("rows=12 delivered %d", got)
+	}
+	if got := n("unsaid"); got != 5 {
+		t.Errorf("a list never given a number delivered %d, want 5", got)
+	}
+	if got := n("bugs"); got != 1 {
+		t.Errorf("type=bug delivered %d, want the one bug", got)
+	}
+	if got := n("voted"); got != 3 {
+		t.Errorf("rows=3 delivered %d", got)
+	}
+}
