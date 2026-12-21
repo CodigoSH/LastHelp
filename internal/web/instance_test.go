@@ -51,7 +51,7 @@ func TestComposingTheFrontPage(t *testing.T) {
 	visitor := i.anonymous()
 
 	// Before anybody composes anything, it is the default page, band by band.
-	if got := strings.Join(bandIDs(frontPage(t, visitor, "")), " "); got != "top where activity how" {
+	if got := strings.Join(bandIDs(frontPage(t, visitor, "")), " "); got != "top doors where find" {
 		t.Fatalf("an untouched installation offered %q", got)
 	}
 
@@ -151,7 +151,7 @@ func TestRestoringTheDefaultStoresNoPage(t *testing.T) {
 	if stored := storedPage(); stored != "" {
 		t.Errorf("the default page was stored as a page: %.60s", stored)
 	}
-	if got := strings.Join(bandIDs(frontPage(t, i.anonymous(), "")), " "); got != "top where activity how" {
+	if got := strings.Join(bandIDs(frontPage(t, i.anonymous(), "")), " "); got != "top doors where find" {
 		t.Errorf("after restoring, a visitor sees %q", got)
 	}
 

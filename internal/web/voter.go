@@ -57,6 +57,17 @@ func (s *Server) voterID(w http.ResponseWriter, r *http.Request) string {
 	return id
 }
 
+// voterOf is who this visitor has voted as, and "" when they have not: reading a page is no reason to give somebody a
+// cookie.
+func (s *Server) voterOf(r *http.Request) string {
+	cookie, err := r.Cookie(VoterCookie)
+	if err != nil {
+		return ""
+	}
+	id, _ := s.openVoterCookie(cookie.Value)
+	return id
+}
+
 // sealVoterCookie appends a signature, so a voter id cannot be chosen. Without
 // it, one person could vote as a thousand by editing a cookie, which is a
 // cheaper attack than clearing it a thousand times.

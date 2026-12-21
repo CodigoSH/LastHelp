@@ -13,6 +13,7 @@ import { api, ApiError } from "./api";
 import { askConfirm } from "./confirm";
 import { escapeHTML } from "./escape";
 import { isEnter } from "./services/imeKeys";
+import { playDesign } from "./services/playDesign";
 import { putImage, TooLarge } from "./services/landingImage";
 import { wireWords } from "./services/words";
 import * as landingViews from "./views/landing";
@@ -74,8 +75,10 @@ function dataSignature(page: LandingPage): string {
   for (const b of page.bands)
     for (const cell of b.cells)
       for (const m of cell)
-        if (["boards", "reports", "roadmap", "statistics"].includes(m.kind))
-          out.push([m.id, m.kind, m.scope ?? "", m.show ?? "", m.rows ?? 0, m.type ?? "", m.sort ?? "", m.skip ?? 0, m.variant ?? ""].join(":"));
+        if (["boards", "reports", "roadmap", "statistics", "calendar"].includes(m.kind) || (m.kind === "heading" && m.variant === "composer"))
+          out.push(
+            [m.id, m.kind, m.scope ?? "", m.show ?? "", m.rows ?? 0, m.type ?? "", m.sort ?? "", m.skip ?? 0, m.variant ?? "", m.open_only ?? "", m.events ?? ""].join(":"),
+          );
   return out.join("|");
 }
 
@@ -92,7 +95,9 @@ export class LandingEditor {
 
   /** The editor opens on the page itself: its themes and its settings are where arranging one starts. */
   private selected = PAGE;
-  private tab: "content" | "appearance" = "content";
+  private tab: editorViews.PanelTab = "themes";
+  /** The boxes of the panel the operator opened or closed: they stay so from one module to the next. */
+  private open = new Map<string, boolean>();
   private phone = false;
 
   private saving: "idle" | "saving" | "failed" = "idle";
@@ -283,6 +288,7 @@ export class LandingEditor {
 
   private drawAll(): void {
     const { root } = this.host;
+    const at = this.el(".lpe-panel")?.scrollTop ?? 0;
     root.innerHTML = `<div class="lpe${this.phone ? " phone" : ""}">
       <div class="lpe-bar-slot"></div>
       <div class="lpe-stage"><div class="lpe-canvas"></div></div>
@@ -294,7 +300,7 @@ export class LandingEditor {
     this.wireOnce();
     this.drawBar();
     this.drawPage();
-    this.drawPanel();
+    this.drawPanel(at);
     this.host.renderNav();
   }
 
@@ -346,9 +352,13 @@ export class LandingEditor {
     this.drawPage();
   }
 
-  private drawPanel(): void {
+  /** What the panel was last drawn for, so drawing the same again leaves it where it was scrolled to. */
+  private drawnFor = "";
+
+  private drawPanel(scrolled?: number): void {
     const aside = this.el(".lpe-panel");
     if (!aside) return;
+    const top = scrolled ?? aside.scrollTop;
     const found = this.selected ? this.find(this.selected) : null;
     const chosen =
       this.selected === PAGE
@@ -364,29 +374,34 @@ export class LandingEditor {
       chosen,
       {
         boards: this.boards,
-        content: this.content,
         instance: this.host.instance(),
         tab: this.tab,
+        open: this.open,
         shareReady: this.shareReady,
         places: this.page.bands.flatMap((b, i): Array<[string, string]> => [
           [b.id, `${this.text.t("landing.section")} ${this.text.number(i + 1)}${b.name ? ` · ${b.name}` : ""}`],
           ...b.cells.flat().filter((m) => m.id !== this.selected).map((m): [string, string] => [m.id, `— ${landingViews.moduleLabel(m, this.text)}`]),
         ]),
-        defaultName: (b) => (b.id === "where" ? this.text.t("landing.bandWhere") : b.id === "how" ? this.text.t("landing.bandHow") : ""),
+        defaultWords: (b) => landingViews.defaultBandWords(b.id, this.text),
       },
       this.text,
     );
+    const now = `${this.selected}|${this.tab}`;
+    aside.scrollTop = now === this.drawnFor ? top : 0;
+    this.drawnFor = now;
   }
 
   /** Marks what is chosen without redrawing the page, so a caret stays where it is. */
   private choose(id: string): void {
     if (id === this.selected) return;
     this.selected = id;
-    this.tab = "content";
+    this.tab = id === PAGE ? "themes" : "content";
     this.host.root.querySelectorAll(".lpe-canvas .is-selected").forEach((n) => n.classList.remove("is-selected"));
     if (id) this.chosenElement()?.classList.add("is-selected");
     this.drawPanel();
     this.drawBar();
+    // On a narrow window the panel covers the lower half of the page: what was chosen comes up from under it.
+    if (matchMedia("(max-width: 60rem)").matches) this.chosenElement()?.scrollIntoView({ block: "nearest" });
   }
 
   private focusSelected(): void {
@@ -415,6 +430,15 @@ export class LandingEditor {
     const aside = this.el<HTMLElement>(".lpe-panel");
     aside?.addEventListener("input", (e) => this.panelInput(e));
     aside?.addEventListener("change", (e) => this.panelChange(e));
+    // A box says it was opened or closed only to whoever listens on the way down.
+    aside?.addEventListener(
+      "toggle",
+      (e) => {
+        const opened = e.target as HTMLDetailsElement;
+        if (opened.dataset.box && opened.isConnected) this.open.set(opened.dataset.box, opened.open);
+      },
+      true,
+    );
 
     for (const dialog of lpe.querySelectorAll<HTMLDialogElement>("dialog")) {
       dialog.addEventListener("click", (e) => {
@@ -645,14 +669,24 @@ export class LandingEditor {
 
     // The panel's own buttons.
     const set = target.closest<HTMLElement>(".lpe-panel [data-set]");
-    if (set) return this.setField(set.dataset.set ?? "", set.dataset.value ?? "", "all");
+    if (set) {
+      const { set: bind = "", value = "" } = set.dataset;
+      this.setField(bind, value, "page");
+      this.drawPanel();
+      // The button pressed was drawn again: the keyboard stays on it.
+      return this.el<HTMLElement>(`.lpe-panel [data-set="${CSS.escape(bind)}"][data-value="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
+    }
     const tab = target.closest<HTMLElement>(".lpe-panel [data-tab]");
     if (tab) {
-      this.tab = tab.dataset.tab === "appearance" ? "appearance" : "content";
-      return this.drawPanel();
+      this.tab = tab.dataset.tab as editorViews.PanelTab;
+      this.drawPanel();
+      return this.el<HTMLElement>(`.lpe-panel [data-tab="${this.tab}"]`)?.focus({ preventScroll: true });
     }
     const panelAct = target.closest<HTMLElement>(".lpe-panel [data-act], .lpe-panel [data-link-act]");
     if (panelAct) return this.panelAct(panelAct);
+
+    // A deck passes its cards and a ring opens its states while the page is arranged; pressing one also chooses it.
+    if (target.closest(".lpe-canvas")) playDesign(target);
 
     // Choosing: a module, or a band anywhere outside its modules.
     const inCanvas = target.closest(".lpe-canvas");
@@ -849,7 +883,7 @@ export class LandingEditor {
           else settings[key] = raw;
         },
         // The title and description are not on the page; the footer and everything that dresses it are.
-        { key: `${bind}`, redraw: key === "title" || key === "description" ? "none" : key === "frame" ? "all" : "page" },
+        { key: `${bind}`, redraw: key === "title" || key === "description" ? "none" : "page" },
       );
     }
     const found = this.selected ? this.find(this.selected) : null;
@@ -891,7 +925,7 @@ export class LandingEditor {
 
   private panelInput(e: Event): void {
     const field = e.target as HTMLInputElement;
-    if (field.dataset.bind && field.type !== "checkbox" && field.tagName === "INPUT") {
+    if (field.dataset.bind && field.type !== "checkbox" && field.tagName !== "SELECT") {
       if (field.type === "number") return;
       this.setField(field.dataset.bind, field.value, "page");
       this.drawBar();
@@ -907,15 +941,18 @@ export class LandingEditor {
     if (field.dataset.bind) {
       if (field instanceof HTMLInputElement && field.type === "checkbox") {
         const on = field.dataset.invert ? !field.checked : field.checked;
-        return this.setField(field.dataset.bind, on, "page");
+        this.setField(field.dataset.bind, on, "page");
+        return this.redrawPanelAt(field.id, field.dataset.bind);
       }
       if (field instanceof HTMLInputElement && field.type === "number") {
         this.setField(field.dataset.bind, field.value, "page");
-        const now = (this.find(this.selected) as { module?: LandingModule })?.module;
-        field.value = String(field.dataset.bind === "skip" ? (now?.skip ?? 0) : (now?.rows ?? 5));
-        return;
+        return this.redrawPanelAt(field.id, field.dataset.bind);
       }
-      if (field instanceof HTMLSelectElement) return this.setField(field.dataset.bind, field.value, "page");
+      // A choice can bring other questions with it, or take them away.
+      if (field instanceof HTMLSelectElement || (field instanceof HTMLInputElement && field.type === "color")) {
+        this.setField(field.dataset.bind, field.value, "page");
+        this.redrawPanelAt(field.id, field.dataset.bind);
+      }
       return;
     }
     if (field.dataset.link !== undefined) {
@@ -923,6 +960,13 @@ export class LandingEditor {
       // Changing where a link goes changes which box asks for the address.
       this.setLink(Number(field.dataset.link), field.dataset.linkField ?? "", value, field.dataset.linkField === "to");
     }
+  }
+
+  /** Draws the panel again after one of its fields changed, and leaves the keyboard on that field. */
+  private redrawPanelAt(id: string, bind: string): void {
+    this.drawPanel();
+    const field = (id ? document.getElementById(id) : null) ?? this.el<HTMLElement>(`.lpe-panel [data-bind="${CSS.escape(bind)}"]`);
+    field?.focus({ preventScroll: true });
   }
 
   private chosenModule(): LandingModule | null {
@@ -976,16 +1020,6 @@ export class LandingEditor {
         return this.upload((path) => (this.page.settings.share_image = path));
       case "drop-share":
         return this.change(() => delete this.page.settings.share_image);
-      case "drop-field": {
-        const field = button.dataset.field ?? "";
-        const found = this.selected ? this.find(this.selected) : null;
-        if (!found?.module) return;
-        this.change(() => delete (found.module as unknown as Record<string, unknown>)[field]);
-        return this.drawPanel();
-      }
-      case "drop-accent":
-        this.change(() => delete this.page.settings.accent);
-        return this.drawPanel();
       case "restore":
         return this.restore();
       case "theme":
@@ -994,6 +1028,11 @@ export class LandingEditor {
     if (button.dataset.linkAct) {
       const i = Number(button.dataset.link);
       const links = this.chosenLinks() ?? [];
+      // What is open is remembered by its place in the list, and the places move.
+      const opened = links.map((_, n) => this.open.get(`link-${n}`) === true);
+      if (button.dataset.linkAct === "remove") opened.splice(i, 1);
+      else if (i > 0) opened.splice(i - 1, 0, ...opened.splice(i, 1));
+      for (let n = 0; n <= links.length; n++) this.open.set(`link-${n}`, opened[n] === true);
       if (button.dataset.linkAct === "remove") this.change(() => links.splice(i, 1));
       else if (button.dataset.linkAct === "up" && i > 0) this.change(() => links.splice(i - 1, 0, ...links.splice(i, 1)));
       return;
@@ -1001,6 +1040,8 @@ export class LandingEditor {
     switch (button.dataset.act) {
       case "add-link": {
         const first = this.boards[0];
+        const at = (this.chosenLinks() ?? []).length;
+        for (let n = 0; n <= at; n++) this.open.set(`link-${n}`, n === at);
         this.change(() =>
           this.chosenLinks(true)?.push(
             first ? { label: "", to: "form", scope: `${first.org}/${first.slug}` } : { label: "", to: "url", url: "" },
@@ -1059,7 +1100,7 @@ export class LandingEditor {
   private async applyTheme(id: string): Promise<void> {
     const theme = LANDING_THEMES.find((t) => t.id === id);
     if (!theme) return;
-    if (!(await askConfirm(this.text.t(theme.name), this.text.t("landing.themeConfirm")))) return;
+    if (!(await askConfirm(this.text.t(theme.name), `${this.text.t(theme.about)} ${this.text.t("landing.themeConfirm")}`))) return;
     const next = themed(theme, this.page.settings);
     this.change(() => {
       this.page.bands = next.bands;

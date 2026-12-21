@@ -39,11 +39,14 @@ import { attachPasswordToggles } from "./services/password";
 import * as views from "./views/templates";
 import * as landingViews from "./views/landing";
 import * as listViews from "./views/landingList";
+import { calendar as calendarOf } from "./views/landingDesigns";
 import * as detail from "./views/overviewDetail";
 import { LandingEditor } from "./landingEditor";
 import { openUpdateDialog, type UpdateInfo } from "./updateModal";
 import { icons } from "./views/icons";
 import { installSearchShortcut } from "./services/searchShortcut";
+import { playDesign, wireSwipe } from "./services/playDesign";
+import { keepDraft, takeDraft } from "./services/reportDraft";
 import { SECRET_MASK, secretChange } from "./services/secretField";
 import { channelPayload, credentialsPayload } from "./services/secretPayload";
 import { looksLikeAppCode, normalizeCode, recoveryCodesText } from "./services/twoStep";
@@ -77,6 +80,9 @@ const text: views.Text = {
   dateTime: (value) => i18n.dateTime(value),
   month: (value) => i18n.month(value),
   shortDate: (value) => i18n.shortDate(value),
+  monthName: (value) => i18n.monthName(value),
+  weekday: (value) => i18n.weekday(value),
+  weekStart: () => i18n.weekStart(),
   number: (value) => i18n.number(value),
   bytes: (value) => i18n.bytes(value),
   since: (seconds) => i18n.since(seconds),
@@ -136,6 +142,14 @@ document.addEventListener("click", (event) => {
   const target = event.target as HTMLElement | null;
   const tab = target?.closest?.<HTMLElement>("[data-lp-tab]");
   if (tab) return showTab(tab);
+  if (playDesign(target)) return;
+  const vote = target?.closest?.<HTMLButtonElement>("[data-lp-vote]");
+  if (vote) return void voteFromFront(vote).catch(report);
+  const month = target?.closest?.<HTMLButtonElement>("[data-month]");
+  if (month) return void showMonth(month.dataset.monthOf ?? "", month.dataset.month ?? "").catch(report);
+  // The kind somebody pressed is what the form opens on, now or after choosing the project it is for.
+  const starts = target?.closest?.<HTMLElement>("[data-report]");
+  if (starts) keepDraft({ kind: starts.dataset.report ?? "" });
   const link = target?.closest?.<HTMLElement>("a[data-goto]");
   if (!link) return;
   event.preventDefault();
@@ -147,6 +161,47 @@ document.addEventListener("click", (event) => {
     block: "center",
   });
 });
+
+document.addEventListener("submit", (event) => {
+  const form = event.target as HTMLFormElement;
+  if (!form.matches?.("[data-composer]")) return;
+  event.preventDefault();
+  if (landingEditing) return;
+  const said = new FormData(form);
+  const board = String(said.get("board") ?? "");
+  if (!board) return;
+  const kind = [...said.entries()].find(([name]) => name.startsWith("kind-"))?.[1];
+  keepDraft({ kind: String(kind ?? ""), title: String(said.get("title") ?? "").trim() });
+  go(`/${board}/new`);
+});
+
+/** Votes for an idea where the front page shows it, and takes the vote back the second time. */
+async function voteFromFront(button: HTMLButtonElement): Promise<void> {
+  const id = button.dataset.lpVote ?? "";
+  const result = await api[button.classList.contains("voted") ? "del" : "post"]<{ votes: number; voted: boolean }>(`/api/items/${encodeURIComponent(id)}/votes`);
+  root?.querySelectorAll(`[data-lp-vote="${CSS.escape(id)}"]`).forEach((b) => {
+    b.classList.toggle("voted", result.voted);
+    b.setAttribute("aria-pressed", String(result.voted));
+    const label = b.querySelector(".label");
+    if (label) label.textContent = i18n.t(result.voted ? "item.voted" : "item.vote");
+  });
+  root?.querySelectorAll(`[data-lp-count="${CSS.escape(id)}"]`).forEach((n) => (n.textContent = i18n.number(result.votes)));
+}
+
+/** Another month of a calendar, in its place. */
+async function showMonth(id: string, month: string): Promise<void> {
+  const m = landing.bands.flatMap((b) => b.cells.flat()).find((x) => x.id === id);
+  if (!m) return;
+  const data = await api.get<landingViews.LandingMonth>(`/api/landing/calendars/${encodeURIComponent(id)}/${encodeURIComponent(month)}`);
+  const at = root?.querySelector<HTMLElement>(`[data-calendar="${CSS.escape(id)}"]`);
+  if (!at) return;
+  const back = document.activeElement?.classList.contains("back");
+  at.outerHTML = calendarOf(m, data, text);
+  // The button that was pressed was replaced: its twin keeps the focus, or the other one when there is no further to go.
+  const turns = root?.querySelectorAll<HTMLButtonElement>(`[data-calendar="${CSS.escape(id)}"] [data-month]`);
+  const next = turns?.[back ? 0 : 1];
+  (next?.disabled ? turns?.[back ? 1 : 0] : next)?.focus({ preventScroll: true });
+}
 
 document.addEventListener("click", (event) => {
   // A link something else already answered — the front page editor keeps the
@@ -2335,7 +2390,10 @@ async function showReportForm(orgSlug: string, repoSlug: string): Promise<void> 
   const base = `/api/orgs/${encodeURIComponent(orgSlug)}/repos/${encodeURIComponent(repoSlug)}`;
   const repo = await api.get<RepositorySummary>(base);
 
-  let kind = repo.accepts_bugs ? "bug" : "idea";
+  // What somebody already said on the front page, when that is where this started.
+  const draft = takeDraft();
+  const wanted = draft.kind === "idea" ? repo.accepts_ideas : draft.kind === "bug" && repo.accepts_bugs;
+  let kind = wanted ? draft.kind! : repo.accepts_bugs ? "bug" : "idea";
 
   // Fetching the form is what separates somebody who opened the page from a
   // script that found the endpoint. The token it returns is bound to this
@@ -2397,6 +2455,10 @@ async function showReportForm(orgSlug: string, repoSlug: string): Promise<void> 
   );
 
   const title = form?.querySelector<HTMLInputElement>('[name="title"]');
+  if (title && draft.title) {
+    title.value = draft.title;
+    queueMicrotask(() => title.dispatchEvent(new Event("input", { bubbles: true })));
+  }
   title?.addEventListener(
     "input",
     debounce(async () => {
@@ -5359,6 +5421,7 @@ void (async () => {
   // Once, for every dialog the product will ever draw.
   wireDialogs();
   installInfoTips();
+  wireSwipe();
   wirePanelToggle();
   // And for every select: the house dropdown over each one, wherever it is
   // drawn, now or later.

@@ -1,6 +1,7 @@
 // The lists of reports on the front page: every row says which project it is about, whichever list it is in.
 import { describe, expect, test } from "bun:test";
 import { LANDING_THEMES, themed } from "./landingThemes";
+import { themeDrawing } from "./landingThumbs";
 import { landingList, listStatuses } from "./landingList";
 import { columnCount, module, type LandingBoard, type LandingContext, type LandingModule, type LandingReport } from "./landing";
 
@@ -171,18 +172,25 @@ describe("the ready-made fronts", () => {
       expect(seen.has(key)).toBe(false);
       seen.add(key);
     }
-    // And they differ in their bones, not in their colours: the shape of the page and what each section is laid out as.
-    const bones = new Set(LANDING_THEMES.map((t) => JSON.stringify([t.dress.frame ?? "", t.bands().map((b) => b.columns)])));
-    expect(LANDING_THEMES.length).toBe(10);
-    expect(bones.size).toBeGreaterThanOrEqual(9);
+    expect(LANDING_THEMES).toHaveLength(12);
   });
-  test("applying one keeps the operator's own words and swaps the look", () => {
-    const magazine = LANDING_THEMES.find((t) => t.id === "magazine")!;
-    const classic = LANDING_THEMES.find((t) => t.id === "classic")!;
-    const made = themed(magazine, { title: "Mine", footer_text: "x", accent: "#112233", look: "mosaic", frame: "split", side: "end", radius: "round", backdrop: "mesh" });
-    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "magazine", font: "serif", cards: "line", radius: "sharp", titles: "rule", backdrop: "paper" });
-    // A theme leaves nothing of the last one's dress behind.
-    expect(themed(classic, made.settings).settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "classic" });
+  test("applying one keeps the operator's own words and leaves nothing of the last one's dress", () => {
+    const ring = LANDING_THEMES.find((t) => t.id === "ring")!;
+    const made = themed(ring, { title: "Mine", footer_text: "x", accent: "#112233", look: "podium", frame: "split", side: "end", font: "serif", backdrop: "paper" });
+    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "ring", cards: "raised", radius: "round", titles: "headline", backdrop: "mesh" });
+  });
+  test("the first of them is the page every installation starts with, which the server describes too", async () => {
+    const kept = await Bun.file(new URL("../../../internal/core/landing/testdata/default.json", import.meta.url)).json();
+    expect(themed(LANDING_THEMES[0]!, {})).toEqual(kept);
+  });
+  test("each is drawn as itself, and none of the drawings says a word", () => {
+    const drawings = LANDING_THEMES.map((t) => themeDrawing(t.id!));
+    expect(new Set(drawings).size).toBe(12);
+    for (const d of drawings) {
+      expect(d).not.toContain("<text");
+      expect(d.replace(/<[^>]*>/g, "").trim()).toBe("");
+      expect(d).not.toContain("NaN");
+    }
   });
 });
 

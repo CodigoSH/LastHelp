@@ -116,6 +116,24 @@ class I18n {
     return formatDate(this.language, date, { day: "numeric", month: "short" });
   }
 
+  /** A month's name alone, as short as the language writes it, for an axis. */
+  monthName(value: number): string {
+    return formatDate(this.language, new Date(value * 1000), { month: "short" });
+  }
+
+  weekday(value: number): string {
+    return formatDate(this.language, new Date(value * 1000), { weekday: "short" });
+  }
+
+  /** The day a week starts on where this language is spoken, 0 for Sunday. A browser that does not know says Monday. */
+  weekStart(): number {
+    const locale = new Intl.Locale(this.language) as Intl.Locale & {
+      getWeekInfo?: () => { firstDay: number };
+      weekInfo?: { firstDay: number };
+    };
+    return (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay ?? 1;
+  }
+
   number(value: number): string {
     return formatNumber(this.language, value);
   }

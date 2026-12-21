@@ -1,6 +1,8 @@
 package landing
 
 import (
+	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -44,22 +46,18 @@ func TestAnUnsetPageIsTheDefaultPage(t *testing.T) {
 	}
 }
 
-// TestTheDefaultPageOpensWithTheSearch.
+// TestTheDefaultPageOpensWithTheTwoDoors.
 //
-// The order is the one a visitor needs: find what exists before writing it
-// again, then where to report, then that people here are listened to, and the
-// explanation last. The first thing on the page is a heading that searches.
-func TestTheDefaultPageOpensWithTheSearch(t *testing.T) {
+// The order is the one a visitor needs: what they came for — something is
+// broken, or something is missing — then the projects, and the search last,
+// for whoever wants to look before writing.
+func TestTheDefaultPageOpensWithTheTwoDoors(t *testing.T) {
 	d := Default()
-	first := d.Bands[0].Cells[0][0]
-	if first.Kind != Heading || !first.WithSearch {
-		t.Fatalf("the default page opens with %q (search %v)", first.Kind, first.WithSearch)
-	}
 	var kinds []string
 	for _, m := range d.Modules() {
-		kinds = append(kinds, string(m.Kind))
+		kinds = append(kinds, string(m.Kind)+string(m.Type))
 	}
-	want := "heading boards reports reports reports text text text"
+	want := "heading reportsbug reportsidea boards search"
 	if got := strings.Join(kinds, " "); got != want {
 		t.Errorf("the default page reads %q, want %q", got, want)
 	}
@@ -192,7 +190,7 @@ func TestEachFieldBelongsToTheKindsThatReadIt(t *testing.T) {
 		"a tone on a heading":             {ID: "m", Kind: Heading, Tone: ToneNote},
 		"a title on a text":               {ID: "m", Kind: Text, Title: "x"},
 		"a search on a text":              {ID: "m", Kind: Text, WithSearch: true},
-		"rows on a roadmap":               {ID: "m", Kind: Roadmap, Rows: 3},
+		"rows on a search":                {ID: "m", Kind: Search, Rows: 3},
 		"a choice of reports on a boards": {ID: "m", Kind: Boards, Show: ShowLatest},
 		"a display on reports":            {ID: "m", Kind: Reports, Display: DisplayList},
 		"links on a text":                 {ID: "m", Kind: Text, Links: []Link{{Label: "x", To: ToURL, URL: "https://x.dev"}}},
@@ -376,27 +374,46 @@ func TestTheFooterTextIsBoundedInCharacters(t *testing.T) {
 	}
 }
 
-// The page a new installation opens with lists what is most wanted, what was resolved and what just came in, one
-// column each; the operator removes what they do not want.
-func TestTheDefaultPageHasThreeListsOfReports(t *testing.T) {
-	var shows []string
-	for _, m := range Default().Modules() {
-		if m.Kind == Reports {
-			shows = append(shows, m.Show)
-		}
+// The page every installation starts with is one of the ready-made ones the editor offers. Both halves of the product
+// describe it, and this file is what holds them to the same page: the browser's tests read it too.
+func TestTheDefaultPageIsTheOneOnFile(t *testing.T) {
+	kept, err := os.ReadFile("testdata/default.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	want := []string{ShowMostVoted, ShowRecentlyDone, ShowLatest}
-	if len(shows) != len(want) {
-		t.Fatalf("lists of reports = %v, want %v", shows, want)
+	got, err := Default().Encode()
+	if err != nil {
+		t.Fatalf("the default page does not validate: %v", err)
 	}
-	for i := range want {
-		if shows[i] != want[i] {
-			t.Errorf("list %d shows %q, want %q", i, shows[i], want[i])
-		}
+	var a, b any
+	if json.Unmarshal(kept, &a) != nil || json.Unmarshal([]byte(got), &b) != nil {
+		t.Fatal("one of the two is not JSON")
 	}
-	if _, err := Default().Encode(); err != nil {
-		t.Errorf("the default page does not validate: %v", err)
+	if !reflect.DeepEqual(a, b) {
+		t.Errorf("the default page is\n%s\nand the file says\n%s", got, kept)
 	}
+}
+
+// A look that a later release no longer offers is forgotten, and the page the operator arranged stays as it was.
+func TestALookNoLongerOfferedLeavesThePageAsItWas(t *testing.T) {
+	stored := `{"bands":[{"id":"b","columns":"1","cells":[[{"id":"t","kind":"text","body":"<p>Mine.</p>"}]]}],"settings":{"look":"magazine","font":"serif"}}`
+	got, err := Parse(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Settings.Look != "" || got.Settings.Font != "serif" || len(got.Bands) != 1 || got.Bands[0].ID != "b" {
+		t.Errorf("the stored page came back as %+v", got)
+	}
+}
+
+// What the designs brought is refused where nothing reads it.
+func TestTheNewFieldsBelongToWhatReadsThem(t *testing.T) {
+	mustAccept(t, "a calendar of what was done", page(Module{ID: "m", Kind: Calendar, Events: "done"}))
+	mustAccept(t, "a list without what is finished", page(Module{ID: "m", Kind: Reports, OpenOnly: true}))
+	mustRefuse(t, "puts events on a list", page(Module{ID: "m", Kind: Reports, Events: "done"}))
+	mustRefuse(t, "puts events of its own on a calendar", page(Module{ID: "m", Kind: Calendar, Events: "soon"}))
+	mustRefuse(t, "leaves out what is finished on a text", page(Module{ID: "m", Kind: Text, OpenOnly: true}))
+	mustRefuse(t, "draws a calendar as a podium", page(Module{ID: "m", Kind: Calendar, Variant: "podium"}))
 }
 
 // What a list of reports shows is the operator's choice, and only a list of reports takes it.

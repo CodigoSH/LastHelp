@@ -110,6 +110,6 @@ describe("the newer designs", () => {
 });
 
 test("a theme's heading says its own words, and any other says the installation's name", () => {
-  expect(headingWords({ id: "heading-help" }, { name: "Acme" }, text).title).toContain("landing.helpTitle");
+  expect(headingWords({ id: "heading-deck" }, { name: "Acme" }, text).title).toContain("landing.sayDeck");
   expect(headingWords({ id: "heading" }, { name: "Acme" }, text)).toEqual({ title: "Acme", subtitle: "[app.tagline]" });
 });

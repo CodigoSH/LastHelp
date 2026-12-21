@@ -195,7 +195,7 @@ func (s *Server) handleGetLanding(w http.ResponseWriter, r *http.Request) {
 				body["project"] = only
 			}
 		}
-		body["content"] = landingContentFrom(page, boards, shown, s.describeBoards, s.reportsFor, s.comingIn, s.countedIn)
+		body["content"] = landingContentFrom(page, boards, shown, s.landingFillers(s.voterOf(r)))
 	}
 	if composer {
 		body["boards"] = s.describeBoards(boards)
@@ -287,30 +287,58 @@ func (s *Server) boardsForLanding(r *http.Request, page landing.Page, composer b
 //
 // all is every project this visitor may see and boards the ones the page was narrowed to; the list of projects is
 // drawn from the first and everything else from the second.
-func landingContentFrom(page landing.Page, all, boards []org.Board,
-	describe func([]org.Board) []map[string]any,
-	reports func([]org.Board, landing.Module) []map[string]any,
-	coming func([]org.Board, landing.Module) map[string]any,
-	counted func([]org.Board) map[string]any) map[string]any {
+func landingContentFrom(page landing.Page, all, boards []org.Board, fill landingFillers) map[string]any {
 	content := map[string]any{}
 	for _, m := range page.Modules() {
+		if !m.UsesData() {
+			continue
+		}
 		switch m.Kind {
+		case landing.Heading:
+			content[m.ID] = fill.boards(all, m)
 		case landing.Boards:
-			content[m.ID] = cutPerOrg(describe(inScope(all, m.Scope)), m.Rows)
+			content[m.ID] = fill.boards(inScope(all, m.Scope), m)
 		case landing.Reports:
 			rows := m.Rows
 			if rows == 0 {
 				rows = reportsShownByDefault
 			}
-			found := reports(inScope(boards, m.Scope), m)
+			found := fill.reports(inScope(boards, m.Scope), m)
 			content[m.ID] = cut(found[min(m.Skip, len(found)):], rows)
 		case landing.Roadmap:
-			content[m.ID] = coming(inScope(boards, m.Scope), m)
+			content[m.ID] = fill.coming(inScope(boards, m.Scope), m)
 		case landing.Statistics:
-			content[m.ID] = counted(inScope(boards, m.Scope))
+			content[m.ID] = fill.counted(inScope(boards, m.Scope), m)
+		case landing.Calendar:
+			content[m.ID] = fill.month(inScope(boards, m.Scope), m)
 		}
 	}
 	return content
+}
+
+// landingFillers is what fills each kind of module, so the page above can be tested without a database.
+type landingFillers struct {
+	boards  func([]org.Board, landing.Module) []map[string]any
+	reports func([]org.Board, landing.Module) []map[string]any
+	coming  func([]org.Board, landing.Module) map[string]any
+	counted func([]org.Board, landing.Module) map[string]any
+	month   func([]org.Board, landing.Module) map[string]any
+}
+
+// landingFillers is them reading the database, for one visitor: whether they have already voted for something is
+// theirs.
+func (s *Server) landingFillers(voter string) landingFillers {
+	return landingFillers{
+		boards: s.projectsFor,
+		reports: func(boards []org.Board, m landing.Module) []map[string]any {
+			return s.reportsFor(boards, m, voter)
+		},
+		coming:  s.comingIn,
+		counted: s.countedIn,
+		month: func(boards []org.Board, m landing.Module) map[string]any {
+			return s.monthIn(boards, m, s.now().UTC())
+		},
+	}
 }
 
 // cutPerOrg keeps the first few projects of each organisation, and says on each how many the organisation has, so the
@@ -425,11 +453,20 @@ const reportsShownByDefault = 5
 //
 // Published only in every case, the default the item store keeps: the front
 // page must never be where something unreviewed appears.
-func (s *Server) reportsFor(boards []org.Board, m landing.Module) []map[string]any {
+func (s *Server) reportsFor(boards []org.Board, m landing.Module, voter string) []map[string]any {
 	ask := listAsked(m)
 	// Skipping some means reading them as well: twenty after the first three are twenty-three.
 	ask.Limit = m.Skip + reportsOnTheFrontPage
-	return s.reportRows(boards, ask, m.Variant == "featured")
+	rows := rowsWanted{}
+	switch m.Variant {
+	case "featured", "chat":
+		rows.excerpt = true
+	case "deck":
+		rows.excerpt, rows.votes, rows.voter = true, true, voter
+	case "podium":
+		rows.votes, rows.voter = true, voter
+	}
+	return s.reportRows(boards, ask, rows)
 }
 
 // listAsked is what each list of the front page asks the item store for. One place, so the module on the
@@ -452,6 +489,9 @@ func listAsked(m landing.Module) item.Filter {
 	}
 	if m.Type != "" {
 		ask.Kind = item.Kind(m.Type)
+	}
+	if m.OpenOnly && len(ask.Statuses) == 0 {
+		ask.Statuses = []item.Status{item.StatusNew, item.StatusConfirmed, item.StatusPlanned, item.StatusInProgress}
 	}
 	switch m.Sort {
 	case landing.SortVotes:
@@ -476,34 +516,10 @@ const (
 // minus the ones kept private. A module that is not a list of reports, or that is no longer on the page,
 // is not found.
 func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
-	stored, err := s.settings().Get(settings.LandingLayout)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "error.internal")
+	module, boards, ok := s.landingModule(w, r, landing.Reports, landing.Boards)
+	if !ok {
 		return
 	}
-	page, err := landing.Parse(stored)
-	if err != nil {
-		slog.Error("the stored front page could not be read", "error", err)
-		page = landing.Default()
-	}
-	var module *landing.Module
-	for _, m := range page.Modules() {
-		if m.ID == r.PathValue("id") && (m.Kind == landing.Reports || m.Kind == landing.Boards) {
-			module = &m
-			break
-		}
-	}
-	if module == nil {
-		writeError(w, http.StatusNotFound, "error.not_found")
-		return
-	}
-
-	boards, err := s.orgs().ListBoards()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "error.internal")
-		return
-	}
-	boards = inScope(s.visibleBoards(r, boards), module.Scope)
 	projects := s.describeBoards(boards)
 
 	if module.Kind == landing.Boards {
@@ -531,7 +547,7 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 		boards = inScope(boards, pick)
 	}
 
-	ask := listAsked(*module)
+	ask := listAsked(module)
 	if words := strings.TrimSpace(q.Get("q")); len([]rune(words)) >= 2 && len([]rune(words)) <= 100 {
 		ask.Search = words
 		ask.AsTyped = true
@@ -645,7 +661,11 @@ func (s *Server) comingIn(boards []org.Board, m landing.Module) map[string]any {
 		return out
 	}
 
-	columns, err := s.items().RoadmapAcross(ids, roadmapOnTheFrontPage)
+	each := m.Rows
+	if each == 0 {
+		each = roadmapOnTheFrontPage
+	}
+	columns, err := s.items().RoadmapAcross(ids, each)
 	if err != nil {
 		slog.Error("reading the roadmap for the front page", "error", err)
 		return out
@@ -663,7 +683,7 @@ func (s *Server) comingIn(boards []org.Board, m landing.Module) map[string]any {
 		}
 		out[string(column)] = rows
 	}
-	if m.Variant == "board" {
+	if m.Variant == "board" || m.Variant == "path" {
 		open := make([]org.Board, 0, len(ids))
 		for _, b := range boards {
 			if b.RoadmapPublic {
@@ -671,20 +691,20 @@ func (s *Server) comingIn(boards []org.Board, m landing.Module) map[string]any {
 			}
 		}
 		out["open"] = s.reportsIn(open, item.Filter{
-			Statuses: []item.Status{item.StatusNew}, SortByVote: true, Limit: roadmapOnTheFrontPage,
+			Statuses: []item.Status{item.StatusNew}, SortByVote: true, Limit: each,
 		})
 	}
 	return out
 }
 
-// roadmapOnTheFrontPage is how many of each column one module carries.
+// roadmapOnTheFrontPage is how many of each column one module carries when its operator never said.
 const roadmapOnTheFrontPage = 4
 
 // countedIn is how much came in and where it got to, and nothing at all when
 // nothing has been published: three zeroes tell the first person who ever looks
 // that nothing happens here, which is both untrue and the worst thing this page
 // could say.
-func (s *Server) countedIn(boards []org.Board) map[string]any {
+func (s *Server) countedIn(boards []org.Board, m landing.Module) map[string]any {
 	ids := make([]int64, 0, len(boards))
 	for _, b := range boards {
 		ids = append(ids, b.ID)
@@ -709,7 +729,7 @@ func (s *Server) countedIn(boards []org.Board) map[string]any {
 		all.Done += at.Done
 		all.Votes += at.Votes
 	}
-	return map[string]any{
+	out := map[string]any{
 		"received": counts.Received,
 		"open":     counts.Open,
 		"done":     counts.Done,
@@ -717,12 +737,19 @@ func (s *Server) countedIn(boards []org.Board) map[string]any {
 		"projects": len(boards),
 		"standing": standingOf(all),
 	}
+	switch m.Variant {
+	case "pulse":
+		out["months"] = s.yearOf(ids)
+	case "ring":
+		out["lists"] = s.listsByState(boards, m)
+	}
+	return out
 }
 
 // reportsIn lists published reports on these boards, with the filter already
 // asked.
 func (s *Server) reportsIn(boards []org.Board, ask item.Filter) []map[string]any {
-	return s.reportRows(boards, ask, false)
+	return s.reportRows(boards, ask, rowsWanted{})
 }
 
 // excerptRunes is how much of what somebody wrote opens a report the page tells in full.
@@ -747,8 +774,17 @@ func opening(body string) string {
 	return out
 }
 
-// reportRows is reportsIn, with the opening of each report when the page tells one in full.
-func (s *Server) reportRows(boards []org.Board, ask item.Filter, excerpt bool) []map[string]any {
+// rowsWanted is what a design needs of each report besides what every list shows.
+type rowsWanted struct {
+	// excerpt is how the report starts, when the page tells it in full.
+	excerpt bool
+	// votes is whether it takes one, and whether this voter has given theirs.
+	votes bool
+	voter string
+}
+
+// reportRows is reportsIn, with what the design asks for besides.
+func (s *Server) reportRows(boards []org.Board, ask item.Filter, want rowsWanted) []map[string]any {
 	if len(boards) == 0 {
 		return []map[string]any{}
 	}
@@ -766,6 +802,17 @@ func (s *Server) reportRows(boards []org.Board, ask item.Filter, excerpt bool) [
 	if err != nil {
 		slog.Error("listing reports for the front page", "error", err)
 		return []map[string]any{}
+	}
+
+	voted := map[int64]bool{}
+	if want.votes && want.voter != "" {
+		ids := make([]int64, 0, len(items))
+		for _, it := range items {
+			ids = append(ids, it.ID)
+		}
+		if voted, err = s.items().VotedAmong(ids, want.voter); err != nil {
+			slog.Error("reading a visitor's votes for the front page", "error", err)
+		}
 	}
 
 	out := make([]map[string]any, 0, len(items))
@@ -787,8 +834,12 @@ func (s *Server) reportRows(boards []org.Board, ask item.Filter, excerpt bool) [
 			changed = it.CreatedAt
 		}
 		row["changed_at"] = changed.Unix()
-		if excerpt {
+		if want.excerpt {
 			row["excerpt"] = opening(it.Body)
+		}
+		if want.votes {
+			row["votable"] = it.Kind == item.Idea && !it.Status.Closes() && byID[it.RepoID].Votes
+			row["voted"] = voted[it.ID]
 		}
 		out = append(out, row)
 	}

@@ -1,0 +1,32 @@
+{
+  "bands": [
+    {
+      "id": "top",
+      "columns": "1",
+      "spacing": "airy",
+      "cells": [[{ "id": "heading-doors", "kind": "heading", "variant": "display", "hide_logo": true, "style": "plain" }]]
+    },
+    {
+      "id": "doors",
+      "columns": "1-1",
+      "spacing": "compact",
+      "seal": true,
+      "cells": [
+        [{ "id": "door-bug", "kind": "reports", "variant": "door", "type": "bug", "show": "latest", "rows": 3, "hide_more": true }],
+        [{ "id": "door-idea", "kind": "reports", "variant": "door", "type": "idea", "show": "latest", "rows": 3, "hide_more": true }]
+      ]
+    },
+    {
+      "id": "where",
+      "columns": "1",
+      "cells": [[{ "id": "where-list", "kind": "boards", "variant": "covers", "hide_name": true, "style": "plain", "rows": 6 }]]
+    },
+    {
+      "id": "find",
+      "columns": "1",
+      "spacing": "airy",
+      "cells": [[{ "id": "search", "kind": "search", "style": "plain" }]]
+    }
+  ],
+  "settings": { "look": "doors", "cards": "raised", "titles": "headline", "backdrop": "mesh", "radius": "round" }
+}

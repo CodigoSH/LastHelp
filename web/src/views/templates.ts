@@ -63,6 +63,11 @@ export interface Text {
   month(value: number): string;
   /** A day without its year, for a row under a heading that says which. */
   shortDate(value: number): string;
+  /** A month's name alone, as short as the language writes it, for an axis. */
+  monthName(value: number): string;
+  /** A day of the week, short, and which one a week starts on (0 is Sunday). */
+  weekday(value: number): string;
+  weekStart(): number;
   number(value: number): string;
   /** A size, at a scale a person reads, with the unit named in their language. */
   bytes(value: number): string;

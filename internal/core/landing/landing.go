@@ -75,6 +75,9 @@ const (
 
 	// Picture is one image, with the words for somebody who cannot see it.
 	Picture Kind = "image"
+
+	// Calendar is a month, with what came in and what was done on each of its days.
+	Calendar Kind = "calendar"
 )
 
 // usesData is the modules drawn from the database, whose content travels with
@@ -82,7 +85,7 @@ const (
 // board table nor the item table when a stranger opens it.
 func (k Kind) usesData() bool {
 	switch k {
-	case Boards, Reports, Roadmap, Statistics:
+	case Boards, Reports, Roadmap, Statistics, Calendar:
 		return true
 	}
 	return false
@@ -91,14 +94,18 @@ func (k Kind) usesData() bool {
 // takesScope is the modules that can be narrowed to an organisation or a board.
 func (k Kind) takesScope() bool { return k.usesData() }
 
-// lists is the modules that can be told how many rows to show.
+// lists is the modules that are a list with a page of its own behind it.
 func (k Kind) lists() bool { return k == Boards || k == Reports }
+
+// takesRows is the modules that can be told how many rows to show: a list, each column of a roadmap, and the list a
+// ring of figures opens.
+func (k Kind) takesRows() bool { return k.lists() || k == Roadmap || k == Statistics }
 
 // named is the modules that draw a header with their name. A heading is its own
 // name, a paragraph and a picture have none, and a search box is a field.
 func (k Kind) named() bool {
 	switch k {
-	case Boards, Reports, Roadmap, Statistics, Links:
+	case Boards, Reports, Roadmap, Statistics, Links, Calendar:
 		return true
 	}
 	return false
@@ -308,6 +315,16 @@ type Module struct {
 	Date        string `json:"date,omitempty"`
 	HideMore    bool   `json:"hide_more,omitempty"`
 
+	// OpenOnly keeps a list of reports to what is still to be done, which is what a page that asks for votes wants:
+	// what is finished no longer takes them.
+	OpenOnly bool `json:"open_only,omitempty"`
+
+	// About is the line under a named module's name, in the designs that draw one.
+	About string `json:"about,omitempty"`
+
+	// Events is what a calendar marks: everything (empty), only what came in, or only what was done.
+	Events string `json:"events,omitempty"`
+
 	// Icon is the mark before a named module's name, and Density how close a list's rows are.
 	// Both empty is what the module draws by itself.
 	Icon string `json:"icon,omitempty"`
@@ -367,6 +384,12 @@ type Band struct {
 	Name     string `json:"name,omitempty"`
 	HideName bool   `json:"hide_name,omitempty"`
 
+	// About is a line under the band's name. Empty is the one its id has in the visitor's language, or none.
+	About string `json:"about,omitempty"`
+
+	// Seal draws the installation's mark where the two columns of a band meet.
+	Seal bool `json:"seal,omitempty"`
+
 	Background string `json:"background,omitempty"`
 	Width      string `json:"width,omitempty"`
 	Spacing    string `json:"spacing,omitempty"`
@@ -421,7 +444,7 @@ type Page struct {
 }
 
 // Looks are the ready-made fronts a page can say it started from.
-var Looks = []string{"classic", "help", "mosaic", "app", "board", "split", "magazine", "timeline", "finder", "status"}
+var Looks = []string{"doors", "orbit", "path", "podium", "chat", "pulse", "deck", "bubbles", "chapters", "notes", "calendar", "ring"}
 
 // The choices that dress a page. Each list is what the editor offers, in order, besides the default (empty).
 var (
@@ -429,7 +452,7 @@ var (
 	CardKinds = []string{"outline", "raised", "flat", "line", "marked"}
 	Densities = []string{"compact", "airy"}
 	Widths    = []string{"narrow", "wide"}
-	Titles    = []string{"rule", "centered", "caps", "plain"}
+	Titles    = []string{"headline", "rule", "centered", "caps", "plain"}
 	Backdrops = []string{"plain", "gradient", "mesh", "dots", "grid", "paper"}
 	Fonts     = []string{"sans", "serif", "mono"}
 	Frames    = []string{"sidebar", "split"}
@@ -451,11 +474,11 @@ var accentColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // Variants are the designs a module of each kind can be drawn in, besides its usual one (empty).
 var Variants = map[Kind][]string{
-	Heading:    {"banner", "split", "display", "masthead"},
-	Boards:     {"tiles", "chips", "filter", "progress"},
-	Reports:    {"ranked", "cards", "timeline", "table", "featured", "headlines", "axis", "months"},
-	Roadmap:    {"board"},
-	Statistics: {"tiles", "inline", "progress"},
+	Heading:    {"display", "composer", "banner", "split", "masthead"},
+	Boards:     {"covers", "orbit", "chapters", "tiles", "chips", "filter", "progress"},
+	Reports:    {"door", "podium", "chat", "deck", "bubbles", "notes", "ranked", "cards", "timeline", "table", "featured", "headlines", "axis", "months"},
+	Roadmap:    {"path", "board"},
+	Statistics: {"ring", "pulse", "tiles", "inline", "progress"},
 	Links:      {"cards", "menu", "callout"},
 }
 
@@ -464,6 +487,7 @@ var Variants = map[Kind][]string{
 var (
 	Spans   = []int{3, 4, 5, 6, 7, 8, 9, 12}
 	Figures = []string{"received", "open", "done", "votes", "projects"}
+	Events  = []string{"received", "done"}
 )
 
 const (
@@ -501,36 +525,34 @@ var ErrUnknownKind = errors.New("unknown module")
 // in the catalogue the browser holds, in the visitor's language. A sentence in
 // English stored in this function would be every page's language decided once.
 //
-// The order is the one a visitor needs: find what exists before writing it
-// again, see where to report, see that people here are listened to, and only
-// then — for the one arriving for the first time — how it works.
+// There are two reasons to come: something is broken, or something is missing. Each has a door of its own, with what
+// others have already said behind it; then the projects to report on, and the search for whoever wants to look first.
+// It is the same page the theme "doors" makes, and testdata/default.json holds the two to each other.
 func Default() Page {
-	return Page{Bands: []Band{
-		{
-			ID: "top", Columns: One, Background: BackgroundSoft, Spacing: SpacingAiry,
-			Cells: [][]Module{{{ID: "heading", Kind: Heading, WithSearch: true, Style: StylePlain}}},
-		},
-		{
-			ID: "where", Columns: One,
-			Cells: [][]Module{{{ID: "where-list", Kind: Boards, HideName: true, Style: StylePlain, Rows: 6}}},
-		},
-		{
-			ID: "activity", Columns: Thirds,
-			Cells: [][]Module{
-				{{ID: "most-voted", Kind: Reports, Show: ShowMostVoted, Rows: 5}},
-				{{ID: "recently-done", Kind: Reports, Show: ShowRecentlyDone, Rows: 5}},
-				{{ID: "latest", Kind: Reports, Show: ShowLatest, Rows: 5}},
+	return Page{
+		Bands: []Band{
+			{
+				ID: "top", Columns: One, Spacing: SpacingAiry,
+				Cells: [][]Module{{{ID: "heading-doors", Kind: Heading, Variant: "display", HideLogo: true, Style: StylePlain}}},
+			},
+			{
+				ID: "doors", Columns: Halves, Spacing: SpacingCompact, Seal: true,
+				Cells: [][]Module{
+					{{ID: "door-bug", Kind: Reports, Variant: "door", Type: TypeBug, Show: ShowLatest, Rows: 3, HideMore: true}},
+					{{ID: "door-idea", Kind: Reports, Variant: "door", Type: TypeIdea, Show: ShowLatest, Rows: 3, HideMore: true}},
+				},
+			},
+			{
+				ID: "where", Columns: One,
+				Cells: [][]Module{{{ID: "where-list", Kind: Boards, Variant: "covers", HideName: true, Style: StylePlain, Rows: 6}}},
+			},
+			{
+				ID: "find", Columns: One, Spacing: SpacingAiry,
+				Cells: [][]Module{{{ID: "search", Kind: Search, Style: StylePlain}}},
 			},
 		},
-		{
-			ID: "how", Columns: Thirds,
-			Cells: [][]Module{
-				{{ID: "point-1", Kind: Text}},
-				{{ID: "point-2", Kind: Text}},
-				{{ID: "point-3", Kind: Text}},
-			},
-		},
-	}}
+		Settings: Settings{Look: "doors", Cards: "raised", Titles: "headline", Backdrop: "mesh", Radius: "round"},
+	}
 }
 
 // Modules is every module on the page, in reading order: band by band, column
@@ -551,11 +573,17 @@ func (p Page) Modules() []Module {
 // not.
 func (p Page) NeedsData() bool {
 	for _, m := range p.Modules() {
-		if m.Kind.usesData() {
+		if m.UsesData() {
 			return true
 		}
 	}
 	return false
+}
+
+// UsesData says whether this module is filled from the database. Of the headings, only the one somebody starts a
+// report from: it asks which project the report is for.
+func (m Module) UsesData() bool {
+	return m.Kind.usesData() || (m.Kind == Heading && m.Variant == "composer")
 }
 
 // ShowsOne says whether a module was pointed at a single board, which decides
@@ -586,6 +614,10 @@ func Parse(stored string) (Page, error) {
 		return Default(), nil
 	}
 	page.cleanWords()
+	// A theme that is no longer offered: what it dressed the page with is all in the page, so only its name goes.
+	if !slices.Contains(Looks, page.Settings.Look) {
+		page.Settings.Look = ""
+	}
 	if err := page.validate(); err != nil {
 		return Page{}, err
 	}
@@ -715,15 +747,15 @@ func (b Band) validate() error {
 	if !oneOf(b.Spacing, "", SpacingCompact, SpacingAiry, SpacingScreen) {
 		return fmt.Errorf("band %q has the spacing %q", b.ID, b.Spacing)
 	}
-	if runes(b.Name) > maxLabel {
-		return fmt.Errorf("band %q has a name longer than %d characters", b.ID, maxLabel)
+	if runes(b.Name) > maxLabel || runes(b.About) > maxDesc {
+		return fmt.Errorf("band %q has a name or a line that is too long", b.ID)
 	}
 	return nil
 }
 
 func (m Module) validate() error {
 	switch m.Kind {
-	case Heading, Text, Search, Boards, Reports, Roadmap, Statistics, Links, Picture:
+	case Heading, Text, Search, Boards, Reports, Roadmap, Statistics, Links, Picture, Calendar:
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownKind, m.Kind)
 	}
@@ -731,11 +763,11 @@ func (m Module) validate() error {
 	if !oneOf(m.Style, "", StyleSoft, StylePlain, StyleSolid) {
 		return fmt.Errorf("module %q has the style %q", m.ID, m.Style)
 	}
-	if (m.Name != "" || m.HideName) && !m.Kind.named() {
+	if (m.Name != "" || m.HideName || m.About != "") && !m.Kind.named() {
 		return fmt.Errorf("module %q is given a name it does not draw", m.ID)
 	}
-	if runes(m.Name) > maxLabel {
-		return fmt.Errorf("module %q has a name longer than %d characters", m.ID, maxLabel)
+	if runes(m.Name) > maxLabel || runes(m.About) > maxDesc {
+		return fmt.Errorf("module %q has a name or a line that is too long", m.ID)
 	}
 
 	// Each field belongs to the kinds that read it. A field on a kind that
@@ -770,7 +802,7 @@ func (m Module) validate() error {
 	if m.Rows < 0 || m.Rows > maxRows {
 		return fmt.Errorf("module %q asks for %d rows", m.ID, m.Rows)
 	}
-	if m.Rows != 0 && !m.Kind.lists() {
+	if m.Rows != 0 && !m.Kind.takesRows() {
 		return fmt.Errorf("module %q asks for rows and does not list anything", m.ID)
 	}
 	if m.Skip < 0 || m.Skip > maxRows || (m.Skip != 0 && m.Kind != Reports) {
@@ -788,7 +820,7 @@ func (m Module) validate() error {
 	if !oneOf(m.Show, "", ShowMostVoted, ShowRecentlyDone, ShowLatest, ShowPlanned) {
 		return fmt.Errorf("module %q shows %q", m.ID, m.Show)
 	}
-	reportsOnly := m.Type != "" || m.Sort != "" || m.Lead != "" || m.HideProject || m.ShowStatus || m.Date != ""
+	reportsOnly := m.Type != "" || m.Sort != "" || m.Lead != "" || m.HideProject || m.ShowStatus || m.Date != "" || m.OpenOnly
 	if reportsOnly && m.Kind != Reports {
 		return fmt.Errorf("module %q sets what a list of reports shows and is not one", m.ID)
 	}
@@ -798,6 +830,9 @@ func (m Module) validate() error {
 	if !oneOf(m.Type, "", TypeBug, TypeIdea) || !oneOf(m.Sort, "", SortNew, SortVotes) ||
 		!oneOf(m.Lead, "", LeadVotes, LeadKind, LeadNone) || !oneOf(m.Date, "", DateShow, DateHide) {
 		return fmt.Errorf("module %q asks for a list of reports that does not exist", m.ID)
+	}
+	if m.Events != "" && (m.Kind != Calendar || !slices.Contains(Events, m.Events)) {
+		return fmt.Errorf("module %q marks %q", m.ID, m.Events)
 	}
 	if m.Icon != "" && (!m.Kind.named() || !slices.Contains(Icons, m.Icon)) {
 		return fmt.Errorf("module %q has the icon %q", m.ID, m.Icon)

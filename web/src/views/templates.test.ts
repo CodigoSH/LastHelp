@@ -20,6 +20,9 @@ const text: Text = {
   since: (seconds) => `${seconds}s ago`,
   age: (seconds) => `${seconds}s`,
   month: (value) => `month:${value}`,
+  monthName: (value) => `month:${value}`,
+  weekday: (value) => `day:${value}`,
+  weekStart: () => 1,
   shortDate: (value) => `day:${value}`,
 };
 
