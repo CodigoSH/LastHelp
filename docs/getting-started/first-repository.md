@@ -332,3 +332,28 @@ of the front page's roadmap and of the sitemap, and anybody else who opens its
 address finds nothing there. The board itself stays public.
 
 ![The roadmap](../images/roadmap.png)
+
+## The front page
+
+An installation nobody has arranged opens with two doors: one for a problem and
+one for an idea, each with the latest reports of its kind behind it. Under them
+are the projects, and a search over what has already been reported.
+
+An administrator arranges it from the pencil in the top bar, on the page itself.
+The editor opens on the page settings:
+
+- **Themes** are twelve ready-made front pages. Choosing one replaces the
+  sections of the page and its look, and keeps its title, description, preview
+  image, footer and accent colour. Ctrl+Z brings the page back.
+- **Style** is the look of the whole page: background, accent, cards, corners
+  and type.
+- **Page** is what a shared link shows, and the button that restores the default
+  page.
+
+Clicking a module opens its own panel: **Content** is what it shows, **Design**
+is how that is laid out, and **Style** is its colours, border and text. A tab
+that has nothing to offer for a module is not there. Every piece the themes are
+made of is a module with a design, so a podium, a calendar or the box to start a
+report can go on any page.
+
+Changes are saved as they are made, and visitors see them from then on.
