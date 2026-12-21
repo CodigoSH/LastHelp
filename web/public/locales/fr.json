@@ -392,6 +392,7 @@
   "landing.density": "Espacement",
   "landing.densityNormal": "Confortable",
   "landing.densityCompact": "Compact",
+  "landing.projectsPerOrg": "Projets par organisation",
   "landing.moduleActivity": "Derniers signalements",
   "landing.moduleDone": "Résolus récemment",
   "landing.moduleLinks": "Liens",

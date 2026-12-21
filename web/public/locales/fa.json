@@ -392,6 +392,7 @@
   "landing.density": "فاصله‌گذاری",
   "landing.densityNormal": "راحت",
   "landing.densityCompact": "فشرده",
+  "landing.projectsPerOrg": "پروژه‌ها در هر سازمان",
   "landing.moduleActivity": "آخرین گزارش‌ها",
   "landing.moduleDone": "اخیراً حل‌شده",
   "landing.moduleLinks": "پیوندها",

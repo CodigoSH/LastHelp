@@ -392,6 +392,7 @@
   "landing.density": "Aralık",
   "landing.densityNormal": "Rahat",
   "landing.densityCompact": "Sıkışık",
+  "landing.projectsPerOrg": "Kuruluş başına proje",
   "landing.moduleActivity": "Son raporlar",
   "landing.moduleDone": "Son çözülenler",
   "landing.moduleLinks": "Bağlantılar",

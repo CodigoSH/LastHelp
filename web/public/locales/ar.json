@@ -392,6 +392,7 @@
   "landing.density": "التباعد",
   "landing.densityNormal": "مريح",
   "landing.densityCompact": "مضغوط",
+  "landing.projectsPerOrg": "عدد المشاريع لكل منظمة",
   "landing.moduleActivity": "أحدث البلاغات",
   "landing.moduleDone": "حُلّت مؤخرًا",
   "landing.moduleLinks": "روابط",

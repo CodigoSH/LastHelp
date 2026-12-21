@@ -398,7 +398,9 @@ function appearanceFields(m: LandingModule, text: Text): string {
          ${check("hide_project", text.t("landing.showProject"), m.hide_project !== true, true)}
          ${check("show_status", text.t("landing.showStatus"), m.show_status === true)}
          ${check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)}`
-      : ""
+      : m.kind === "boards"
+        ? check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)
+        : ""
   }`;
 }
 
@@ -437,6 +439,7 @@ function contentFields(m: LandingModule, ctx: PanelContext, text: Text): string 
         ["", text.t("landing.displayCards")],
         ["list", text.t("landing.displayList")],
       ], text.t("landing.display"))}
+        ${input("rows", text.t("landing.projectsPerOrg"), String(m.rows || 6), { type: "number", max: 2 })}
         ${scope()}`;
     case "reports":
       return `${select("show", text.t("landing.show"), m.show === "most_voted" ? "" : (m.show ?? ""), [

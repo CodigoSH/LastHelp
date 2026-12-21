@@ -270,7 +270,7 @@ type Module struct {
 	Show    string `json:"show,omitempty"`
 	Display string `json:"display,omitempty"`
 
-	// Type, Sort, Lead, HideProject, ShowStatus, Date and HideMore are a list of reports'.
+	// Type, Sort, Lead, HideProject, ShowStatus and Date are a list of reports'; Rows on a list of boards is how many of each organisation.
 	// Type narrows it to bugs or ideas; Sort picks the order; Lead is what starts a row;
 	// HideProject leaves out the project under a title, ShowStatus adds the state, Date
 	// says or hides the day, and HideMore leaves out the link to the whole list.
@@ -387,7 +387,7 @@ func Default() Page {
 		},
 		{
 			ID: "where", Columns: One,
-			Cells: [][]Module{{{ID: "where-list", Kind: Boards, HideName: true, Style: StylePlain}}},
+			Cells: [][]Module{{{ID: "where-list", Kind: Boards, HideName: true, Style: StylePlain, Rows: 6}}},
 		},
 		{
 			ID: "activity", Columns: Thirds,
@@ -654,9 +654,12 @@ func (m Module) validate() error {
 	if !oneOf(m.Show, "", ShowMostVoted, ShowRecentlyDone, ShowLatest, ShowPlanned) {
 		return fmt.Errorf("module %q shows %q", m.ID, m.Show)
 	}
-	reportsOnly := m.Type != "" || m.Sort != "" || m.Lead != "" || m.HideProject || m.ShowStatus || m.Date != "" || m.HideMore
+	reportsOnly := m.Type != "" || m.Sort != "" || m.Lead != "" || m.HideProject || m.ShowStatus || m.Date != ""
 	if reportsOnly && m.Kind != Reports {
 		return fmt.Errorf("module %q sets what a list of reports shows and is not one", m.ID)
+	}
+	if m.HideMore && !m.Kind.lists() {
+		return fmt.Errorf("module %q leaves out the link to a whole list and has none", m.ID)
 	}
 	if !oneOf(m.Type, "", TypeBug, TypeIdea) || !oneOf(m.Sort, "", SortNew, SortVotes) ||
 		!oneOf(m.Lead, "", LeadVotes, LeadKind, LeadNone) || !oneOf(m.Date, "", DateShow, DateHide) {

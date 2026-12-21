@@ -1887,6 +1887,44 @@ async function showOrganizations(): Promise<void> {
 }
 
 /** Rows each column of a list of the front page opens with, and how many more a press on its button reads. */
+/** The page "More" opens on a list of projects: every one, grouped by organisation, found by name. */
+async function showProjectsList(id: string, first: Omit<listViews.ProjectsView, "query">): Promise<void> {
+  const q = new URLSearchParams(location.search);
+  let query = q.get("q") ?? "";
+  let answer = first;
+  let seq = 0;
+  const draw = () => {
+    const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.hasAttribute("data-ll-search");
+    show(listViews.projectsPage({ ...answer, query }, text));
+    const box = root?.querySelector<HTMLInputElement>("[data-ll-search]");
+    box?.addEventListener(
+      "input",
+      debounce(() => {
+        query = box.value;
+        history.replaceState({}, "", location.pathname + (query.trim() ? `?q=${encodeURIComponent(query)}` : ""));
+        void load();
+      }, 250),
+    );
+    if (typing && box) {
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+    }
+  };
+  const load = async () => {
+    const mine = ++seq;
+    try {
+      const body = await api.get<typeof answer>(`/api/landing/lists/${encodeURIComponent(id)}?q=${encodeURIComponent(query.trim())}`);
+      if (mine !== seq) return;
+      answer = body;
+      draw();
+    } catch {
+      if (mine === seq) toast(i18n.t("error.internal"));
+    }
+  };
+  if (query.trim()) await load();
+  else draw();
+}
+
 const LIST_FIRST = 5;
 const LIST_MORE = 10;
 
@@ -1896,6 +1934,9 @@ const LIST_MORE = 10;
  * can be sent to somebody; the list itself is the module's, named by its id, so the server decides what it may show.
  */
 async function showList(id: string): Promise<void> {
+  // A list of projects is a different page from a list of reports: all of them, found by name.
+  const first = await api.get<{ kind?: string } & listViews.ProjectsView>(`/api/landing/lists/${encodeURIComponent(id)}?limit=1`);
+  if (first.kind === "boards") return showProjectsList(id, first);
   type Answer = { show: string; type?: string; name?: string; sort: string; projects: listViews.ListProject[]; total: number };
   const q = new URLSearchParams(location.search);
   let query = q.get("q") ?? "";

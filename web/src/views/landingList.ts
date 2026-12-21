@@ -9,7 +9,7 @@
 import { escapeAttr, escapeHTML } from "../escape";
 import { choiceMenu, filterChips, filterMenu, segmented, sortMenu, type FilterGroup } from "./filterBar";
 import { icons } from "./icons";
-import { kindName, type LandingModule, type LandingReport } from "./landing";
+import { boards as boardsView, kindName, type LandingBoard, type LandingModule, type LandingReport } from "./landing";
 import { emptyState, markOf, type Text } from "./templates";
 
 /** A project the list can be narrowed to, as the server describes it. */
@@ -166,6 +166,48 @@ export function landingList(view: ListView, text: Text): string {
     </header>
     ${tiles}
     ${bar}${chips}
+    ${body}
+  </div>`;
+}
+
+/** What the server answered for a list of projects, and what the visitor typed. */
+export interface ProjectsView {
+  name?: string;
+  display?: string;
+  total: number;
+  /** How many organisations hold them, whatever was typed. */
+  orgs: number;
+  projects: LandingBoard[];
+  query: string;
+}
+
+/**
+ * The page "More" opens on a list of projects: all of them, grouped under their organisation as on the front page,
+ * with a box to find one by name.
+ */
+export function projectsPage(view: ProjectsView, text: Text): string {
+  const module: LandingModule = { id: "", kind: "boards", display: view.display === "list" ? "list" : undefined };
+  const title = view.name?.trim() || kindName(module, text);
+  const tiles = `<div class="bd-tiles two">
+    <div class="bd-tile"><span class="bd-tile-top">${escapeHTML(text.t("portal.boards"))}</span><span class="bd-tile-n">${escapeHTML(text.number(view.total))}</span><span class="bd-tile-sub"></span></div>
+    <div class="bd-tile"><span class="bd-tile-top">${escapeHTML(text.t("shell.organizations"))}</span><span class="bd-tile-n">${escapeHTML(text.number(view.orgs))}</span><span class="bd-tile-sub"></span></div>
+  </div>`;
+  const bar = `<div class="fb">
+    <label class="search-box">
+      ${icons.search(14)}
+      <input type="search" data-ll-search value="${escapeAttr(view.query)}" placeholder="${escapeAttr(text.t("board.search"))}" aria-label="${escapeAttr(text.t("board.search"))}" autocomplete="off" />
+    </label>
+  </div>`;
+  const body = view.projects.length === 0 ? emptyState(text.t("review.nothingMatches"), icons.queue(28)) : boardsView(module, view.projects, text);
+  return `<div class="page bd ll ll-projects">
+    <header class="page-head board-head">
+      <div class="head-text">
+        <p class="crumb"><a href="/">${escapeHTML(text.t("nav.home"))}</a></p>
+        <h1>${escapeHTML(title)}</h1>
+      </div>
+    </header>
+    ${tiles}
+    ${bar}
     ${body}
   </div>`;
 }

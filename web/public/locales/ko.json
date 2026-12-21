@@ -392,6 +392,7 @@
   "landing.density": "간격",
   "landing.densityNormal": "여유롭게",
   "landing.densityCompact": "촘촘하게",
+  "landing.projectsPerOrg": "조직별 프로젝트 수",
   "landing.moduleActivity": "최근 제보",
   "landing.moduleDone": "최근 해결",
   "landing.moduleLinks": "링크",

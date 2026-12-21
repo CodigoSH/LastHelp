@@ -284,7 +284,7 @@ func landingContentFrom(page landing.Page, boards []org.Board,
 	for _, m := range page.Modules() {
 		switch m.Kind {
 		case landing.Boards:
-			content[m.ID] = cut(describe(inScope(boards, m.Scope)), m.Rows)
+			content[m.ID] = cutPerOrg(describe(inScope(boards, m.Scope)), m.Rows)
 		case landing.Reports:
 			rows := m.Rows
 			if rows == 0 {
@@ -298,6 +298,27 @@ func landingContentFrom(page landing.Page, boards []org.Board,
 		}
 	}
 	return content
+}
+
+// cutPerOrg keeps the first few projects of each organisation, and says on each how many the organisation has, so the
+// page can tell "these are all of them" from "there are more". Zero keeps everything.
+func cutPerOrg(rows []map[string]any, each int) []map[string]any {
+	total := map[any]int{}
+	for _, r := range rows {
+		total[r["org"]]++
+	}
+	kept := map[any]int{}
+	out := make([]map[string]any, 0, len(rows))
+	for _, r := range rows {
+		o := r["org"]
+		if each > 0 && kept[o] >= each {
+			continue
+		}
+		kept[o]++
+		r["org_total"] = total[o]
+		out = append(out, r)
+	}
+	return out
 }
 
 // cut is how many of them the operator asked for, and all of them when they
@@ -440,7 +461,7 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 	}
 	var module *landing.Module
 	for _, m := range page.Modules() {
-		if m.ID == r.PathValue("id") && m.Kind == landing.Reports {
+		if m.ID == r.PathValue("id") && (m.Kind == landing.Reports || m.Kind == landing.Boards) {
 			module = &m
 			break
 		}
@@ -457,6 +478,25 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 	}
 	boards = inScope(s.visibleBoards(r, boards), module.Scope)
 	projects := s.describeBoards(boards)
+
+	if module.Kind == landing.Boards {
+		rows := s.describeBoards(boards)
+		orgs := map[string]bool{}
+		for _, b := range boards {
+			orgs[b.OrgSlug] = true
+		}
+		if words := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q"))); words != "" && len([]rune(words)) <= 100 {
+			kept := rows[:0:0]
+			for _, p := range rows {
+				if strings.Contains(strings.ToLower(p["name"].(string)+" "+p["slug"].(string)), words) {
+					kept = append(kept, p)
+				}
+			}
+			rows = kept
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"kind": "boards", "display": module.Display, "name": module.Name, "total": len(boards), "orgs": len(orgs), "projects": rows})
+		return
+	}
 
 	q := r.URL.Query()
 	// A project of the visitor's choosing narrows within the module's own: it can never widen it.

@@ -392,6 +392,7 @@
   "landing.density": "间距",
   "landing.densityNormal": "宽松",
   "landing.densityCompact": "紧凑",
+  "landing.projectsPerOrg": "每个组织的项目数",
   "landing.moduleActivity": "最新反馈",
   "landing.moduleDone": "最近解决",
   "landing.moduleLinks": "链接",

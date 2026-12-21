@@ -392,6 +392,7 @@
   "landing.density": "Интервал",
   "landing.densityNormal": "Свободно",
   "landing.densityCompact": "Компактно",
+  "landing.projectsPerOrg": "Проектов на организацию",
   "landing.moduleActivity": "Последние сообщения",
   "landing.moduleDone": "Недавно решённые",
   "landing.moduleLinks": "Ссылки",

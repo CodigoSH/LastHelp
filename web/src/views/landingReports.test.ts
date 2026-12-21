@@ -1,7 +1,7 @@
 // The lists of reports on the front page: every row says which project it is about, whichever list it is in.
 import { describe, expect, test } from "bun:test";
 import { landingList, listStatuses } from "./landingList";
-import { module, type LandingContext, type LandingModule, type LandingReport } from "./landing";
+import { module, type LandingBoard, type LandingContext, type LandingModule, type LandingReport } from "./landing";
 
 const text = {
   t: (k: string) => `[${k}]`,
@@ -71,6 +71,23 @@ describe("a list of reports draws what its operator chose", () => {
     expect(draw({ icon: "bug" })).not.toBe(draw({}));
     expect(draw({ density: "compact" })).toContain("dense-compact");
     expect(draw({})).not.toContain("dense-");
+  });
+});
+
+describe("a list of projects that holds more than it shows", () => {
+  const board = (org: string, slug: string, total: number) =>
+    ({ org, org_name: org, slug, name: slug, accepts_bugs: true, accepts_ideas: true, org_total: total }) as LandingBoard;
+  const draw = (over: Partial<LandingModule>, rows: LandingBoard[]) => module({ id: "w", kind: "boards", ...over } as LandingModule, { instance: {}, content: { w: rows } } as unknown as LandingContext, text);
+
+  test("says how many each organisation has beyond what is shown, and links to all of them", () => {
+    const html = draw({}, [board("a", "x", 9), board("a", "y", 9), board("b", "z", 1)]);
+    expect(html).toContain('href="/list/w"');
+    expect(html).toContain("(7)");
+    expect(html.match(/lp-more/g)?.length).toBe(1);
+  });
+  test("says nothing when everything is shown or the link was turned off", () => {
+    expect(draw({}, [board("a", "x", 1)])).not.toContain("lp-more");
+    expect(draw({ hide_more: true }, [board("a", "x", 9)])).not.toContain("lp-more");
   });
 });
 

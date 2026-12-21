@@ -392,6 +392,7 @@
   "landing.density": "間隔",
   "landing.densityNormal": "ゆったり",
   "landing.densityCompact": "コンパクト",
+  "landing.projectsPerOrg": "組織ごとのプロジェクト数",
   "landing.moduleActivity": "最新の報告",
   "landing.moduleDone": "最近解決",
   "landing.moduleLinks": "リンク",

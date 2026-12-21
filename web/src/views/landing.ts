@@ -116,6 +116,8 @@ export interface LandingBoard {
   total_bugs?: number;
   total_ideas?: number;
   icon?: string;
+  /** How many projects this one's organisation has in all, when the module shows only the first few. */
+  org_total?: number;
 }
 
 export interface LandingReport {
@@ -494,7 +496,7 @@ function words(m: LandingModule, ctx: LandingContext, text: Text): string {
  * Where to report: the boards, as cards or as a list, grouped under their
  * organisation when there is more than one.
  */
-function boards(m: LandingModule, rows: LandingBoard[], text: Text): string {
+export function boards(m: LandingModule, rows: LandingBoard[], text: Text): string {
   if (rows.length === 0) return emptyState(text.t("landing.noBoards"), icons.repository(28));
   const orgs = [...new Set(rows.map((r) => r.org))];
   const draw = (list: LandingBoard[]) =>
@@ -520,13 +522,20 @@ function boards(m: LandingModule, rows: LandingBoard[], text: Text): string {
             </a></li>`,
           )
           .join("")}</ul>`;
-  if (orgs.length < 2) return draw(rows);
+  // What an organisation has beyond what is shown, and the way to all of it.
+  const rest = (inOrg: LandingBoard[]) => {
+    const hidden = (inOrg[0]?.org_total ?? inOrg.length) - inOrg.length;
+    return hidden > 0 && !m.hide_more
+      ? `<p class="lp-more"><a href="/list/${escapeAttr(m.id)}">${escapeHTML(text.t("landing.more"))} (${escapeHTML(text.number(hidden))})${icons.chevron(14)}</a></p>`
+      : "";
+  };
+  if (orgs.length < 2) return draw(rows) + rest(rows);
   return orgs
     .map((slug) => {
       const inOrg = rows.filter((r) => r.org === slug);
       return `<div class="lp-org">
         <p class="lp-org-name">${escapeHTML(inOrg[0]?.org_name ?? slug)}</p>
-        ${draw(inOrg)}
+        ${draw(inOrg)}${rest(inOrg)}
       </div>`;
     })
     .join("");

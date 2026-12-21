@@ -392,6 +392,7 @@
   "landing.density": "Tussenruimte",
   "landing.densityNormal": "Ruim",
   "landing.densityCompact": "Compact",
+  "landing.projectsPerOrg": "Projecten per organisatie",
   "landing.moduleActivity": "Laatste meldingen",
   "landing.moduleDone": "Onlangs opgelost",
   "landing.moduleLinks": "Links",

@@ -594,3 +594,44 @@ func TestAListOfTheFrontPageDoesWhatItsOperatorChose(t *testing.T) {
 		t.Errorf("rows=3 delivered %d", got)
 	}
 }
+
+// TestAListOfProjectsShowsTheFirstOfEachOrganisationAndOpensOntoAllOfThem.
+//
+// An organisation with dozens of projects must not fill the front page: the module keeps the first few of each and
+// says how many each has, and the page it opens onto holds every one, found by name.
+func TestAListOfProjectsShowsTheFirstOfEachOrganisationAndOpensOntoAllOfThem(t *testing.T) {
+	i := newInstance(t)
+	i.claim()
+	i.createOrg("acme")
+	i.createOrg("beta")
+	for n := 0; n < 9; n++ {
+		i.createRepo("acme", "acme-"+strings.Repeat("a", n+1))
+	}
+	i.createRepo("beta", "solo")
+	page := map[string]any{"bands": []map[string]any{{"id": "b", "columns": "1",
+		"cells": [][]map[string]any{{{"id": "where", "kind": "boards", "rows": 4}}}}}}
+	if got := status(t, i.do(http.MethodPut, "/api/landing", page)); got != http.StatusOK {
+		t.Fatalf("saving: %d", got)
+	}
+	rows, _ := frontPage(t, i.anonymous(), "")["content"].(map[string]any)["where"].([]any)
+	perOrg := map[string]int{}
+	for _, r := range rows {
+		row := r.(map[string]any)
+		perOrg[row["org"].(string)]++
+		if org := row["org"].(string); org == "acme" && row["org_total"] != float64(9) {
+			t.Errorf("acme says it has %v projects, want 9", row["org_total"])
+		}
+	}
+	if perOrg["acme"] != 4 || perOrg["beta"] != 1 {
+		t.Errorf("projects kept per organisation: %v, want 4 of acme and the 1 of beta", perOrg)
+	}
+
+	all := decode(t, i.anonymous().do(http.MethodGet, "/api/landing/lists/where", nil))
+	if all["kind"] != "boards" || len(all["projects"].([]any)) != 10 {
+		t.Errorf("the page behind More holds %v, want all 10 projects", all["projects"])
+	}
+	found := decode(t, i.anonymous().do(http.MethodGet, "/api/landing/lists/where?q=SOLO", nil))
+	if got := len(found["projects"].([]any)); got != 1 {
+		t.Errorf("searching a name found %d, want 1", got)
+	}
+}

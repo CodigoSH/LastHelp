@@ -392,6 +392,7 @@
   "landing.density": "ব্যবধান",
   "landing.densityNormal": "আরামদায়ক",
   "landing.densityCompact": "সংক্ষিপ্ত",
+  "landing.projectsPerOrg": "প্রতিটি সংস্থার প্রকল্প",
   "landing.moduleActivity": "সাম্প্রতিক রিপোর্ট",
   "landing.moduleDone": "সম্প্রতি সমাধান",
   "landing.moduleLinks": "লিংক",

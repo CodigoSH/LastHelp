@@ -392,6 +392,7 @@
   "landing.density": "Abstand",
   "landing.densityNormal": "Großzügig",
   "landing.densityCompact": "Kompakt",
+  "landing.projectsPerOrg": "Projekte je Organisation",
   "landing.moduleActivity": "Neueste Meldungen",
   "landing.moduleDone": "Kürzlich erledigt",
   "landing.moduleLinks": "Links",
