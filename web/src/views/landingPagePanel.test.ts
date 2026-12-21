@@ -1,0 +1,31 @@
+// The page settings panel: the way a setting of the server is named in a sentence, and the buttons that undo.
+import { describe, expect, test } from "bun:test";
+import { panel, type PanelContext } from "./landingEditor";
+
+const text = {
+  t: (k: string) => (k === "landing.shareImageNoURL" ? "Not shown until LASTHELP_PUBLIC_URL is set." : `[${k}]`),
+  number: (n: number) => String(n),
+  dateTime: () => "when",
+  age: () => "1m",
+} as never;
+
+const ctx = (shareReady: boolean): PanelContext =>
+  ({ boards: [], instance: {}, tab: "content", defaultName: () => "", shareReady }) as PanelContext;
+
+const page = (shareReady: boolean, over: Record<string, unknown> = {}) => panel({ page: { ...over } as never }, ctx(shareReady), text);
+
+describe("the page settings", () => {
+  test("the name of the server setting in the hint is set in code, not left as bare text", () => {
+    expect(page(false)).toContain("<code>LASTHELP_PUBLIC_URL</code>");
+  });
+
+  test("with an address configured the hint does not mention the setting", () => {
+    expect(page(true)).not.toContain("<code>");
+  });
+
+  test("the buttons that remove or restore are the outlined kind, not a block of red", () => {
+    const html = page(true, { share_image: "/x.png" });
+    expect(html).toContain('class="button ghost small danger" data-act="drop-share"');
+    expect(html).toContain('class="button ghost small danger" data-act="restore"');
+  });
+});

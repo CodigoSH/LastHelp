@@ -155,6 +155,12 @@ function input(bind: string, label: string, value: string, opts: { placeholder?:
   </div>`;
 }
 
+/** A sentence that names a setting of the server: the name is set in code, so it reads as a name and not as a broken key. */
+const SETTINGS = /LASTHELP_[A-Z_]+/g;
+function setting(sentence: string): string {
+  return escapeHTML(sentence).replace(SETTINGS, (name) => `<code>${name}</code>`);
+}
+
 function check(bind: string, label: string, on: boolean, invert = false): string {
   return `<label class="lpe-check">
     <input type="checkbox" data-bind="${escapeAttr(bind)}" ${invert ? 'data-invert="1"' : ""} ${on ? "checked" : ""} />
@@ -231,7 +237,7 @@ function pagePanel(set: LandingSettings, ctx: PanelContext, text: Text): string 
             }
           </div>
         </div>
-        <p class="hint">${escapeHTML(text.t(ctx.shareReady ? "landing.shareImageHint" : "landing.shareImageNoURL"))}</p>
+        <p class="hint">${setting(text.t(ctx.shareReady ? "landing.shareImageHint" : "landing.shareImageNoURL"))}</p>
       </div>
       <div class="lpe-restore">
         <p class="hint">${escapeHTML(text.t("landing.restoreHint"))}</p>
