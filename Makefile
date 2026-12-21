@@ -85,8 +85,11 @@ drive-xss: build ## Hang marked payloads on every field a stranger writes and lo
 # Screenshots are generated, never taken by hand: a hand-taken one is one nobody
 # can reproduce when the interface changes, so the documentation ends up showing
 # a version that no longer exists.
-shots: build ## Regenerate the documentation screenshots
+# Built under the name of the latest release: a picture of About with the name of
+# a commit in it is a version nobody can install.
+shots: ## Regenerate the documentation screenshots
 	@command -v google-chrome >/dev/null || { echo "google-chrome is required"; exit 1; }
+	@$(MAKE) --no-print-directory build VERSION=$$(git describe --tags --abbrev=0)
 	@scripts/docs-shots.sh
 	@bun scripts/docs-mockup.ts
 
