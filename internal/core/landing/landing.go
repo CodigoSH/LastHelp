@@ -117,13 +117,20 @@ const (
 	WideNarrow Columns = "2-1"
 	NarrowWide Columns = "1-2"
 	Quarters   Columns = "1-1-1-1"
+
+	// Mosaic is one list of modules laid out as tiles on twelve columns: each says how many it takes (Span) and
+	// whether it is two rows tall (Tall), and they pack together in reading order.
+	Mosaic Columns = "mosaic"
+
+	// Tabs is one list of modules of which one is seen at a time, chosen by its name.
+	Tabs Columns = "tabs"
 )
 
 // count is how many columns a layout has, and zero for a layout that is not
 // one of them.
 func (c Columns) count() int {
 	switch c {
-	case One:
+	case One, Mosaic, Tabs:
 		return 1
 	case Halves, WideNarrow, NarrowWide:
 		return 2
@@ -140,11 +147,17 @@ func (c Columns) count() int {
 const (
 	BackgroundSoft   = "soft"
 	BackgroundAccent = "accent"
+	// BackgroundSheet is the plain sheet a card is made of, and BackgroundSolid the accent itself, dark enough to
+	// carry white words.
+	BackgroundSheet = "sheet"
+	BackgroundSolid = "solid"
 
 	WidthFull = "full"
 
 	SpacingCompact = "compact"
 	SpacingAiry    = "airy"
+	// SpacingScreen is a band as tall as the window, with what it holds in the middle of it.
+	SpacingScreen = "screen"
 )
 
 // A module's frame. Card is the empty value: a box with a border, which is
@@ -152,6 +165,8 @@ const (
 const (
 	StyleSoft  = "soft"
 	StylePlain = "plain"
+	// StyleSolid is a box of the accent itself, for the one module of a page that asks for something.
+	StyleSolid = "solid"
 )
 
 // A text module's tone.
@@ -218,6 +233,13 @@ const (
 	ToRoadmap = "roadmap"
 	// ToURL is an address outside this installation.
 	ToURL = "url"
+	// ToBug and ToIdea are where something is reported from, whichever projects there are: the form of the only
+	// project, or the list of them on this page to choose one from. A theme can offer them without knowing any.
+	ToBug  = "bug"
+	ToIdea = "idea"
+	// ToSection is a place on this page: its Scope is the id of a band or a module, and with no label of its own the
+	// link is called what that place is called.
+	ToSection = "section"
 )
 
 // Link is one place a links module, or the page's footer, points at.
@@ -227,6 +249,10 @@ type Link struct {
 	Scope  string `json:"scope,omitempty"`
 	URL    string `json:"url,omitempty"`
 	Button bool   `json:"button,omitempty"`
+
+	// Icon and About are the mark and the line under the label, drawn where links are cards or a menu.
+	Icon  string `json:"icon,omitempty"`
+	About string `json:"about,omitempty"`
 }
 
 // Module is one block of a column.
@@ -304,7 +330,18 @@ type Module struct {
 	Padding     string `json:"padding,omitempty"`
 	Density     string `json:"density,omitempty"`
 
-	// Links is a links module's.
+	// Span and Tall are the module's place in a mosaic: how many of its twelve columns, and whether it takes two
+	// rows. They are kept when the band changes layout, so changing it back brings the mosaic back.
+	Span int  `json:"span,omitempty"`
+	Tall bool `json:"tall,omitempty"`
+
+	// Skip leaves out the first few of a list of reports, for a list beside another that already shows them.
+	Skip int `json:"skip,omitempty"`
+
+	// Figure is which one number a statistics module shows; empty is the usual three.
+	Figure string `json:"figure,omitempty"`
+
+	// Links is a links module's, and the buttons under a heading.
 	Links []Link `json:"links,omitempty"`
 
 	// Image, Alt and Caption are an image module's. Image is the address of a
@@ -333,6 +370,9 @@ type Band struct {
 	Background string `json:"background,omitempty"`
 	Width      string `json:"width,omitempty"`
 	Spacing    string `json:"spacing,omitempty"`
+
+	// Overlap pulls the band up over the edge of the one before it.
+	Overlap bool `json:"overlap,omitempty"`
 }
 
 // Settings is what belongs to the page rather than to a band: how it reads
@@ -345,6 +385,12 @@ type Settings struct {
 	// Look names the ready-made front the page started from, and nothing depends on it: the choices below are what
 	// dress the page, and each is the operator's to change. Empty is a page nobody started from a theme.
 	Look string `json:"look,omitempty"`
+	// Frame is the shape of the page: bands one under another (empty), or the first band held still at one side while
+	// the rest scrolls past it, as a menu ("sidebar") or as half of the window ("split"). Side is which side: the
+	// start (empty) or the end.
+	Frame string `json:"frame,omitempty"`
+	Side  string `json:"side,omitempty"`
+
 	// Radius is how round corners are, Cards how a card is drawn, Density how much air sits between things, Width how
 	// wide the page is measured, Titles how a section's name is set, Backdrop what the page lies on, and Accent a
 	// colour of the page's own (six hex digits), over the installation's. Empty is each one's default.
@@ -374,16 +420,8 @@ type Page struct {
 	Settings Settings `json:"settings"`
 }
 
-// The ready-made fronts a page can say it started from.
-const (
-	LookClassic   = "classic"
-	LookMinimal   = "minimal"
-	LookPanel     = "panel"
-	LookEditorial = "editorial"
-	LookTerminal  = "terminal"
-	LookCatalogue = "catalogue"
-	LookVivid     = "vivid"
-)
+// Looks are the ready-made fronts a page can say it started from.
+var Looks = []string{"classic", "help", "mosaic", "app", "board", "split", "magazine", "timeline", "finder", "status"}
 
 // The choices that dress a page. Each list is what the editor offers, in order, besides the default (empty).
 var (
@@ -394,6 +432,8 @@ var (
 	Titles    = []string{"rule", "centered", "caps", "plain"}
 	Backdrops = []string{"plain", "gradient", "mesh", "dots", "grid", "paper"}
 	Fonts     = []string{"sans", "serif", "mono"}
+	Frames    = []string{"sidebar", "split"}
+	Sides     = []string{"end"}
 )
 
 // What a module's box and words can be dressed with, besides the theme's own (empty).
@@ -411,11 +451,20 @@ var accentColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // Variants are the designs a module of each kind can be drawn in, besides its usual one (empty).
 var Variants = map[Kind][]string{
-	Heading:    {"banner", "split"},
-	Boards:     {"tiles", "chips"},
-	Reports:    {"ranked", "cards", "timeline"},
-	Statistics: {"tiles", "inline"},
+	Heading:    {"banner", "split", "display", "masthead"},
+	Boards:     {"tiles", "chips", "filter", "progress"},
+	Reports:    {"ranked", "cards", "timeline", "table", "featured", "headlines", "axis", "months"},
+	Roadmap:    {"board"},
+	Statistics: {"tiles", "inline", "progress"},
+	Links:      {"cards", "menu", "callout"},
 }
+
+// Spans are the widths a tile of a mosaic can have, in twelfths. Figures are the numbers a statistics module can
+// show alone.
+var (
+	Spans   = []int{3, 4, 5, 6, 7, 8, 9, 12}
+	Figures = []string{"received", "open", "done", "votes", "projects"}
+)
 
 const (
 	maxBands    = 12
@@ -649,7 +698,7 @@ func (p Page) validate() error {
 func (b Band) validate() error {
 	n := b.Columns.count()
 	if n == 0 {
-		return fmt.Errorf("band %q has the layout %q, which is not one of the six", b.ID, b.Columns)
+		return fmt.Errorf("band %q has the layout %q, which is not one of the eight", b.ID, b.Columns)
 	}
 	// A cell for every column and no more. A column with nothing in it is
 	// allowed — it is where the editor offers to add one — but a module in a
@@ -657,13 +706,13 @@ func (b Band) validate() error {
 	if len(b.Cells) != n {
 		return fmt.Errorf("band %q has %d columns and %d cells", b.ID, n, len(b.Cells))
 	}
-	if !oneOf(b.Background, "", BackgroundSoft, BackgroundAccent) {
+	if !oneOf(b.Background, "", BackgroundSoft, BackgroundAccent, BackgroundSheet, BackgroundSolid) {
 		return fmt.Errorf("band %q has the background %q", b.ID, b.Background)
 	}
 	if !oneOf(b.Width, "", WidthFull) {
 		return fmt.Errorf("band %q has the width %q", b.ID, b.Width)
 	}
-	if !oneOf(b.Spacing, "", SpacingCompact, SpacingAiry) {
+	if !oneOf(b.Spacing, "", SpacingCompact, SpacingAiry, SpacingScreen) {
 		return fmt.Errorf("band %q has the spacing %q", b.ID, b.Spacing)
 	}
 	if runes(b.Name) > maxLabel {
@@ -679,7 +728,7 @@ func (m Module) validate() error {
 		return fmt.Errorf("%w: %q", ErrUnknownKind, m.Kind)
 	}
 
-	if !oneOf(m.Style, "", StyleSoft, StylePlain) {
+	if !oneOf(m.Style, "", StyleSoft, StylePlain, StyleSolid) {
 		return fmt.Errorf("module %q has the style %q", m.ID, m.Style)
 	}
 	if (m.Name != "" || m.HideName) && !m.Kind.named() {
@@ -723,6 +772,15 @@ func (m Module) validate() error {
 	}
 	if m.Rows != 0 && !m.Kind.lists() {
 		return fmt.Errorf("module %q asks for rows and does not list anything", m.ID)
+	}
+	if m.Skip < 0 || m.Skip > maxRows || (m.Skip != 0 && m.Kind != Reports) {
+		return fmt.Errorf("module %q leaves out the first %d", m.ID, m.Skip)
+	}
+	if m.Span != 0 && !slices.Contains(Spans, m.Span) {
+		return fmt.Errorf("module %q takes %d columns", m.ID, m.Span)
+	}
+	if m.Figure != "" && (m.Kind != Statistics || !slices.Contains(Figures, m.Figure)) {
+		return fmt.Errorf("module %q shows the figure %q", m.ID, m.Figure)
 	}
 	if m.Show != "" && m.Kind != Reports {
 		return fmt.Errorf("module %q chooses which reports and does not show reports", m.ID)
@@ -774,8 +832,8 @@ func (m Module) validate() error {
 		return fmt.Errorf("module %q is displayed as %q", m.ID, m.Display)
 	}
 
-	if len(m.Links) > 0 && m.Kind != Links {
-		return fmt.Errorf("module %q carries links and is not a links module", m.ID)
+	if len(m.Links) > 0 && m.Kind != Links && m.Kind != Heading {
+		return fmt.Errorf("module %q carries links and is neither a links module nor a heading", m.ID)
 	}
 	if err := validateLinks(m.ID, m.Links); err != nil {
 		return err
@@ -818,12 +876,24 @@ func (m Module) validateScope() error {
 	return nil
 }
 
+// footerOwner is what the foot's links are called in an error. No module can have it: ids are not empty words.
+const footerOwner = "the footer"
+
 func validateLinks(owner string, links []Link) error {
 	if len(links) > maxLinks {
 		return fmt.Errorf("%q has more than %d links", owner, maxLinks)
 	}
 	for i, l := range links {
-		if strings.TrimSpace(l.Label) == "" || runes(l.Label) > maxLabel {
+		// A place of this page, and where to report, have a name of their own in the visitor's language.
+		// The foot is under every page of the site, where there is no such place to go to.
+		named := l.To == ToSection || l.To == ToBug || l.To == ToIdea
+		if named && owner == footerOwner {
+			return fmt.Errorf("link %d of the footer goes to a place only the front page has", i+1)
+		}
+		if runes(l.About) > maxLabel || (l.Icon != "" && !slices.Contains(Icons, l.Icon)) {
+			return fmt.Errorf("link %d of %q has an icon or a line it cannot have", i+1, owner)
+		}
+		if (!named && strings.TrimSpace(l.Label) == "") || runes(l.Label) > maxLabel {
 			return fmt.Errorf("link %d of %q needs a label of at most %d characters", i+1, owner, maxLabel)
 		}
 		switch l.To {
@@ -832,6 +902,15 @@ func validateLinks(owner string, links []Link) error {
 			// organisation is not a place any of them can open.
 			if !isScope(l.Scope, true) || l.URL != "" {
 				return fmt.Errorf("link %d of %q must name one board", i+1, owner)
+			}
+		case ToBug, ToIdea:
+			if l.Scope != "" || l.URL != "" {
+				return fmt.Errorf("link %d of %q names a place and goes to whichever there is", i+1, owner)
+			}
+		case ToSection:
+			// Whether that section is still there is not decided here: it can be removed after the link was made.
+			if strings.TrimSpace(l.Scope) == "" || len(l.Scope) > 64 || l.URL != "" {
+				return fmt.Errorf("link %d of %q must name a section of the page", i+1, owner)
 			}
 		case ToURL:
 			if l.Scope != "" || !isWebAddress(l.URL) {
@@ -845,13 +924,11 @@ func validateLinks(owner string, links []Link) error {
 }
 
 func (s Settings) validate() error {
-	if !oneOf(s.Look, "", LookClassic, LookMinimal, LookPanel, LookEditorial, LookTerminal, LookCatalogue, LookVivid) {
-		return fmt.Errorf("the page has the look %q", s.Look)
-	}
 	for name, choice := range map[string]struct {
 		value   string
 		allowed []string
 	}{
+		"look": {s.Look, Looks}, "frame": {s.Frame, Frames}, "side": {s.Side, Sides},
 		"radius": {s.Radius, Radii}, "cards": {s.Cards, CardKinds}, "density": {s.Density, Densities},
 		"width": {s.Width, Widths}, "titles": {s.Titles, Titles}, "backdrop": {s.Backdrop, Backdrops}, "font": {s.Font, Fonts},
 	} {
@@ -874,7 +951,7 @@ func (s Settings) validate() error {
 	if runes(s.FooterText) > maxSubtitle {
 		return fmt.Errorf("the footer text is longer than %d characters", maxSubtitle)
 	}
-	return validateLinks("footer", s.Footer)
+	return validateLinks(footerOwner, s.Footer)
 }
 
 // isWebAddress accepts an absolute http or https address and nothing else.

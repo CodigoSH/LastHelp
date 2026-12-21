@@ -186,7 +186,16 @@ func (s *Server) handleGetLanding(w http.ResponseWriter, r *http.Request) {
 	body := map[string]any{"bands": page.Bands, "settings": page.Settings}
 	boards, needed := s.boardsForLanding(r, page, composer)
 	if needed {
-		body["content"] = landingContentFrom(page, boards, s.describeBoards, s.reportsFor, s.comingIn, s.countedIn)
+		shown := boards
+		// One project chosen on the page itself: every list answers for it, and the list of projects stays whole, or
+		// there would be no way to choose another. A project that is not there is no choice at all.
+		if only := r.URL.Query().Get("project"); only != "" {
+			if one := inScope(boards, only); len(one) == 1 && strings.Contains(only, "/") {
+				shown = one
+				body["project"] = only
+			}
+		}
+		body["content"] = landingContentFrom(page, boards, shown, s.describeBoards, s.reportsFor, s.comingIn, s.countedIn)
 	}
 	if composer {
 		body["boards"] = s.describeBoards(boards)
@@ -275,24 +284,28 @@ func (s *Server) boardsForLanding(r *http.Request, page landing.Page, composer b
 // most voted for that one — are the point. Nothing in here fails the request; a
 // front page that errors because one module could not be filled is a front page
 // that goes down when a board is deleted.
-func landingContentFrom(page landing.Page, boards []org.Board,
+//
+// all is every project this visitor may see and boards the ones the page was narrowed to; the list of projects is
+// drawn from the first and everything else from the second.
+func landingContentFrom(page landing.Page, all, boards []org.Board,
 	describe func([]org.Board) []map[string]any,
 	reports func([]org.Board, landing.Module) []map[string]any,
-	coming func([]org.Board) map[string]any,
+	coming func([]org.Board, landing.Module) map[string]any,
 	counted func([]org.Board) map[string]any) map[string]any {
 	content := map[string]any{}
 	for _, m := range page.Modules() {
 		switch m.Kind {
 		case landing.Boards:
-			content[m.ID] = cutPerOrg(describe(inScope(boards, m.Scope)), m.Rows)
+			content[m.ID] = cutPerOrg(describe(inScope(all, m.Scope)), m.Rows)
 		case landing.Reports:
 			rows := m.Rows
 			if rows == 0 {
 				rows = reportsShownByDefault
 			}
-			content[m.ID] = cut(reports(inScope(boards, m.Scope), m), rows)
+			found := reports(inScope(boards, m.Scope), m)
+			content[m.ID] = cut(found[min(m.Skip, len(found)):], rows)
 		case landing.Roadmap:
-			content[m.ID] = coming(inScope(boards, m.Scope))
+			content[m.ID] = coming(inScope(boards, m.Scope), m)
 		case landing.Statistics:
 			content[m.ID] = counted(inScope(boards, m.Scope))
 		}
@@ -364,6 +377,11 @@ func (s *Server) describeBoards(boards []org.Board) []map[string]any {
 		slog.Error("counting reports for the front page", "error", err)
 	}
 
+	standing, err := s.items().Standings(ids)
+	if err != nil {
+		slog.Error("counting reports by state for the front page", "error", err)
+	}
+
 	out := make([]map[string]any, 0, len(boards))
 	for _, b := range boards {
 		out = append(out, map[string]any{
@@ -379,9 +397,15 @@ func (s *Server) describeBoards(boards []org.Board) []map[string]any {
 			// is not a zero.
 			"total_bugs":  total[b.ID][item.Bug],
 			"total_ideas": total[b.ID][item.Idea],
+			"standing":    standingOf(standing[b.ID]),
 		})
 	}
 	return out
+}
+
+// standingOf is how far along a set of reports is, as the page reads it.
+func standingOf(s item.Standing) map[string]int {
+	return map[string]int{"new": s.New, "planned": s.Planned, "in_progress": s.InProgress, "done": s.Done}
 }
 
 // reportsOnTheFrontPage is how many reports one module carries at most: what an operator can ask a list for (the
@@ -402,7 +426,10 @@ const reportsShownByDefault = 5
 // Published only in every case, the default the item store keeps: the front
 // page must never be where something unreviewed appears.
 func (s *Server) reportsFor(boards []org.Board, m landing.Module) []map[string]any {
-	return s.reportsIn(boards, listAsked(m))
+	ask := listAsked(m)
+	// Skipping some means reading them as well: twenty after the first three are twenty-three.
+	ask.Limit = m.Skip + reportsOnTheFrontPage
+	return s.reportRows(boards, ask, m.Variant == "featured")
 }
 
 // listAsked is what each list of the front page asks the item store for. One place, so the module on the
@@ -592,7 +619,9 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 
 // comingIn is the roadmap: what is planned, in progress, and done, in the
 // columns a board's own roadmap uses.
-func (s *Server) comingIn(boards []org.Board) map[string]any {
+//
+// Drawn as a whole board it opens with a fourth, what is still open, which a roadmap by itself leaves out.
+func (s *Server) comingIn(boards []org.Board, m landing.Module) map[string]any {
 	out := map[string]any{}
 	for _, column := range item.Columns {
 		out[string(column)] = []map[string]any{}
@@ -634,6 +663,17 @@ func (s *Server) comingIn(boards []org.Board) map[string]any {
 		}
 		out[string(column)] = rows
 	}
+	if m.Variant == "board" {
+		open := make([]org.Board, 0, len(ids))
+		for _, b := range boards {
+			if b.RoadmapPublic {
+				open = append(open, b)
+			}
+		}
+		out["open"] = s.reportsIn(open, item.Filter{
+			Statuses: []item.Status{item.StatusNew}, SortByVote: true, Limit: roadmapOnTheFrontPage,
+		})
+	}
 	return out
 }
 
@@ -657,16 +697,58 @@ func (s *Server) countedIn(boards []org.Board) map[string]any {
 	if counts.Received == 0 {
 		return nil
 	}
+	standings, err := s.items().Standings(ids)
+	if err != nil {
+		slog.Error("counting reports by state for the front page", "error", err)
+	}
+	var all item.Standing
+	for _, at := range standings {
+		all.New += at.New
+		all.Planned += at.Planned
+		all.InProgress += at.InProgress
+		all.Done += at.Done
+		all.Votes += at.Votes
+	}
 	return map[string]any{
 		"received": counts.Received,
 		"open":     counts.Open,
 		"done":     counts.Done,
+		"votes":    all.Votes,
+		"projects": len(boards),
+		"standing": standingOf(all),
 	}
 }
 
 // reportsIn lists published reports on these boards, with the filter already
 // asked.
 func (s *Server) reportsIn(boards []org.Board, ask item.Filter) []map[string]any {
+	return s.reportRows(boards, ask, false)
+}
+
+// excerptRunes is how much of what somebody wrote opens a report the page tells in full.
+const excerptRunes = 280
+
+// opening is the start of a report as one paragraph of plain text, cut at a word.
+func opening(body string) string {
+	words := strings.Fields(body)
+	out := ""
+	for _, w := range words {
+		if len([]rune(out))+len([]rune(w)) >= excerptRunes {
+			if out == "" {
+				return string([]rune(w)[:min(len([]rune(w)), excerptRunes)]) + "…"
+			}
+			return out + "…"
+		}
+		if out != "" {
+			out += " "
+		}
+		out += w
+	}
+	return out
+}
+
+// reportRows is reportsIn, with the opening of each report when the page tells one in full.
+func (s *Server) reportRows(boards []org.Board, ask item.Filter, excerpt bool) []map[string]any {
 	if len(boards) == 0 {
 		return []map[string]any{}
 	}
@@ -705,6 +787,9 @@ func (s *Server) reportsIn(boards []org.Board, ask item.Filter) []map[string]any
 			changed = it.CreatedAt
 		}
 		row["changed_at"] = changed.Unix()
+		if excerpt {
+			row["excerpt"] = opening(it.Body)
+		}
 		out = append(out, row)
 	}
 	return out

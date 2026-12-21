@@ -519,6 +519,61 @@ func (s Store) TotalByKind(repoIDs []int64) (map[int64]map[Kind]int, error) {
 	return out, rows.Err()
 }
 
+// Standing is how a board's reports are spread over what is being done with them, and how many votes they gathered.
+//
+// The same reading the roadmap makes of both vocabularies: a confirmed bug and a planned idea are both coming. What
+// was refused is in none of them, as in Counts.
+type Standing struct {
+	New        int
+	Planned    int
+	InProgress int
+	Done       int
+	Votes      int
+}
+
+// Standings is that for each board asked about, published reports only, in one query.
+func (s Store) Standings(repoIDs []int64) (map[int64]Standing, error) {
+	out := map[int64]Standing{}
+	if len(repoIDs) == 0 {
+		return out, nil
+	}
+	args := make([]any, 0, len(repoIDs))
+	for _, id := range repoIDs {
+		args = append(args, id)
+	}
+	rows, err := s.DB.Query(`SELECT repo_id, status, count(*), COALESCE(sum(vote_count), 0) FROM item
+		WHERE merged_into IS NULL AND moderation_state = '`+string(Published)+`'
+		  AND repo_id IN (`+placeholders(len(repoIDs))+`)
+		GROUP BY repo_id, status`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("counting reports by state: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var repoID int64
+		var status string
+		var n, votes int
+		if err := rows.Scan(&repoID, &status, &n, &votes); err != nil {
+			return nil, err
+		}
+		at := out[repoID]
+		at.Votes += votes
+		switch Status(status) {
+		case StatusNew:
+			at.New += n
+		case StatusPlanned, StatusConfirmed:
+			at.Planned += n
+		case StatusInProgress:
+			at.InProgress += n
+		case StatusDone, StatusClosed:
+			at.Done += n
+		}
+		out[repoID] = at
+	}
+	return out, rows.Err()
+}
+
 // Counts is how much has come in and where it got to.
 //
 // Three numbers and no more. "Received" is everything a person let through,

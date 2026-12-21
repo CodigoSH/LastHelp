@@ -635,3 +635,82 @@ func TestAListOfProjectsShowsTheFirstOfEachOrganisationAndOpensOntoAllOfThem(t *
 		t.Errorf("searching a name found %d, want 1", got)
 	}
 }
+
+// TestThePageAnswersForOneProjectWhenItIsChosen: the lists narrow, the list of projects does not, and a project that is
+// not there changes nothing. With it, what the newer modules are drawn from: how far along each project is, the first
+// rows left out, and the opening of a report told in full.
+func TestThePageAnswersForOneProjectWhenItIsChosen(t *testing.T) {
+	i := newInstance(t)
+	i.claim()
+	i.createOrg("acme")
+	i.createRepo("acme", "atlas")
+	i.createRepo("acme", "orbit")
+	for n, board := range []string{"atlas", "atlas", "atlas", "orbit"} {
+		id, _ := i.submit("acme", board, "idea", "idea "+strings.Repeat("x", n+1))
+		if got := status(t, i.do(http.MethodPost, "/api/items/"+id+"/moderation", map[string]string{"state": "published"})); got != http.StatusOK {
+			t.Fatalf("publishing: %d", got)
+		}
+		if n == 0 {
+			if got := status(t, i.do(http.MethodPost, "/api/items/"+id+"/status", map[string]string{"status": "planned"})); got != http.StatusOK {
+				t.Fatalf("planning: %d", got)
+			}
+		}
+	}
+	page := map[string]any{"bands": []map[string]any{{"id": "b", "columns": "mosaic", "cells": [][]map[string]any{{
+		{"id": "all", "kind": "boards", "variant": "filter"},
+		{"id": "latest", "kind": "reports", "show": "latest", "variant": "featured"},
+		{"id": "rest", "kind": "reports", "show": "latest", "skip": 1},
+		{"id": "road", "kind": "roadmap", "variant": "board"},
+		{"id": "count", "kind": "statistics", "variant": "progress"},
+	}}}}}
+	if got := status(t, i.do(http.MethodPut, "/api/landing", page)); got != http.StatusOK {
+		t.Fatalf("saving: %d", got)
+	}
+	read := func(query string) (map[string]any, func(string) []any) {
+		body := frontPage(t, i.anonymous(), query)
+		content, _ := body["content"].(map[string]any)
+		return body, func(id string) []any { rows, _ := content[id].([]any); return rows }
+	}
+
+	body, rows := read("")
+	if len(rows("latest")) != 4 || len(rows("rest")) != 3 {
+		t.Errorf("latest %d and the rest %d, want 4 and 3", len(rows("latest")), len(rows("rest")))
+	}
+	if _, ok := rows("latest")[0].(map[string]any)["excerpt"].(string); !ok {
+		t.Error("a report told in full has no opening")
+	}
+	if _, ok := rows("rest")[0].(map[string]any)["excerpt"]; ok {
+		t.Error("an ordinary list carries what each report says")
+	}
+	content := body["content"].(map[string]any)
+	standing := content["count"].(map[string]any)["standing"].(map[string]any)
+	if standing["new"] != float64(3) || standing["planned"] != float64(1) {
+		t.Errorf("standing = %v, want 3 new and 1 planned", standing)
+	}
+	if open := content["road"].(map[string]any)["open"].([]any); len(open) != 3 {
+		t.Errorf("the board opens with %d reports, want the 3 nobody has planned", len(open))
+	}
+
+	body, rows = read("?project=acme/orbit")
+	if len(rows("latest")) != 1 || len(rows("all")) != 2 || body["project"] != "acme/orbit" {
+		t.Errorf("one project: %d reports, %d projects, chosen %v", len(rows("latest")), len(rows("all")), body["project"])
+	}
+	for _, query := range []string{"?project=acme/gone", "?project=acme"} {
+		if body, rows = read(query); len(rows("latest")) != 4 || body["project"] != nil {
+			t.Errorf("%s narrowed the page to %d reports", query, len(rows("latest")))
+		}
+	}
+}
+
+func TestTheOpeningOfAReportIsOneParagraphCutAtAWord(t *testing.T) {
+	if got := opening("  one\n\ntwo   three "); got != "one two three" {
+		t.Errorf("opening = %q", got)
+	}
+	long := opening(strings.Repeat("palabra ", 100))
+	if n := len([]rune(long)); n > excerptRunes+1 || !strings.HasSuffix(long, "palabra…") {
+		t.Errorf("a long one is %d runes and ends %q", n, long[len(long)-12:])
+	}
+	if got := []rune(opening(strings.Repeat("字", 900))); len(got) != excerptRunes+1 {
+		t.Errorf("a text without spaces is cut at %d runes", len(got))
+	}
+}

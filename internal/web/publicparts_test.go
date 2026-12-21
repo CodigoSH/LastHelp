@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/landing"
 )
 
 // createRepoWith creates a board with the choices the create dialog sends.
@@ -148,7 +150,7 @@ func TestAPrivateRoadmapStaysOffTheFrontPageAndTheSitemap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	planned, _ := srv.comingIn(boards)["planned"].([]map[string]any)
+	planned, _ := srv.comingIn(boards, landing.Module{})["planned"].([]map[string]any)
 	if len(planned) != 1 || planned[0]["board"] != "shown" {
 		t.Errorf("the front page's roadmap: %v", planned)
 	}

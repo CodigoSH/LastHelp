@@ -9,6 +9,7 @@ import { infoTip } from "./infoTip";
 import { escapeAttr, escapeHTML } from "../escape";
 import { icons } from "./icons";
 import {
+  headingWords,
   KIND_NAMES,
   LANDING_LAYOUTS,
   landingPage,
@@ -95,6 +96,8 @@ export interface PanelContext {
   defaultName: (band: LandingBand) => string;
   /** Whether a public address is configured, which a share picture needs. */
   shareReady: boolean;
+  /** The sections and modules of the page a link can go to, with what each is called. */
+  places: Array<[string, string]>;
 }
 
 /**
@@ -107,7 +110,7 @@ export interface PanelContext {
 export function panel(
   chosen:
     | { band: LandingBand }
-    | { module: LandingModule }
+    | { module: LandingModule; layout?: string }
     | { page: LandingSettings }
     | { footer: LandingSettings }
     | null,
@@ -123,7 +126,7 @@ export function panel(
   if ("page" in chosen) return pagePanel(chosen.page, ctx, text);
   if ("footer" in chosen) return footerPanel(chosen.footer, ctx, text);
   if ("band" in chosen) return bandPanel(chosen.band, ctx, text);
-  return modulePanel(chosen.module, ctx, text);
+  return modulePanel(chosen.module, chosen.layout ?? "", ctx, text);
 }
 
 function panelHead(icon: string, title: string, text: Text): string {
@@ -276,13 +279,14 @@ function previewContent(theme: LandingTheme, ctx: PanelContext, text: Text): Lan
   ];
   const boards: LandingBoard[] = ctx.boards.length
     ? ctx.boards.slice(0, 6)
-    : ["Atlas", "Orbit", "Nova"].map((name) => ({ org: "o", org_name: "Org", slug: name.toLowerCase(), name, accepts_bugs: true, accepts_ideas: true, total_bugs: 12, total_ideas: 30 }));
+    : ["Atlas", "Orbit", "Nova"].map((name) => ({ org: "o", org_name: "Org", slug: name.toLowerCase(), name, accepts_bugs: true, accepts_ideas: true, total_bugs: 12, total_ideas: 30, standing: { new: 6, planned: 5, in_progress: 3, done: 28 } }));
   const out: LandingContent = {};
+  const standing = { new: 19, planned: 8, in_progress: 4, done: 87 };
   for (const m of theme.bands().flatMap((b) => b.cells.flat())) {
-    if (m.kind === "boards") out[m.id] = boards;
-    else if (m.kind === "reports") out[m.id] = reports.slice(0, m.rows ?? 5);
-    else if (m.kind === "statistics") out[m.id] = { received: 128, open: 31, done: 87 };
-    else if (m.kind === "roadmap") out[m.id] = { planned: reports.slice(0, 2), in_progress: reports.slice(0, 1), done: reports.slice(1, 3) };
+    if (m.kind === "boards") out[m.id] = boards.slice(0, m.rows ?? 6);
+    else if (m.kind === "reports") out[m.id] = (m.show === "most_voted" ? [...reports].sort((a, b) => b.votes - a.votes) : reports).slice(m.skip ?? 0).slice(0, m.rows ?? 5);
+    else if (m.kind === "statistics") out[m.id] = { received: 128, open: 31, done: 87, votes: 214, projects: boards.length, standing };
+    else if (m.kind === "roadmap") out[m.id] = { open: reports.slice(0, 3), planned: reports.slice(0, 2), in_progress: reports.slice(0, 1), done: reports.slice(1, 3) };
   }
   return out;
 }
@@ -293,11 +297,9 @@ function previewContent(theme: LandingTheme, ctx: PanelContext, text: Text): Lan
 function themePreview(t: LandingTheme, set: LandingSettings, ctx: PanelContext, text: Text): string {
   // Without its foot: a preview is the top of the page, and the foot is the operator's whatever the theme.
   const page = themed(t, { ...set, footer: [], footer_text: "", footer_hide_brand: true, footer_hide_credit: true });
-  return `<span class="lpe-thumb" aria-hidden="true"><span class="lpe-thumb-page" inert>${landingPage(
-    page,
-    { instance: ctx.instance, content: previewContent(t, ctx, text) },
-    text,
-  )}</span></span>`;
+  // The card is a button, and one inside another ends the first where the second begins: the page's own are drawn as spans.
+  const drawn = landingPage(page, { instance: ctx.instance, content: previewContent(t, ctx, text) }, text).replace(/<(\/?)button\b/g, "<$1span");
+  return `<span class="lpe-thumb" aria-hidden="true"><span class="lpe-thumb-page" inert>${drawn}</span></span>`;
 }
 
 /** The ready-made fronts, as cards to choose from: the one the page started from is marked. */
@@ -306,7 +308,7 @@ function themeGallery(set: LandingSettings, ctx: PanelContext, text: Text): stri
     <span class="label">${escapeHTML(text.t("landing.themes"))}</span>
     <div class="lpe-themes" role="list">
       ${LANDING_THEMES.map(
-        (t) => `<button type="button" role="listitem" class="lpe-theme${(set.look ?? "") === t.look && set.look !== undefined ? " on" : ""}"
+        (t) => `<button type="button" role="listitem" class="lpe-theme${(set.look ?? "") === t.id && set.look !== undefined ? " on" : ""}"
           data-act="theme" data-theme="${escapeAttr(t.id)}">
           ${themePreview(t, set, ctx, text)}
           <span class="lpe-theme-name">${escapeHTML(text.t(t.name))}</span>
@@ -323,6 +325,15 @@ function pageDress(set: LandingSettings, text: Text): string {
   const std = text.t("landing.iconDefault");
   return `<div class="lpe-group">
     <span class="label">${escapeHTML(text.t("landing.appearance"))}</span>
+    ${select("page.frame", text.t("landing.frameShape"), set.frame ?? "", [
+      ["", text.t("landing.frameStacked")],
+      ["sidebar", text.t("landing.frameSidebar")],
+      ["split", text.t("landing.frameSplit")],
+    ])}
+    ${set.frame
+      ? `${choice("page.side", set.side ?? "", [["", text.t("landing.sideStart")], ["end", text.t("landing.sideEnd")]], text.t("landing.side"))}
+         <p class="hint">${escapeHTML(text.t("landing.frameHint"))}</p>`
+      : ""}
     ${select("page.cards", text.t("landing.cardStyle"), set.cards ?? "", [
       ["", std],
       ["outline", text.t("landing.cardOutline")],
@@ -441,7 +452,7 @@ function footerPanel(set: LandingSettings, ctx: PanelContext, text: Text): strin
       ${check("page.footer_hide_credit", text.t("landing.showCredit"), set.footer_hide_credit !== true, true)}
       <div class="field">
         <span class="label">${escapeHTML(text.t("landing.footerLinks"))}</span>
-        ${linksFields(set.footer ?? [], ctx, text)}
+        ${linksFields(set.footer ?? [], ctx, text, true)}
       </div>
     </div>`;
 }
@@ -470,6 +481,8 @@ function bandPanel(b: LandingBand, ctx: PanelContext, text: Text): string {
         ["", text.t("landing.bgNone")],
         ["soft", text.t("landing.bgSoft")],
         ["accent", text.t("landing.bgAccent")],
+        ["sheet", text.t("landing.bgSheet")],
+        ["solid", text.t("landing.bgSolid")],
       ], text.t("landing.background"))}
       ${choice("band.width", b.width ?? "", [
         ["", text.t("landing.widthPage")],
@@ -479,7 +492,9 @@ function bandPanel(b: LandingBand, ctx: PanelContext, text: Text): string {
         ["compact", text.t("landing.spaceCompact")],
         ["", text.t("landing.spaceNormal")],
         ["airy", text.t("landing.spaceAiry")],
+        ["screen", text.t("landing.spaceScreen")],
       ], text.t("landing.spacing"))}
+      ${check("band.overlap", text.t("landing.overlap"), b.overlap === true)}
     </div>`;
 }
 
@@ -489,6 +504,9 @@ export function layoutName(l: LandingColumns, text: Text): string {
 
 /** A layout, drawn as its columns. */
 export function layoutDiagram(l: LandingColumns): string {
+  if (l === "mosaic" || l === "tabs") {
+    return `<span class="lpe-diagram is-${l}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+  }
   return `<span class="lpe-diagram" aria-hidden="true">${l
     .split("-")
     .map((w) => `<i class="w${w}"></i>`)
@@ -513,7 +531,7 @@ export function kindIcon(kind: LandingKind, size = 16): string {
 
 const NAMED = new Set<LandingKind>(["boards", "reports", "roadmap", "statistics", "links"]);
 
-function modulePanel(m: LandingModule, ctx: PanelContext, text: Text): string {
+function modulePanel(m: LandingModule, layout: string, ctx: PanelContext, text: Text): string {
   const tabs = `<div class="lpe-tabs" role="tablist">
     ${(["content", "appearance"] as const)
       .map(
@@ -522,7 +540,7 @@ function modulePanel(m: LandingModule, ctx: PanelContext, text: Text): string {
       )
       .join("")}
   </div>`;
-  const body = ctx.tab === "content" ? contentFields(m, ctx, text) : appearanceFields(m, text);
+  const body = ctx.tab === "content" ? contentFields(m, ctx, text) : appearanceFields(m, text, layout);
   return `${panelHead(kindIcon(m.kind), text.t(KIND_NAMES[m.kind]), text)}
     ${tabs}
     <div class="lpe-panel-body">${body}</div>`;
@@ -530,36 +548,46 @@ function modulePanel(m: LandingModule, ctx: PanelContext, text: Text): string {
 
 /** The designs each kind of module can be drawn in besides its usual one: the server holds the same list. */
 const VARIANTS: Partial<Record<LandingKind, string[]>> = {
-  heading: ["banner", "split"],
-  boards: ["tiles", "chips"],
-  reports: ["ranked", "cards", "timeline"],
-  statistics: ["tiles", "inline"],
+  heading: ["display", "banner", "split", "masthead"],
+  boards: ["tiles", "chips", "filter", "progress"],
+  reports: ["ranked", "cards", "timeline", "table", "featured", "headlines", "axis", "months"],
+  roadmap: ["board"],
+  statistics: ["tiles", "inline", "progress"],
+  links: ["cards", "menu", "callout"],
 };
 
-function appearanceFields(m: LandingModule, text: Text): string {
+/** The marks a module or a link can be drawn with; empty is its own. */
+function markChoices(text: Text): Array<[string, string]> {
+  return [
+    ["", text.t("landing.iconDefault")],
+    ["idea", text.t("kind.idea")],
+    ["bug", text.t("kind.bug")],
+    ["check", text.t("landing.iconCheck")],
+    ["queue", text.t("landing.iconQueue")],
+    ["repository", text.t("overview.colRepository")],
+    ["open", text.t("landing.iconOpen")],
+    ["link", text.t("landing.iconLink")],
+    ["overview", text.t("landing.iconOverview")],
+  ];
+}
+
+/** The widths a tile of a mosaic can have, in twelfths: the server holds the same list. */
+const SPANS = [3, 4, 5, 6, 7, 8, 9, 12];
+
+function appearanceFields(m: LandingModule, text: Text, layout = ""): string {
   const named = NAMED.has(m.kind);
   const reports = m.kind === "reports";
   const designs = (VARIANTS[m.kind] ?? []).map((v): [string, string] => [v, text.t(`landing.variant${v[0]!.toUpperCase()}${v.slice(1)}`)]);
   const shape =
     (designs.length ? choice("variant", m.variant ?? "", [["", text.t("landing.variantUsual")], ...designs], text.t("landing.variant")) : "") +
-    choice("style", m.style ?? "", [["", text.t("landing.styleCard")], ["soft", text.t("landing.styleSoft")], ["plain", text.t("landing.stylePlain")]], text.t("landing.style")) +
+    choice("style", m.style ?? "", [["", text.t("landing.styleCard")], ["soft", text.t("landing.styleSoft")], ["plain", text.t("landing.stylePlain")], ["solid", text.t("landing.bgSolid")]], text.t("landing.style")) +
     (m.kind === "boards" || reports
       ? choice("density", m.density ?? "", [["", text.t("landing.densityNormal")], ["compact", text.t("landing.densityCompact")]], text.t("landing.density"))
       : "");
   const title = named
     ? input("name", text.t("landing.name"), m.name ?? "", { placeholder: text.t("landing.nameDefault"), max: 80 }) +
       check("hide_name", text.t("landing.hideName"), m.hide_name === true) +
-      select("icon", text.t("landing.icon"), m.icon ?? "", [
-        ["", text.t("landing.iconDefault")],
-        ["idea", text.t("kind.idea")],
-        ["bug", text.t("kind.bug")],
-        ["check", text.t("landing.iconCheck")],
-        ["queue", text.t("landing.iconQueue")],
-        ["repository", text.t("overview.colRepository")],
-        ["open", text.t("landing.iconOpen")],
-        ["link", text.t("landing.iconLink")],
-        ["overview", text.t("landing.iconOverview")],
-      ])
+      select("icon", text.t("landing.icon"), m.icon ?? "", markChoices(text))
     : "";
   const rows = reports
     ? select("lead", text.t("landing.lead"), m.lead ?? "", [
@@ -579,7 +607,13 @@ function appearanceFields(m: LandingModule, text: Text): string {
     : m.kind === "boards"
       ? check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)
       : "";
-  return `${group(text.t("landing.shape"), shape)}
+  const tile =
+    layout === "mosaic"
+      ? choice("span", String(m.span ?? 4), SPANS.map((n): [string, string] => [String(n), `${text.number(n)}/${text.number(12)}`]), text.t("landing.tileWidth")) +
+        check("tall", text.t("landing.tileTall"), m.tall === true)
+      : "";
+  return `${tile ? group(text.t("landing.tile"), tile) : ""}
+  ${group(text.t("landing.shape"), shape)}
   ${title ? group(text.t("landing.name"), title) : ""}
   ${rows ? group(text.t("landing.listGroup"), rows) : ""}
   ${frameGroups(m, text)}`;
@@ -590,10 +624,10 @@ function contentFields(m: LandingModule, ctx: PanelContext, text: Text): string 
   switch (m.kind) {
     case "heading":
       return `${input("title", text.t("landing.title"), m.title ?? "", {
-        placeholder: ctx.instance.name || text.t("app.name"),
+        placeholder: headingWords(m, ctx.instance, text).title,
         max: 120,
       })}
-        ${input("subtitle", text.t("landing.subtitle"), m.subtitle ?? "", { placeholder: text.t("app.tagline"), max: 240 })}
+        ${input("subtitle", text.t("landing.subtitle"), m.subtitle ?? "", { placeholder: headingWords(m, ctx.instance, text).subtitle, max: 240 })}
         ${choice("align", m.align ?? "", [
           ["", text.t("landing.alignCenter")],
           ["start", text.t("landing.alignStart")],
@@ -605,7 +639,8 @@ function contentFields(m: LandingModule, ctx: PanelContext, text: Text): string 
           ["large", text.t("landing.logoLarge")],
         ], text.t("landing.logoSize"))}
         ${check("with_search", text.t("landing.showSearch"), m.with_search === true)}
-        <p class="hint">${escapeHTML(text.t("landing.writeOnPage"))}</p>`;
+        <p class="hint">${escapeHTML(text.t("landing.writeOnPage"))}</p>
+        <div class="field"><span class="label">${escapeHTML(text.t("landing.moduleLinks"))}</span>${linksFields(m.links ?? [], ctx, text)}</div>`;
     case "text":
       return `${choice("tone", m.tone ?? "", [
         ["", text.t("landing.toneNormal")],
@@ -640,9 +675,19 @@ function contentFields(m: LandingModule, ctx: PanelContext, text: Text): string 
           ["votes", text.t("board.sortVotes")],
         ])}
         ${input("rows", text.t("landing.rows"), String(m.rows || 5), { type: "number", max: 2 })}
+        ${input("skip", text.t("landing.skip"), String(m.skip ?? 0), { type: "number", max: 2 })}
+        ${scope()}`;
+    case "statistics":
+      return `${select("figure", text.t("landing.figure"), m.figure ?? "", [
+        ["", text.t("landing.figureAll")],
+        ["received", text.t("landing.countReceived")],
+        ["open", text.t("landing.countOpen")],
+        ["done", text.t("landing.countDone")],
+        ["votes", text.t("landing.countVotes")],
+        ["projects", text.t("landing.countProjects")],
+      ])}
         ${scope()}`;
     case "roadmap":
-    case "statistics":
       return scope();
     case "links":
       return linksFields(m.links ?? [], ctx, text);
@@ -651,12 +696,19 @@ function contentFields(m: LandingModule, ctx: PanelContext, text: Text): string 
   }
 }
 
-function linksFields(links: LandingLink[], ctx: PanelContext, text: Text): string {
+function linksFields(links: LandingLink[], ctx: PanelContext, text: Text, foot = false): string {
   const boards = scopeOptions(ctx.boards, "", text, true);
   const rows = links
     .map((l, i) => {
       const where =
-        l.to === "url"
+        l.to === "bug" || l.to === "idea"
+          ? `<p class="hint">${escapeHTML(text.t("landing.reportWhere"))}</p>`
+          : l.to === "section"
+          ? `<select data-link="${i}" data-link-field="scope" aria-label="${escapeAttr(text.t("landing.section"))}">
+               <option value="">${escapeHTML(text.t("landing.linkPickSection"))}</option>
+               ${ctx.places.map(([v, n]) => `<option value="${escapeAttr(v)}"${v === l.scope ? " selected" : ""}>${escapeHTML(n)}</option>`).join("")}
+             </select>`
+          : l.to === "url"
           ? `<input type="url" data-link="${i}" data-link-field="url" value="${escapeAttr(l.url ?? "")}"
                placeholder="https://" aria-label="${escapeAttr(text.t("landing.linkURL"))}" />`
           : `<select data-link="${i}" data-link-field="scope" aria-label="${escapeAttr(text.t("landing.linkBoard"))}">
@@ -668,7 +720,7 @@ function linksFields(links: LandingLink[], ctx: PanelContext, text: Text): strin
       return `<li class="lpe-link">
         <div class="lpe-link-head">
           <input type="text" data-link="${i}" data-link-field="label" value="${escapeAttr(l.label)}" maxlength="80"
-            placeholder="${escapeAttr(text.t("landing.linkLabel"))}" aria-label="${escapeAttr(text.t("landing.linkLabel"))}" />
+            placeholder="${escapeAttr(text.t(l.to === "section" || l.to === "bug" || l.to === "idea" ? "landing.nameDefault" : "landing.linkLabel"))}" aria-label="${escapeAttr(text.t("landing.linkLabel"))}" />
           <button type="button" class="lpe-tool" data-link="${i}" data-link-act="up" data-turn="up"
             title="${escapeAttr(text.t("landing.moveUp"))}" aria-label="${escapeAttr(text.t("landing.moveUp"))}" ${i === 0 ? "disabled" : ""}>${icons.chevron(14)}</button>
           <button type="button" class="lpe-tool" data-link="${i}" data-link-act="remove" data-danger="1"
@@ -681,12 +733,24 @@ function linksFields(links: LandingLink[], ctx: PanelContext, text: Text): strin
               ["board", text.t("landing.toBoard")],
               ["roadmap", text.t("landing.toRoadmap")],
               ["url", text.t("landing.toURL")],
+              ...(foot
+                ? []
+                : [
+                    ["section", text.t("landing.toSection")],
+                    ["bug", text.t("landing.reportBug")],
+                    ["idea", text.t("landing.reportIdea")],
+                  ]),
             ] as Array<[string, string]>
           )
             .map(([v, n]) => `<option value="${v}"${v === l.to ? " selected" : ""}>${escapeHTML(n)}</option>`)
             .join("")}
         </select>
         ${where}
+        ${foot ? "" : `<input type="text" data-link="${i}" data-link-field="about" value="${escapeAttr(l.about ?? "")}" maxlength="80"
+          placeholder="${escapeAttr(text.t("landing.linkAbout"))}" aria-label="${escapeAttr(text.t("landing.linkAbout"))}" />
+        <select data-link="${i}" data-link-field="icon" aria-label="${escapeAttr(text.t("landing.icon"))}">
+          ${markChoices(text).map(([v, n]) => `<option value="${escapeAttr(v)}"${v === (l.icon ?? "") ? " selected" : ""}>${escapeHTML(v ? n : `${text.t("landing.icon")}: ${n}`)}</option>`).join("")}
+        </select>`}
         <label class="lpe-check">
           <input type="checkbox" data-link="${i}" data-link-field="button" ${l.button ? "checked" : ""} />
           <span>${escapeHTML(text.t("landing.linkButton"))}</span>

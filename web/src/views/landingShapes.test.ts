@@ -1,0 +1,115 @@
+// The shapes a page can have, and the designs that are more than the usual rows dressed otherwise.
+import { describe, expect, test } from "bun:test";
+import { headingWords, landingPage, module, type LandingContext, type LandingModule, type LandingPage, type LandingReport } from "./landing";
+
+const text = {
+  t: (k: string, v?: Record<string, string>) => (v ? `[${k} ${Object.values(v).join(" ")}]` : `[${k}]`),
+  number: (n: number) => String(n),
+  date: (n: number) => `date-${n}`,
+  shortDate: (n: number) => `short-${n}`,
+  month: (n: number) => `month-${Math.floor(n / 100)}`,
+  age: () => "1m",
+  markup: (k: string) => k,
+  dateTime: () => "when",
+} as never;
+
+const report = (over: Partial<LandingReport>): LandingReport =>
+  ({ public_id: "a", title: "One", kind: "idea", votes: 3, board: "Atlas", status: "done", ...over }) as LandingReport;
+const context = (content: Record<string, unknown>, over: Partial<LandingContext> = {}): LandingContext =>
+  ({ instance: { name: "Acme" }, content, editing: false, ...over }) as unknown as LandingContext;
+const page = (over: Partial<LandingPage>): LandingPage => ({ settings: {}, bands: [], ...over }) as LandingPage;
+const words = (id: string): LandingModule => ({ id, kind: "text", title: id }) as LandingModule;
+
+describe("the shape of a page", () => {
+  const two = [
+    { id: "a", columns: "1", cells: [[words("first")]] },
+    { id: "b", columns: "1", cells: [[words("second")]] },
+  ] as LandingPage["bands"];
+
+  test("a page with a side holds its first section there and the rest beside it", () => {
+    const html = landingPage(page({ settings: { frame: "sidebar", side: "end" }, bands: two }), context({}), text);
+    expect(html).toContain("frame-sidebar side-end");
+    const side = html.slice(html.indexOf("lp-side"), html.indexOf("lp-main"));
+    expect(side).toContain('data-band="a"');
+    expect(side).not.toContain('data-band="b"');
+  });
+
+  test("with one section there is nothing to put beside it, so it is an ordinary page", () => {
+    expect(landingPage(page({ settings: { frame: "split" }, bands: two.slice(0, 1) }), context({}), text)).not.toContain("lp-frame");
+  });
+
+  test("a section in tabs shows one module and names them all; in the editor, the one being edited", () => {
+    const tabs = [{ id: "t", columns: "tabs", cells: [[words("first"), words("second")]] }] as LandingPage["bands"];
+    const html = landingPage(page({ bands: tabs }), context({}), text);
+    expect(html.match(/role="tab"/g)).toHaveLength(2);
+    expect(html).toMatch(/data-module="second" hidden/);
+    expect(html).not.toMatch(/data-module="first" hidden/);
+    const editing = landingPage(page({ bands: tabs }), context({}, { editing: true, selected: "second" }), text);
+    expect(editing).toMatch(/data-module="first" hidden/);
+  });
+});
+
+describe("a link to a place of the page", () => {
+  const boards = { id: "where", kind: "boards" } as LandingModule;
+  const links = (list: LandingModule["links"]) => ({ id: "l", kind: "links", variant: "cards", links: list }) as LandingModule;
+  const draw = (list: LandingModule["links"], rows: unknown[], extra: LandingModule[] = [boards]) => {
+    const p = page({ bands: [{ id: "a", columns: "1", cells: [[...extra, links(list)]] }] as LandingPage["bands"] });
+    return landingPage(p, context({ where: rows }), text);
+  };
+
+  test("a report starts at the form when there is one project, and at the list when there are more", () => {
+    const one = { org: "acme", slug: "atlas", name: "Atlas", org_total: 1 };
+    expect(draw([{ label: "", to: "bug" }], [one])).toContain('href="/acme/atlas/new"');
+    const two = draw([{ label: "", to: "bug" }], [one, { ...one, slug: "orbit" }]);
+    expect(two).toContain('data-goto="where"');
+    expect(two).toContain("[landing.reportBug]");
+  });
+
+  test("one that has nowhere to go is not drawn for a visitor", () => {
+    expect(draw([{ label: "x", to: "section", scope: "gone" }], [])).not.toContain("lp-act-icon");
+    expect(draw([{ label: "", to: "idea" }], [], [])).not.toContain("lp-act-icon");
+  });
+});
+
+describe("the newer designs", () => {
+  const list = (variant: string, rows: LandingReport[]) =>
+    module({ id: "r", kind: "reports", show: "recently_done", variant } as LandingModule, context({ r: rows }), text);
+
+  test("by month, each month is named once however many it holds", () => {
+    const html = list("axis", [report({ closed_at: 250 }), report({ closed_at: 210 }), report({ closed_at: 120 })]);
+    expect(html.match(/<h4>month-2<\/h4>/g)).toHaveLength(1);
+    expect(html.match(/<section class="lp-time-month"/g)).toHaveLength(2);
+  });
+
+  test("the first report is told in full and what it says is escaped", () => {
+    const html = list("featured", [report({ excerpt: "<b>x</b>" }), report({ title: "Two" })]);
+    expect(html).toContain("&lt;b&gt;x&lt;/b&gt;");
+    expect(html).toContain("lp-rows");
+  });
+
+  test("progress is drawn to the numbers and says them, with no inline style", () => {
+    const standing = { new: 1, planned: 0, in_progress: 1, done: 2 };
+    const html = module({ id: "b", kind: "boards", variant: "progress" } as LandingModule, context({ b: [{ org: "a", slug: "b", name: "B", standing }] }), text);
+    expect(html).toContain('class="st-done" x="0.00" y="0" width="50.00"');
+    expect(html).toContain("[landing.percentDone 50]");
+    expect(html).not.toContain("style=");
+  });
+
+  test("a project with no reports is at nothing, not at a division by it", () => {
+    const html = module({ id: "b", kind: "boards", variant: "progress" } as LandingModule, context({ b: [{ org: "a", slug: "b", name: "B" }] }), text);
+    expect(html).toContain("[landing.percentDone 0]");
+    expect(html).not.toContain("NaN");
+  });
+
+  test("the project chosen is the one marked, and the rest of the choice leads to the others", () => {
+    const rows = [{ org: "a", slug: "b", name: "B" }, { org: "a", slug: "c", name: "C" }];
+    const html = module({ id: "b", kind: "boards", variant: "filter" } as LandingModule, context({ b: rows }, { project: "a/c" }), text);
+    expect(html).toContain('class="lp-chip on" href="/?project=a/c" aria-current="true"');
+    expect(html).toContain('class="lp-chip" href="/"');
+  });
+});
+
+test("a theme's heading says its own words, and any other says the installation's name", () => {
+  expect(headingWords({ id: "heading-help" }, { name: "Acme" }, text).title).toContain("landing.helpTitle");
+  expect(headingWords({ id: "heading" }, { name: "Acme" }, text)).toEqual({ title: "Acme", subtitle: "[app.tagline]" });
+});

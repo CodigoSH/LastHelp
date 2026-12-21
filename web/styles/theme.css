@@ -1896,8 +1896,9 @@ body > main:has(> .lp) {
   flex-direction: column;
   min-block-size: calc(100vh - 3.5rem);
   /* The columns answer to the page's own width, not the window's, so the
-     editor can show the phone layout in a phone-wide frame. */
-  container: lp / inline-size;
+     editor can show the phone layout in a phone-wide frame. It has a second
+     name because each half of a page with a side is an "lp" of its own. */
+  container: lp lp-page / inline-size;
 }
 
 .lp-band { position: relative; }
@@ -2114,7 +2115,7 @@ body > main:has(> .lp) {
 /* The face the page is set in: every part of it answers to the same variable. */
 .lp { font-family: var(--font); }
 .lp.f-sans { --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.lp.f-serif { --font: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif; }
+.lp.f-serif { --font: Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Georgia, "Noto Serif", serif; }
 .lp.f-mono { --font: var(--font-mono); }
 .lp.f-serif :is(h1, h2, h3, .lp-pill, .brief-title, .lp-org-name) { letter-spacing: -0.01em; }
 .lp.f-mono { font-size: 0.94rem; }
@@ -2781,6 +2782,320 @@ body > main:has(> .lp) {
   text-align: center;
 }
 
+/* ---- the shape of a page ----
+   Bands one under another, or the first one held still at a side while the rest scrolls past it. Each half is a
+   container of its own, so what is in it answers to the room it has and not to the window's. */
+.lp-frame { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; }
+.lp-side, .lp-main { container: lp / inline-size; min-inline-size: 0; }
+.lp-side > .lp-band { min-block-size: 100%; border-block: 0; }
+@container lp-page (min-width: 56rem) {
+  .frame-sidebar { grid-template-columns: 18rem minmax(0, 1fr); }
+  .frame-sidebar.side-end { grid-template-columns: minmax(0, 1fr) 18rem; }
+  .frame-split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .frame-split.side-end { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .side-end > .lp-side { order: 2; }
+  .lp-side > .lp-band > .lp-inner { position: sticky; inset-block-start: 49px; }
+  .frame-sidebar > .lp-side > .lp-band { border-inline-end: 1px solid var(--border); }
+  .frame-sidebar.side-end > .lp-side > .lp-band { border-inline: 1px solid var(--border); border-inline-end: 0; }
+  .frame-split > .lp-side .lp-inner { padding-inline: clamp(1.5rem, 9cqi, 4rem); }
+  /* What does not fit in the window has to be reachable: a held column scrolls by itself. */
+  .frame-sidebar > .lp-side .lp-inner { max-block-size: calc(100vh - 49px); overflow-y: auto; scrollbar-width: none; }
+}
+.frame-sidebar .lp-side .lp-heading { gap: 0.5rem; }
+.frame-sidebar .lp-side .lp-heading h1 { font-size: 1.35rem; letter-spacing: -0.02em; line-height: 1.2; }
+.frame-sidebar .lp-side .lp-subtitle { font-size: 0.85rem; }
+.frame-sidebar .lp-side .lp-heading .lp-buttons, .frame-sidebar .lp-side .lp-heading .button { inline-size: 100%; justify-content: center; }
+.frame-sidebar .lp-side .lp-accepts { display: none; }
+.frame-sidebar .lp-side .lp-rows .brief { min-block-size: 2.6rem; }
+
+/* More of what a band lies on: the sheet a card is made of, and the accent itself. The accent is brought down to a
+   lightness white reads on whatever colour the installation chose. */
+.lp { --solid: color-mix(in oklab, var(--accent) 80%, black); }
+@supports (color: oklch(from red l c h)) {
+  .lp { --solid: oklch(from var(--accent) min(l, 0.52) calc(c * 0.9) h); }
+}
+.lp-band.bg-sheet { background: var(--sheet); border-block: 1px solid var(--border); }
+.lp-band.bg-solid { background: var(--solid); }
+.lp-band.bg-solid :is(.lp-heading h1, .lp-subtitle, .lp-pill, .lp-stat-number, .lp-stat-label, .lp-figure-one),
+.lp-band.bg-solid .style-plain :is(.lp-head h3, .lp-head-icon, .lp-link, .words-box *) { color: #fff; }
+.lp-band.bg-solid .style-plain .lp-head { border-color: rgba(255, 255, 255, 0.35); }
+.lp-band.bg-solid .var-inline .lp-stat { border-color: rgba(255, 255, 255, 0.35); }
+.lp-mod.style-solid { padding: 1.4rem 1.5rem; border-radius: var(--radius-lg); background: var(--solid); color: #fff; }
+.style-solid :is(h1, h2, h3, p, .lp-head-icon, .lp-link, .words-box *, .lp-stat-number, .lp-stat-label, .lp-subtitle) { color: #fff; }
+.style-solid .lp-head { border-color: rgba(255, 255, 255, 0.35); }
+.lp-band.bg-solid .lp-heading .button.primary, .style-solid .button.primary { background: #fff; border-color: #fff; color: var(--solid); }
+
+/* As tall as the window, with what it holds in the middle. */
+.lp-band.space-screen > .lp-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: max(32rem, calc(100vh - 49px));
+  padding-block: 3rem;
+}
+.lp-frame .lp-side .lp-band.space-screen > .lp-inner { box-sizing: border-box; }
+.space-screen .lp-col { gap: 2.5rem; }
+
+/* Laid over the edge of the band before it, which makes room for it. A page being arranged has the way to add a
+   section between the two. */
+.lp-band.overlap { z-index: 1; margin-block-start: -5.5rem; }
+.lp-band.overlap > .lp-inner { padding-block-start: 0; }
+.lp-band:is(:has(+ .overlap), :has(+ .lpe-insert + .overlap)) > .lp-inner { padding-block-end: 8.5rem; }
+
+/* Twelve columns of tiles, each as wide and as tall as it says, packed in reading order. */
+.lp-cols.cols-mosaic, .lp-cols.cols-tabs { grid-template-columns: minmax(0, 1fr); }
+.cols-mosaic > .lp-col { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(9.5rem, auto); grid-auto-flow: dense; gap: 1rem; }
+.cols-mosaic > .lp-col > * { grid-column: span 4; }
+.cols-mosaic > .lp-col > .span-3 { grid-column: span 3; }
+.cols-mosaic > .lp-col > .span-5 { grid-column: span 5; }
+.cols-mosaic > .lp-col > .span-6 { grid-column: span 6; }
+.cols-mosaic > .lp-col > .span-7 { grid-column: span 7; }
+.cols-mosaic > .lp-col > .span-8 { grid-column: span 8; }
+.cols-mosaic > .lp-col > .span-9 { grid-column: span 9; }
+.cols-mosaic > .lp-col > :is(.span-12, .lpe-add) { grid-column: 1 / -1; }
+.cols-mosaic > .lp-col > .tall { grid-row: span 2; }
+@container lp (max-width: 64rem) {
+  .cols-mosaic > .lp-col > :is(.span-3, .span-4, .span-5) { grid-column: span 6; }
+  .cols-mosaic > .lp-col > :is(.span-6, .span-7, .span-8, .span-9) { grid-column: 1 / -1; }
+}
+@container lp (max-width: 45rem) {
+  .cols-mosaic > .lp-col { grid-auto-rows: auto; }
+  .cols-mosaic > .lp-col > .lp-mod { grid-column: 1 / -1; grid-row: auto; }
+  .cols-mosaic > .lp-col > .one-figure { grid-column: span 6; }
+}
+
+/* One module at a time, chosen by its name. */
+.lp-tabs { display: flex; gap: 1.6rem; margin-block-end: 1.1rem; border-block-end: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.lp.t-centered .lp-tabs { justify-content: safe center; }
+.lp-tab {
+  flex: none;
+  padding: 0.7rem 0.1rem;
+  border: 0;
+  border-block-end: 3px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font: 600 0.95rem/1.3 var(--font);
+  cursor: pointer;
+}
+.lp-tab:hover { color: var(--text-main); }
+.lp-tab[aria-selected="true"] { color: var(--text-main); border-block-end-color: var(--accent); }
+.lp-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cols-tabs .lp-head { display: none; }
+.lp-mod[hidden] { display: none; }
+/* A list that has a whole band to itself reads in two columns, not as one line stretched across it. */
+@container lp (min-width: 60rem) {
+  .cols-tabs .lp-mod:not([class*="var-"]) .lp-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; }
+}
+
+/* ---- the newer designs of a module ---- */
+
+/* A heading set large, for a page that opens with it. */
+.var-display .lp-heading { gap: 1rem; }
+.var-display .lp-heading h1 { font-size: clamp(2.3rem, 1rem + 5cqi, 4rem); line-height: 1.04; font-weight: 750; text-wrap: balance; overflow-wrap: break-word; }
+.var-display .lp-subtitle { font-size: clamp(1.05rem, 0.95rem + 0.6cqi, 1.3rem); }
+.var-display .lp-search input { block-size: 3.6rem; font-size: 1.05rem; }
+.var-display .lp-search-icon { block-size: 3.6rem; }
+.lp-heading .lp-buttons { margin-block-start: 0.4rem; }
+.lp-heading:not(.align-start) .lp-buttons { justify-content: center; }
+.cols-mosaic .lp-mod > .lp-heading { flex: 1; align-content: center; }
+.cols-mosaic .var-display .lp-heading h1 { font-size: clamp(2.1rem, 1rem + 3cqi, 3.2rem); }
+/* Side by side with no mark, the words start at the edge. */
+@container lp (min-width: 52rem) {
+  .var-split .lp-heading:not(:has(> .lp-logo)) { grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); grid-template-areas: "title search" "sub search"; }
+}
+
+/* A newspaper's name: the title across the page, and a ruled line with the day and where to go. */
+.var-masthead .lp-heading { justify-items: stretch; gap: 0.6rem; }
+.lp .var-masthead .lp-heading h1 { font-size: clamp(2.8rem, 1rem + 8cqi, 6rem); line-height: 1; font-weight: 700; }
+.var-masthead .lp-heading > :is(.lp-logo, .lp-subtitle) { justify-self: center; }
+.var-masthead .align-start > :is(.lp-logo, .lp-subtitle) { justify-self: start; }
+.lp-rule-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+  margin-block-start: 0.8rem;
+  padding-block: 0.7rem;
+  border-block: 1px solid var(--text-main);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.875rem;
+}
+.lp-rule-line nav { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; }
+.lp-rule-line .lp-link { color: var(--text-main); }
+
+/* Projects as a choice, and as how far along each one is. */
+.lp-filter { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lp-chip { display: block; padding: 0.35rem 0.95rem; border: 1px solid var(--card-border); border-radius: 999px; background: var(--sheet); color: inherit; font-size: 0.875rem; font-weight: 550; text-decoration: none; }
+.lp-chip:hover { border-color: var(--accent-line); }
+.lp-chip.on { background: var(--text-main); border-color: var(--text-main); color: var(--canvas); }
+.lp-prog { display: grid; gap: 0.75rem; }
+.lp-prog-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 12rem) minmax(0, 1fr) 8.5rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  color: inherit;
+  text-decoration: none;
+}
+.lp-prog-row:hover { border-color: var(--accent-line); }
+.lp-prog-name { font-weight: 650; overflow-wrap: anywhere; }
+.lp-prog-share { text-align: end; font-weight: 650; font-variant-numeric: tabular-nums; }
+.lp-prog-bar, .lp-standing { display: grid; gap: 0.6rem; }
+.lp-standing { flex: 1; align-content: center; gap: 0.9rem; }
+.lp-bar { display: block; inline-size: 100%; block-size: 0.6rem; border-radius: 4px; background: var(--surface-dim); transform: scaleX(var(--rtl-flip)); }
+.lp-standing .lp-bar { block-size: 0.9rem; }
+.st-new { fill: var(--hue-off); background: var(--hue-off); }
+.st-planned { fill: var(--hue-hold); background: var(--hue-hold); }
+.st-in_progress { fill: var(--hue-open); background: var(--hue-open); }
+.st-done { fill: var(--hue-done); background: var(--hue-done); }
+.lp-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-size: 0.8rem; color: var(--text-dim); }
+.lp-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.lp-legend i { inline-size: 0.55rem; block-size: 0.55rem; border-radius: 50%; }
+.lp-legend b { color: var(--text-main); font-variant-numeric: tabular-nums; }
+@container lp (max-width: 45rem) {
+  .lp-prog-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.7rem; }
+  .lp-prog-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* One number, as large as its tile. */
+.lp-frame ~ .lp-footer > .lp-inner { max-inline-size: none; }
+.space-screen .lp-mod:has(> .lp-heading:not(.align-start)) ~ .var-chips .lp-cards { justify-content: center; }
+.lp-figure-one { margin: auto 0 0; font-size: clamp(2.4rem, 1.6rem + 2.4cqi, 3.6rem); font-weight: 750; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.one-figure .lp-head { border: 0; padding: 0; }
+@container lp (max-width: 45rem) {
+  .lp-cols:has(.one-figure):not(.cols-1, .cols-tabs, .cols-mosaic) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.one-figure .lp-head-icon { display: none; }
+
+/* A table of reports: votes, title, state and day, each in its own column down the list. */
+.lp-table { display: grid; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--sheet); overflow: hidden; }
+.var-table.style-card { padding: 0; border: 0; background: none; box-shadow: none; }
+.lp-table li + li { border-block-start: 1px solid var(--border); }
+.lp-table a { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) 8rem 5rem; align-items: center; gap: 1rem; padding: 0.7rem 1rem; color: inherit; text-decoration: none; }
+.lp-table a:hover { background: var(--surface-hover); }
+.lp-table .brief-title { white-space: normal; overflow-wrap: anywhere; font-weight: 550; }
+.lp-table .status { justify-self: start; }
+.lp-table .when { grid-column: 4; text-align: end; }
+@container lp (max-width: 45rem) {
+  .lp-table a { grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: 0.3rem 0.8rem; }
+  .lp-table .score { grid-row: 1 / span 2; }
+  .lp-table .brief-text { grid-column: 2 / -1; }
+  .lp-table .status { grid-column: 2; grid-row: 2; }
+  .lp-table .when { grid-column: 3; grid-row: 2; }
+}
+
+/* One report told in full. */
+.lp-lead { display: flex; flex-direction: column; align-items: flex-start; gap: 0.8rem; flex: 1; color: inherit; text-decoration: none; }
+.lp-lead-title { font-size: clamp(1.35rem, 1rem + 1.2cqi, 1.8rem); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.lp-lead:hover .lp-lead-title, .lp-news a:hover .lp-news-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+.lp-lead-words { max-inline-size: 60ch; color: var(--text-dim); line-height: 1.55; overflow-wrap: anywhere; }
+.lp-lead-foot { display: flex; align-items: center; gap: 0.9rem; margin-block-start: auto; }
+.lp-lead-foot .when { display: block; }
+.cols-mosaic .lp-lead-words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.lp.f-serif .lp-lead-title { font-size: clamp(2rem, 1rem + 3.4cqi, 3.4rem); line-height: 1.06; }
+.lp.f-serif .lp-lead-words { font-size: 1.15rem; }
+.lp.f-serif .lp-lead-foot { margin-block-start: 0.6rem; }
+/* Cards in a band of their own: three across, so six of them are two whole rows. */
+@container lp (min-width: 60rem) {
+  .cols-1 .var-cards .lp-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.lp-lead + .lp-rows { margin-block-start: 1rem; padding-block-start: 0.6rem; border-block-start: 1px solid var(--border); }
+
+/* Titles alone, one under another between rules. */
+.var-split .lp-heading h1 { text-wrap: balance; }
+@container lp (max-width: 45rem) {
+  .lp-col + .lp-col > .var-headlines { margin-block-start: 1rem; padding-block-start: 1.2rem; border-block-start: 1px solid var(--card-border); }
+}
+.lp-news { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; align-content: space-between; }
+.lp-news li + li { border-block-start: 1px solid var(--card-border); }
+.lp-news a { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.4rem; padding-block: 1rem; color: inherit; text-decoration: none; }
+.lp-news li:first-child a { padding-block-start: 0; }
+.lp-news-title { font-size: 1.3rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.lp-news .when { white-space: normal; overflow-wrap: anywhere; }
+@container lp (min-width: 45rem) {
+  .cols-2-1:has(.lp-news) > .lp-col:last-child { padding-inline-start: 1.6rem; border-inline-start: 1px solid var(--card-border); }
+}
+.lp.f-serif .lp-head { border-block-end-color: var(--text-main); }
+.lp.f-serif .lp-head h3 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; text-transform: none; white-space: normal; }
+.lp.f-serif .lp-head-icon { display: none; }
+.lp.f-serif :is(.brief-title, .when, .brief-project, .status, .score, .lp-accepts, .lp-footer, .button) { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+/* Month by month down a line: on both sides of it, or with the months at its edge. */
+.lp-time { display: grid; gap: 1.6rem; inline-size: min(100%, 66rem); margin-inline: auto; }
+.lp-time-month { position: relative; display: grid; gap: 1.2rem; }
+.lp-time-month::before { content: ""; position: absolute; inset-block: 0 -1.6rem; inset-inline-start: 0.4rem; inline-size: 2px; background: var(--card-border); }
+.lp-time-month:last-child::before { inset-block-end: 0; }
+.lp-time-month h4 { position: relative; justify-self: start; margin: 0; padding: 0.35rem 1rem; border-radius: 999px; background: var(--text-main); color: var(--canvas); font-size: 0.875rem; font-weight: 650; }
+.lp-time-month h4::first-letter { text-transform: uppercase; }
+.lp-time-month ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-inline-start: 2.2rem; }
+.lp-time-month li { position: relative; }
+.lp-time-month li::before { content: ""; position: absolute; inset-block-start: 1.5rem; inset-inline-start: -2.25rem; inline-size: 0.8rem; block-size: 0.8rem; border-radius: 50%; background: var(--hue-done); box-shadow: 0 0 0 4px var(--canvas); }
+.lp-time-month a { display: grid; gap: 0.5rem; padding: 1.1rem 1.25rem; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--sheet); color: inherit; text-decoration: none; }
+.lp-time-month a:hover { border-color: var(--accent-line); }
+.lp-time-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.lp-time-title { font-size: 1.1rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+@container lp (min-width: 52rem) {
+  .var-axis .lp-time-month::before { inset-inline-start: calc(50% - 1px); }
+  .var-axis .lp-time-month h4 { justify-self: center; }
+  .var-axis .lp-time-month ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 4.5rem; padding: 0; }
+  .var-axis .lp-time-month li::before { inset-inline-start: auto; inset-inline-end: -2.65rem; }
+  .var-axis .lp-time-month li:nth-child(even) { inset-block-start: 2.4rem; }
+  .var-axis .lp-time-month li:nth-child(even)::before { inset-inline-end: auto; inset-inline-start: -2.65rem; }
+  .var-axis .lp-time-month:has(li:nth-child(even)) { padding-block-end: 2.4rem; }
+  .var-months .lp-time-month { grid-template-columns: 11rem minmax(0, 1fr); }
+  .var-months .lp-time-month::before { inset-inline-start: 12.6rem; }
+  .var-months .lp-time-month h4 { justify-self: end; align-self: start; padding: 1.1rem 0; background: none; color: var(--text-main); font-size: 1.05rem; }
+}
+
+/* The roadmap as a board of cards. */
+.lp-kan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.lp-kan-col { --k: var(--hue-off); display: grid; align-content: start; gap: 0.7rem; padding: 0.9rem; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--k) 9%, var(--canvas)); }
+.lp-kan-col.k-planned { --k: var(--hue-hold); }
+.lp-kan-col.k-in_progress { --k: var(--hue-open); }
+.lp-kan-col.k-done { --k: var(--hue-done); }
+.lp-kan-col h4 { display: flex; align-items: center; gap: 0.55rem; margin: 0; padding: 0.2rem 0.2rem 0.3rem; font-size: 0.95rem; font-weight: 650; }
+.lp-kan-col h4::before { content: ""; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: var(--k); }
+.lp-kan-card { display: grid; align-content: space-between; gap: 0.9rem; min-block-size: 7.2rem; padding: 0.95rem 1rem; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--sheet); color: inherit; text-decoration: none; }
+.lp-kan-card:hover { border-color: var(--accent-line); }
+.lp-kan-title { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.lp-kan-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 0.8rem; font-size: 0.8rem; color: var(--text-dim); }
+.lp-kan-foot b { color: var(--text-main); }
+.lp-kan-none { margin: 0; padding: 1rem; text-align: center; color: var(--text-dim); }
+@container lp (max-width: 64rem) { .lp-kan { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container lp (max-width: 45rem) {
+  .lp-kan { grid-template-columns: minmax(0, 1fr); }
+  .lp-kan-card { min-block-size: 0; }
+}
+
+/* Links as what somebody came to do, as a menu, and as the one thing the page asks for. */
+.lp-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.1rem; }
+.lp-acts a { display: grid; justify-items: center; align-content: start; gap: 0.4rem; block-size: 100%; padding: 1.6rem 1.25rem; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--sheet); box-shadow: var(--shadow-md); color: inherit; text-align: center; text-decoration: none; transition: transform 0.2s var(--ease), border-color 0.15s var(--ease); }
+.lp-acts a:hover { transform: translateY(-2px); border-color: var(--accent-line); }
+.lp-acts b { font-size: 1.05rem; }
+.lp-acts a > span:last-child:not(.lp-act-icon) { font-size: 0.875rem; color: var(--text-dim); }
+.lp-act-icon { display: grid; place-items: center; color: var(--accent); }
+.lp-acts .lp-act-icon svg { inline-size: 1.8rem; block-size: 1.8rem; margin-block-end: 0.3rem; }
+.lp-menu { display: grid; gap: 0.15rem; }
+.lp-menu a { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.6rem; border-radius: var(--radius); color: inherit; font-size: 0.925rem; text-decoration: none; }
+.lp-menu a:hover { background: var(--surface-hover); }
+.lp-menu b { font-weight: 550; }
+.lp-callout { margin: 0; font-size: 1.35rem; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+.var-callout { justify-content: space-between; gap: 1rem; }
+.var-callout .lp-buttons { align-items: center; }
+@container lp (min-width: 52rem) {
+  .cols-1 .var-callout { flex-direction: row; align-items: center; }
+}
+@container lp (max-width: 45rem) {
+  .lp-acts a { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 0 1rem; padding: 1rem 1.1rem; text-align: start; }
+  .lp-acts .lp-act-icon { grid-row: 1 / span 2; }
+  .lp-acts .lp-act-icon svg { margin: 0; }
+}
+[data-module], [data-band] { scroll-margin-block: 5rem; }
+
 /* ---- the foot ---- */
 
 /* Outside the front page the foot sits under main, in a column so a short page
@@ -3313,6 +3628,12 @@ body > main:has(> .lpe) {
 
 .lpe-diagram i { flex: 1; border-radius: 2px; background: currentColor; opacity: 0.55; }
 .lpe-diagram i.w2 { flex: 2; }
+.lpe-diagram:is(.is-mosaic, .is-tabs) { display: grid; }
+.lpe-diagram.is-mosaic { grid-template: 1fr 1fr / 2fr 1fr 1fr; }
+.lpe-diagram.is-mosaic i:first-child { grid-row: span 2; }
+.lpe-diagram.is-mosaic i:last-child { grid-column: span 2; }
+.lpe-diagram.is-tabs { grid-template: 4px 1fr / repeat(3, 1fr); }
+.lpe-diagram.is-tabs i:last-child { grid-column: 1 / -1; }
 .picker-icon .lpe-diagram { inline-size: 34px; block-size: 22px; }
 
 .lpe-links { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; margin-block-end: 0.75rem; }
@@ -3376,6 +3697,7 @@ body > main:has(> .lpe) {
 .lpe-theme-about { padding-inline: 0.2rem; font-size: 0.72rem; line-height: 1.4; color: var(--text-dim); }
 .lpe-thumb {
   position: relative;
+  container-type: inline-size;
   display: block;
   block-size: 14rem;
   overflow: hidden;
@@ -3387,11 +3709,17 @@ body > main:has(> .lpe) {
 .lpe-thumb-page {
   display: block;
   inline-size: 1180px;
-  transform: scale(0.235);
+  transform: scale(0.25);
   transform-origin: top left;
+}
+/* Exactly as wide as its card, where the browser can divide one length by another. */
+@supports (transform: scale(calc(1px / 1px))) {
+  .lpe-thumb-page { transform: scale(calc(100cqi / 1180px)); }
 }
 [dir="rtl"] .lpe-thumb-page { transform-origin: top right; }
 .lpe-thumb-page .lp { min-block-size: 0; }
+/* A window has no height in here. */
+.lpe-thumb-page .space-screen > .lp-inner { min-block-size: 46rem; }
 .lpe-thumb-page *, .lpe-thumb-page *::before, .lpe-thumb-page *::after { animation: none !important; transition: none !important; }
 .lpe-warn { display: flex; gap: 0.4rem; align-items: flex-start; color: var(--hue-warn, var(--text-dim)); }
 .lpe-warn svg { flex: none; margin-block-start: 0.15rem; }

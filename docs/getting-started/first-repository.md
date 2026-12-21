@@ -324,7 +324,7 @@ planned idea share *planned*, and a fixed problem and a shipped idea share
   the reply on each report is where the team says why.
 
 The page loads the first hundred of each lane; the dialog reads the rest from the
-server. The front page's roadmap module shows the first three of each.
+server. The front page's roadmap module shows the first four of each.
 
 A project can keep its roadmap to the team: with **Public roadmap** off, its
 roadmap page and the tile that leads to it are the team's alone, it is left out

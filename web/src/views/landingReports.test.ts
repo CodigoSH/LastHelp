@@ -171,15 +171,16 @@ describe("the ready-made fronts", () => {
       expect(seen.has(key)).toBe(false);
       seen.add(key);
     }
-    // And they differ in more than colour: at least four distinct typefaces-or-backdrops-or-cards across the set.
-    const dressed = new Set(LANDING_THEMES.map((t) => `${t.dress.font}/${t.dress.backdrop}/${t.dress.cards}`));
-    expect(dressed.size).toBeGreaterThanOrEqual(6);
+    // And they differ in their bones, not in their colours: the shape of the page and what each section is laid out as.
+    const bones = new Set(LANDING_THEMES.map((t) => JSON.stringify([t.dress.frame ?? "", t.bands().map((b) => b.columns)])));
+    expect(LANDING_THEMES.length).toBe(10);
+    expect(bones.size).toBeGreaterThanOrEqual(9);
   });
   test("applying one keeps the operator's own words and swaps the look", () => {
-    const minimal = LANDING_THEMES.find((t) => t.id === "minimal")!;
+    const magazine = LANDING_THEMES.find((t) => t.id === "magazine")!;
     const classic = LANDING_THEMES.find((t) => t.id === "classic")!;
-    const made = themed(minimal, { title: "Mine", footer_text: "x", accent: "#112233", look: "vivid", radius: "round", backdrop: "mesh" });
-    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "minimal", font: "sans", cards: "line", radius: "sharp", titles: "caps", backdrop: "plain", density: "airy", width: "narrow" });
+    const made = themed(magazine, { title: "Mine", footer_text: "x", accent: "#112233", look: "mosaic", frame: "split", side: "end", radius: "round", backdrop: "mesh" });
+    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "magazine", font: "serif", cards: "line", radius: "sharp", titles: "rule", backdrop: "paper" });
     // A theme leaves nothing of the last one's dress behind.
     expect(themed(classic, made.settings).settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "classic" });
   });

@@ -23,10 +23,10 @@ export type LandingKind =
   | "links"
   | "image";
 
-export type LandingColumns = "1" | "1-1" | "1-1-1" | "2-1" | "1-2" | "1-1-1-1";
+export type LandingColumns = "1" | "1-1" | "1-1-1" | "2-1" | "1-2" | "1-1-1-1" | "mosaic" | "tabs";
 
-/** The six layouts, in the order the editor offers them. */
-export const LANDING_LAYOUTS: LandingColumns[] = ["1", "1-1", "1-1-1", "2-1", "1-2", "1-1-1-1"];
+/** The eight layouts, in the order the editor offers them. */
+export const LANDING_LAYOUTS: LandingColumns[] = ["1", "1-1", "1-1-1", "2-1", "1-2", "1-1-1-1", "mosaic", "tabs"];
 
 /** How many columns a layout has. */
 export function columnCount(c: LandingColumns): number {
@@ -35,10 +35,14 @@ export function columnCount(c: LandingColumns): number {
 
 export interface LandingLink {
   label: string;
-  to: "form" | "board" | "roadmap" | "url";
+  /** "bug" and "idea" are where something is reported from, whichever projects there are; "section" is a place on this page. */
+  to: "form" | "board" | "roadmap" | "url" | "bug" | "idea" | "section";
   scope?: string;
   url?: string;
   button?: boolean;
+  /** The mark and the line under the label, drawn where links are cards or a menu. */
+  icon?: string;
+  about?: string;
 }
 
 export interface LandingModule {
@@ -46,7 +50,7 @@ export interface LandingModule {
   kind: LandingKind;
   name?: string;
   hide_name?: boolean;
-  style?: "" | "soft" | "plain";
+  style?: "" | "soft" | "plain" | "solid";
   body?: string;
   tone?: "" | "note" | "notice";
   title?: string;
@@ -84,6 +88,13 @@ export interface LandingModule {
   shadow?: "" | "none" | "soft" | "strong";
   padding?: "" | "none" | "compact" | "roomy";
   display?: "" | "list";
+  /** Its place in a mosaic: how many of the twelve columns, and whether two rows. */
+  span?: number;
+  tall?: boolean;
+  /** Leaves out the first few of a list of reports. */
+  skip?: number;
+  /** The one number a statistics module shows; empty is the usual three. */
+  figure?: "" | "received" | "open" | "done" | "votes" | "projects";
   links?: LandingLink[];
   image?: string;
   alt?: string;
@@ -96,9 +107,11 @@ export interface LandingBand {
   cells: LandingModule[][];
   name?: string;
   hide_name?: boolean;
-  background?: "" | "soft" | "accent";
+  background?: "" | "soft" | "accent" | "sheet" | "solid";
   width?: "" | "full";
-  spacing?: "" | "compact" | "airy";
+  spacing?: "" | "compact" | "airy" | "screen";
+  /** Pulled up over the edge of the band before it. */
+  overlap?: boolean;
 }
 
 export interface LandingSettings {
@@ -106,7 +119,10 @@ export interface LandingSettings {
   description?: string;
   share_image?: string;
   /** The ready-made front the page started from; the choices below are what dress it. */
-  look?: "" | "classic" | "minimal" | "panel" | "editorial" | "terminal" | "catalogue" | "vivid";
+  look?: "" | "classic" | "help" | "mosaic" | "app" | "board" | "split" | "magazine" | "timeline" | "finder" | "status";
+  /** The shape of the page: bands one under another, or the first held at one side while the rest scrolls. */
+  frame?: "" | "sidebar" | "split";
+  side?: "" | "end";
   radius?: "" | "sharp" | "round";
   cards?: "" | "outline" | "raised" | "flat" | "line" | "marked";
   density?: "" | "compact" | "airy";
@@ -143,6 +159,15 @@ export interface LandingBoard {
   icon?: string;
   /** How many projects this one's organisation has in all, when the module shows only the first few. */
   org_total?: number;
+  standing?: LandingStanding;
+}
+
+/** How a set of reports is spread over what is being done with them. */
+export interface LandingStanding {
+  new: number;
+  planned: number;
+  in_progress: number;
+  done: number;
 }
 
 export interface LandingReport {
@@ -155,18 +180,25 @@ export interface LandingReport {
   closed_at?: number;
   /** The day it got where it is: when its state last changed, or when it was reported. */
   changed_at?: number;
+  /** How it starts, when the module tells its first report in full. */
+  excerpt?: string;
 }
 
 export interface LandingRoadmap {
   planned: LandingReport[];
   in_progress: LandingReport[];
   done: LandingReport[];
+  /** What nobody has planned yet, when the roadmap is drawn as a whole board. */
+  open?: LandingReport[];
 }
 
 export interface LandingCounts {
   received: number;
   open: number;
   done: number;
+  votes?: number;
+  projects?: number;
+  standing?: LandingStanding;
 }
 
 /** What each data module was filled with, by module id. */
@@ -180,6 +212,10 @@ export interface LandingContext {
   editing?: boolean;
   /** The band or module the editor has chosen, by id. */
   selected?: string;
+  /** The project the visitor narrowed the page to, as "org/board". */
+  project?: string;
+  /** The page being drawn, which a link to one of its sections is named from. */
+  page?: LandingPage;
 }
 
 /**
@@ -229,9 +265,9 @@ export function kindName(m: LandingModule, text: Text): string {
     case "roadmap":
       return text.t("landing.moduleRoadmap");
     case "statistics":
-      return text.t("landing.moduleStats");
+      return m.figure ? figureName(m.figure, text) : text.t("landing.moduleStats");
     case "links":
-      return text.t("landing.moduleLinks");
+      return m.variant === "callout" ? text.t("landing.calloutTitle") : text.t("landing.moduleLinks");
     default:
       return "";
   }
@@ -324,19 +360,22 @@ function dressing(m: LandingModule): string {
 
 /** The whole page: its bands, then its footer. */
 export function landingPage(page: LandingPage, ctx: LandingContext, text: Text): string {
-  if (!ctx.editing) {
-    const d = dress(page);
-    return `<div class="lp${d.classes}"${d.attrs}>
-      ${page.bands.map((b) => band(b, ctx, text)).join("")}
-      ${footer(page.settings, ctx, text)}
-    </div>`;
-  }
+  ctx = { ...ctx, page };
+  const d = dress(page);
   // While editing, a way to add a section sits before every band and after
   // the last one: a new section goes exactly where it was asked for.
-  const d = dress(page);
-  return `<div class="lp lp-editing${d.classes}"${d.attrs}>
-    ${insertBand(0, text)}
-    ${page.bands.map((b, i) => band(b, ctx, text) + insertBand(i + 1, text)).join("")}
+  const insert = (at: number) => (ctx.editing ? insertBand(at, text) : "");
+  const stack = (from: number) => page.bands.slice(from).map((b, i) => band(b, ctx, text) + insert(from + i + 1)).join("");
+  // A page with a side needs something beside it: with one band there is only the band.
+  const frame = page.bands.length > 1 ? page.settings?.frame : "";
+  const body = frame
+    ? `<div class="lp-frame frame-${escapeAttr(frame)}${page.settings.side === "end" ? " side-end" : ""}">
+        <aside class="lp-side">${band(page.bands[0]!, ctx, text)}</aside>
+        <div class="lp-main">${insert(1)}${stack(1)}</div>
+      </div>`
+    : insert(0) + stack(0);
+  return `<div class="lp${ctx.editing ? " lp-editing" : ""}${d.classes}"${d.attrs}>
+    ${body}
     ${footer(page.settings, ctx, text)}
   </div>`;
 }
@@ -352,6 +391,7 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
     b.background ? `bg-${b.background}` : "",
     b.width === "full" ? "full" : "",
     `space-${b.spacing || "normal"}`,
+    b.overlap ? "overlap" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -364,11 +404,12 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
     ${ctx.editing ? bandTools(text) : ""}
     <div class="lp-inner">
       ${name ? `<h2 class="lp-pill"><span>${escapeHTML(name)}</span></h2>` : ""}
+      ${b.columns === "tabs" ? tabs(b, ctx, text) : ""}
       <div class="lp-cols cols-${escapeAttr(b.columns)}">
         ${b.cells
           .map(
             (cell, i) => `<div class="lp-col" data-column="${i}">
-              ${cell.map((m) => module(m, ctx, text)).join("")}
+              ${cell.map((m) => module(m, ctx, text, b.columns === "tabs" && m.id !== shownTab(b, ctx))).join("")}
               ${ctx.editing ? addModule(b.id, i, cell.length === 0, text) : ""}
             </div>`,
           )
@@ -378,6 +419,23 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
   </section>`;
 }
 
+/** Which module of a band of tabs is seen first: the one being edited, or the first. */
+function shownTab(b: LandingBand, ctx: LandingContext): string {
+  const all = b.cells[0] ?? [];
+  return (all.find((m) => ctx.editing && m.id === ctx.selected) ?? all[0])?.id ?? "";
+}
+
+/** The names of the modules of a band of tabs, one of them pressed. */
+function tabs(b: LandingBand, ctx: LandingContext, text: Text): string {
+  const shown = shownTab(b, ctx);
+  return `<div class="lp-tabs" role="tablist">${(b.cells[0] ?? [])
+    .map(
+      (m) => `<button type="button" role="tab" class="lp-tab" data-lp-tab="${escapeAttr(m.id)}"
+        aria-selected="${m.id === shown}">${escapeHTML(moduleLabel(m, text))}</button>`,
+    )
+    .join("")}</div>`;
+}
+
 /**
  * One module, in its frame.
  *
@@ -385,24 +443,27 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
  * would read as a page that failed to load, and would leave the operator
  * nothing to click to fix it.
  */
-export function module(m: LandingModule, ctx: LandingContext, text: Text): string {
+export function module(m: LandingModule, ctx: LandingContext, text: Text, hidden = false): string {
   const inner = moduleBody(m, ctx, text);
-  const named = NAMED.has(m.kind) && !m.hide_name;
+  const named = NAMED.has(m.kind) && !m.hide_name && m.variant !== "callout";
   const head = named
     ? `<header class="lp-head">
         <span class="lp-head-icon" aria-hidden="true">${kindIcon(m)}</span>
         <h3>${escapeHTML((m.name ?? "").trim() || kindName(m, text))}</h3>
       </header>`
     : "";
-  const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}${m.variant ? ` var-${escapeAttr(m.variant)}` : ""}${dressing(m)}`;
+  const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}${m.variant ? ` var-${escapeAttr(m.variant)}` : ""}${
+    m.span ? ` span-${escapeAttr(String(m.span))}` : ""
+  }${m.tall ? " tall" : ""}${m.figure ? " one-figure" : ""}${dressing(m)}`;
+  const away = hidden ? " hidden" : "";
   if (!ctx.editing) {
-    return `<article class="${frame}" data-module="${escapeAttr(m.id)}">
+    return `<article class="${frame}" data-module="${escapeAttr(m.id)}"${away}>
       ${head}${inner}
     </article>`;
   }
   const selected = ctx.selected === m.id;
   return `<article class="${frame}${selected ? " is-selected" : ""}"
-      data-module="${escapeAttr(m.id)}" tabindex="0" aria-label="${escapeAttr(moduleLabel(m, text))}">
+      data-module="${escapeAttr(m.id)}"${away} tabindex="0" aria-label="${escapeAttr(moduleLabel(m, text))}">
     ${moduleTools(m, text)}
     ${head}${inner}
   </article>`;
@@ -418,15 +479,15 @@ function moduleBody(m: LandingModule, ctx: LandingContext, text: Text): string {
     case "search":
       return search(text);
     case "boards":
-      return boards(m, (data as LandingBoard[] | undefined) ?? [], text);
+      return boards(m, (data as LandingBoard[] | undefined) ?? [], text, ctx.project);
     case "reports":
       return reports(m, (data as LandingReport[] | undefined) ?? [], text);
     case "roadmap":
-      return roadmap((data as LandingRoadmap | undefined) ?? null, text);
+      return roadmap((data as LandingRoadmap | undefined) ?? null, text, m.variant === "board");
     case "statistics":
-      return statistics((data as LandingCounts | undefined) ?? null, text);
+      return statistics(m, (data as LandingCounts | undefined) ?? null, text);
     case "links":
-      return links(m.links ?? [], ctx, text);
+      return links(m, ctx, text);
     case "image":
       return picture(m, ctx, text);
   }
@@ -524,8 +585,9 @@ function logo(src: string | undefined, size: "" | "small" | "large"): string {
 }
 
 function heading(m: LandingModule, ctx: LandingContext, text: Text): string {
-  const title = (m.title ?? "").trim() || ctx.instance.name || text.t("app.name");
-  const subtitle = (m.subtitle ?? "").trim() || text.t("app.tagline");
+  const words = headingWords(m, ctx.instance, text);
+  const title = (m.title ?? "").trim() || words.title;
+  const subtitle = (m.subtitle ?? "").trim() || words.subtitle;
   // Written where it is read while editing, like the words of a text module.
   const editable = (field: "title" | "subtitle") =>
     ctx.editing ? ` contenteditable="true" spellcheck="true" data-field="${field}" data-for="${escapeAttr(m.id)}"` : "";
@@ -534,7 +596,41 @@ function heading(m: LandingModule, ctx: LandingContext, text: Text): string {
     <h1${editable("title")}>${escapeHTML(title)}</h1>
     <p class="lp-subtitle"${editable("subtitle")}>${escapeHTML(subtitle)}</p>
     ${m.with_search ? search(text) : ""}
+    ${headingLinks(m, ctx, text)}
   </div>`;
+}
+
+/** The buttons and links under a heading, or the line of them that crosses a masthead with today's date. */
+function headingLinks(m: LandingModule, ctx: LandingContext, text: Text): string {
+  const all = (m.links ?? []).map((l) => linkTag(l, ctx, text)).join("");
+  if (m.variant === "masthead") {
+    return `<div class="lp-rule-line"><span>${escapeHTML(text.date(Math.floor(Date.now() / 1000)))}</span><nav>${all}</nav></div>`;
+  }
+  return all ? `<div class="lp-buttons">${all}</div>` : "";
+}
+
+/** What a theme's heading says until the operator writes something, by its id: a title, and a line or the tagline. */
+const HEADINGS: Record<string, { title: string; line?: string }> = {
+  "heading-help": { title: "landing.helpTitle", line: "landing.helpLine" },
+  "heading-mosaic": { title: "landing.mosaicTitle" },
+  "heading-board": { title: "landing.boardTitle", line: "landing.boardLine" },
+  "heading-split": { title: "landing.splitTitle" },
+  "heading-timeline": { title: "landing.timelineTitle", line: "landing.timelineLine" },
+  "heading-finder": { title: "landing.finderTitle", line: "landing.finderLine" },
+  "heading-status": { title: "landing.statusTitle", line: "landing.statusLine" },
+};
+
+/**
+ * The words a heading falls back to: the installation's name and tagline, or what its theme says. Looked up by id like
+ * the default page's, so a page nobody wrote on reads in the visitor's language.
+ */
+export function headingWords(m: Pick<LandingModule, "id">, instance: { name?: string }, text: Text): { title: string; subtitle: string } {
+  const name = instance.name || text.t("app.name");
+  const own = HEADINGS[m.id];
+  return {
+    title: own ? text.t(own.title, { name }) : name,
+    subtitle: text.t(own?.line ?? "app.tagline"),
+  };
 }
 
 /**
@@ -581,11 +677,14 @@ function words(m: LandingModule, ctx: LandingContext, text: Text): string {
  * Where to report: the boards, as cards or as a list, grouped under their
  * organisation when there is more than one.
  */
-export function boards(m: LandingModule, rows: LandingBoard[], text: Text): string {
+export function boards(m: LandingModule, rows: LandingBoard[], text: Text, chosen = ""): string {
   if (rows.length === 0) return emptyState(text.t("landing.noBoards"), icons.repository(28));
+  if (m.variant === "filter") return boardFilter(rows, chosen, text);
   const orgs = [...new Set(rows.map((r) => r.org))];
   const draw = (list: LandingBoard[]) =>
-    m.display === "list"
+    m.variant === "progress"
+      ? `<ul class="lp-prog">${list.map((b) => boardProgress(b, text)).join("")}</ul>`
+      : m.display === "list"
       ? `<ul class="lp-rows">${list
           .map(
             (b) => `<li><a class="brief" href="/${escapeAttr(b.org)}/${escapeAttr(b.slug)}">
@@ -630,6 +729,61 @@ export function boards(m: LandingModule, rows: LandingBoard[], text: Text): stri
     .join("");
 }
 
+/** The projects as a choice: the rest of the page answers for the one chosen, or for all of them. */
+function boardFilter(rows: LandingBoard[], chosen: string, text: Text): string {
+  const chip = (href: string, on: boolean, name: string) =>
+    `<li><a class="lp-chip${on ? " on" : ""}" href="${escapeAttr(href)}"${on ? ' aria-current="true"' : ""}>${escapeHTML(name)}</a></li>`;
+  return `<ul class="lp-filter">${chip("/", !chosen, text.t("board.all"))}${rows
+    .map((b) => chip(`/?project=${b.org}/${b.slug}`, chosen === `${b.org}/${b.slug}`, b.name))
+    .join("")}</ul>`;
+}
+
+const STANDING: Array<[keyof LandingStanding, string]> = [
+  ["done", "status.done"],
+  ["in_progress", "status.in_progress"],
+  ["planned", "status.planned"],
+  ["new", "landing.countOpen"],
+];
+
+const standingTotal = (s: LandingStanding) => STANDING.reduce((n, [key]) => n + s[key], 0);
+
+/**
+ * How far along a set of reports is, as one bar in the colours of the states. Drawn in SVG because a width that comes
+ * from the data would otherwise be an inline style, which the page's policy refuses.
+ */
+function standingBar(s: LandingStanding, text: Text): string {
+  const total = standingTotal(s);
+  const label = STANDING.map(([key, name]) => `${text.t(name)} ${text.number(s[key])}`).join(", ");
+  let at = 0;
+  const parts = STANDING.map(([key]) => {
+    const width = total ? (s[key] / total) * 100 : 0;
+    const x = at;
+    at += width;
+    return width ? `<rect class="st-${key}" x="${x.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="8"/>` : "";
+  }).join("");
+  return `<svg class="lp-bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="${escapeAttr(label)}">${parts}</svg>`;
+}
+
+/** What each colour of the bar is, with its number. */
+function standingLegend(s: LandingStanding, text: Text): string {
+  return `<ul class="lp-legend">${STANDING.map(
+    ([key, name]) => `<li><i class="st-${key}" aria-hidden="true"></i>${escapeHTML(text.t(name))} <b>${escapeHTML(text.number(s[key]))}</b></li>`,
+  ).join("")}</ul>`;
+}
+
+/** A project as a line of its own: how much of what it was told is done, and the bar of the rest. */
+function boardProgress(b: LandingBoard, text: Text): string {
+  const s = b.standing ?? { new: 0, planned: 0, in_progress: 0, done: 0 };
+  const total = standingTotal(s);
+  const share = total ? Math.round((s.done / total) * 100) : 0;
+  return `<li><a class="lp-prog-row" href="/${escapeAttr(b.org)}/${escapeAttr(b.slug)}">
+    ${markOf(b.name, b.icon, "lp-board-mark")}
+    <span class="lp-prog-name">${escapeHTML(b.name)}</span>
+    <span class="lp-prog-bar">${standingBar(s, text)}${standingLegend(s, text)}</span>
+    <span class="lp-prog-share">${escapeHTML(text.t("landing.percentDone", { n: text.number(share) }))}</span>
+  </a></li>`;
+}
+
 /**
  * What a board takes, as the marks of its kinds, each with how many it has had,
  * answered or not: a count of what is open sits at zero on a team that keeps up,
@@ -664,8 +818,70 @@ function reports(m: LandingModule, rows: LandingReport[], text: Text): string {
     return emptyState(text.t(empty), icons.queue(28));
   }
   // "More" opens the whole list on a page of its own, at the foot and the end of the module.
-  return `<ul class="lp-rows">${rows.map((r) => reportRow(m, r, text)).join("")}</ul>
+  return `${reportList(m, rows, text)}
     ${m.hide_more ? "" : `<p class="lp-more"><a href="/list/${escapeAttr(m.id)}">${escapeHTML(text.t("landing.more"))}${icons.chevron(14)}</a></p>`}`;
+}
+
+/** The rows of a list, in the design its module is drawn in. Most designs are the usual rows dressed otherwise. */
+function reportList(m: LandingModule, rows: LandingReport[], text: Text): string {
+  const usual = (list: LandingReport[]) => `<ul class="lp-rows">${list.map((r) => reportRow(m, r, text)).join("")}</ul>`;
+  const href = (r: LandingReport) => `/i/${escapeAttr(r.public_id)}`;
+  const day = (r: LandingReport) => r.closed_at ?? r.changed_at;
+  const state = (r: LandingReport) =>
+    r.status ? `<span class="status status-${escapeAttr(r.status)}">${escapeHTML(text.t(`status.${r.status}`))}</span>` : "";
+  const score = (r: LandingReport) => `<span class="score"><span class="count">${escapeHTML(text.number(r.votes))}</span></span>`;
+  const sub = (r: LandingReport) =>
+    [m.hide_project ? "" : r.board, `${text.number(r.votes)} ${text.t("roadmap.votes")}`].filter(Boolean).map(escapeHTML).join(" · ");
+  switch (m.variant) {
+    case "table":
+      return `<ul class="lp-table">${rows
+        .map(
+          (r) => `<li><a href="${href(r)}">${score(r)}
+            <span class="brief-text"><span class="brief-title">${escapeHTML(r.title)}</span>${
+              m.hide_project ? "" : `<span class="brief-project">${escapeHTML(r.board)}</span>`
+            }</span>
+            ${state(r)}${m.date === "hide" || !day(r) ? "" : `<span class="when">${escapeHTML(text.shortDate(day(r)!))}</span>`}</a></li>`,
+        )
+        .join("")}</ul>`;
+    case "featured": {
+      const [first, ...rest] = rows;
+      return `<a class="lp-lead" href="${href(first!)}">
+          ${state(first!)}
+          <span class="lp-lead-title">${escapeHTML(first!.title)}</span>
+          ${first!.excerpt ? `<span class="lp-lead-words">${escapeHTML(first!.excerpt)}</span>` : ""}
+          <span class="lp-lead-foot">${score(first!)}<span><b>${escapeHTML(m.hide_project ? "" : first!.board)}</b>${
+            m.date !== "hide" && day(first!) ? `<span class="when">${escapeHTML(text.date(day(first!)!))}</span>` : ""
+          }</span></span>
+        </a>${rest.length ? usual(rest) : ""}`;
+    }
+    case "headlines":
+      return `<ul class="lp-news">${rows
+        .map((r) => `<li><a href="${href(r)}">${state(r)}<span class="lp-news-title">${escapeHTML(r.title)}</span><span class="when">${sub(r)}</span></a></li>`)
+        .join("")}</ul>`;
+    case "axis":
+    case "months": {
+      // By month, newest first as the server sent them; one that says no day stays with the one before it.
+      const months: Array<{ name: string; rows: LandingReport[] }> = [];
+      for (const r of rows) {
+        const name = day(r) ? text.month(day(r)!) : (months.at(-1)?.name ?? "");
+        if (months.at(-1)?.name === name) months.at(-1)!.rows.push(r);
+        else months.push({ name, rows: [r] });
+      }
+      return `<div class="lp-time">${months
+        .map(
+          (g) => `<section class="lp-time-month"><h4>${escapeHTML(g.name)}</h4><ul>${g.rows
+            .map(
+              (r) => `<li><a href="${href(r)}"><span class="lp-time-top">${state(r)}${
+                day(r) ? `<span class="when">${escapeHTML(text.shortDate(day(r)!))}</span>` : ""
+              }</span><span class="lp-time-title">${escapeHTML(r.title)}</span><span class="when">${sub(r)}</span></a></li>`,
+            )
+            .join("")}</ul></section>`,
+        )
+        .join("")}</div>`;
+    }
+    default:
+      return usual(rows);
+  }
 }
 
 /**
@@ -698,7 +914,8 @@ export function reportRow(m: Pick<LandingModule, "show" | "lead" | "hide_project
  * module's own width, so it reads the same in a full band and in a narrow
  * column.
  */
-function roadmap(columns: LandingRoadmap | null, text: Text): string {
+function roadmap(columns: LandingRoadmap | null, text: Text, whole = false): string {
+  if (whole && columns) return wholeBoard(columns, text);
   const names: Array<[keyof LandingRoadmap, string]> = [
     ["planned", text.t("roadmap.planned")],
     ["in_progress", text.t("roadmap.in_progress")],
@@ -727,12 +944,47 @@ function roadmap(columns: LandingRoadmap | null, text: Text): string {
     .join("")}</div>`;
 }
 
+/** The roadmap as a board: four columns of cards, from what is open to what is done, each in its state's colour. */
+function wholeBoard(columns: LandingRoadmap, text: Text): string {
+  const names: Array<[keyof LandingRoadmap, string]> = [
+    ["open", text.t("landing.countOpen")],
+    ["planned", text.t("roadmap.planned")],
+    ["in_progress", text.t("roadmap.in_progress")],
+    ["done", text.t("roadmap.done")],
+  ];
+  if (!names.some(([key]) => (columns[key]?.length ?? 0) > 0)) return emptyState(text.t("landing.noneComing"), icons.open(28));
+  return `<div class="lp-kan">${names
+    .map(
+      ([key, name]) => `<section class="lp-kan-col k-${key}">
+        <h4>${escapeHTML(name)}</h4>
+        ${(columns[key] ?? [])
+          .map(
+            (r) => `<a class="lp-kan-card" href="/i/${escapeAttr(r.public_id)}">
+              <span class="lp-kan-title">${escapeHTML(r.title)}</span>
+              <span class="lp-kan-foot"><span>${escapeHTML(r.board)}</span><b>${escapeHTML(text.number(r.votes))} ${escapeHTML(text.t("roadmap.votes"))}</b></span>
+            </a>`,
+          )
+          .join("") || `<p class="lp-kan-none">—</p>`}
+      </section>`,
+    )
+    .join("")}</div>`;
+}
+
+/** What one figure is called. */
+function figureName(figure: string, text: Text): string {
+  return text.t(`landing.count${figure[0]!.toUpperCase()}${figure.slice(1)}`);
+}
+
 /**
  * How much came in and where it got to. Never three zeroes: with nothing
  * published the server sends nothing and this says there is nothing to count.
  */
-function statistics(counts: LandingCounts | null, text: Text): string {
+function statistics(m: LandingModule, counts: LandingCounts | null, text: Text): string {
   if (!counts) return emptyState(text.t("landing.noneCounted"), icons.overview(28));
+  if (m.figure) return `<p class="lp-figure-one">${escapeHTML(text.number(counts[m.figure] ?? 0))}</p>`;
+  if (m.variant === "progress" && counts.standing) {
+    return `<div class="lp-standing">${standingBar(counts.standing, text)}${standingLegend(counts.standing, text)}</div>`;
+  }
   const figure = (value: number, label: string) =>
     `<div class="lp-stat">
       <span class="lp-stat-number">${escapeHTML(text.number(value))}</span>
@@ -755,30 +1007,119 @@ export function linkHref(l: LandingLink): string {
       return `/${org}/${board}`;
     case "roadmap":
       return `/${org}/${board}/roadmap`;
+    case "bug":
+    case "idea":
+    case "section":
+      return `#${encodeURIComponent(l.scope ?? "")}`;
     default:
       return l.url ?? "#";
   }
 }
 
-function linkTag(l: LandingLink): string {
+/** A band or a module of the page by its id, with what it is called and drawn with. */
+function placeOf(id: string, ctx: LandingContext, text: Text): { name: string; icon: string; kind: string } | null {
+  for (const b of ctx.page?.bands ?? []) {
+    const m = b.cells.flat().find((x) => x.id === id);
+    if (m) return { name: moduleLabel(m, text), icon: kindIcon(m), kind: m.kind };
+    if (b.id === id) return { name: (b.name ?? "").trim() || defaultBandName(b.id, text) || text.t("landing.section"), icon: icons.section(16), kind: "" };
+  }
+  return null;
+}
+
+/** The list of projects a report can be started from: the first on the page. */
+function whereToReport(ctx: LandingContext): { id: string; rows: LandingBoard[] } | null {
+  const m = (ctx.page?.bands ?? []).flatMap((b) => b.cells.flat()).find((x) => x.kind === "boards");
+  return m ? { id: m.id, rows: (ctx.content[m.id] as LandingBoard[] | undefined) ?? [] } : null;
+}
+
+interface ReadyLink {
+  href: string;
+  /** The place on this page it scrolls to, or "". */
+  goto: string;
+  label: string;
+  about: string;
+  icon: string;
+}
+
+/**
+ * A link ready to draw, or null when there is nowhere for it to go: a section that was removed, or a report with no
+ * list of projects on the page. While editing it is drawn all the same, because it is where the operator fixes it.
+ */
+function readyLink(l: LandingLink, ctx: LandingContext, text: Text): ReadyLink | null {
+  const chosen = l.icon ? (icons as Record<string, ((s?: number) => string) | undefined>)[l.icon]?.(18) : undefined;
+  const label = l.label.trim();
+  const about = (l.about ?? "").trim();
+  if (l.to === "section") {
+    const place = placeOf(l.scope ?? "", ctx, text);
+    if (!place && !ctx.editing) return null;
+    return {
+      href: linkHref(l),
+      goto: l.scope ?? "",
+      label: label || place?.name || text.t("landing.section"),
+      about: about || (place?.kind === "roadmap" ? text.t("landing.roadmapAbout") : ""),
+      icon: chosen ?? place?.icon ?? icons.section(18),
+    };
+  }
+  if (l.to === "bug" || l.to === "idea") {
+    const where = whereToReport(ctx);
+    if (!where && !ctx.editing) return null;
+    const only = where?.rows.length === 1 && (where.rows[0]!.org_total ?? 1) < 2 ? where.rows[0]! : null;
+    return {
+      href: only ? `/${only.org}/${only.slug}/new` : `#${encodeURIComponent(where?.id ?? "")}`,
+      goto: only ? "" : (where?.id ?? ""),
+      label: label || text.t(l.to === "bug" ? "landing.reportBug" : "landing.reportIdea"),
+      about: about || text.t(l.to === "bug" ? "landing.reportBugAbout" : "landing.reportIdeaAbout"),
+      icon: chosen ?? (l.to === "bug" ? icons.bug(18) : icons.idea(18)),
+    };
+  }
+  const icon = { form: icons.add, board: icons.repository, roadmap: icons.open, url: icons.link }[l.to](18);
+  return { href: linkHref(l), goto: "", label, about, icon: chosen ?? icon };
+}
+
+function linkAttrs(l: LandingLink, r: ReadyLink): string {
+  return `href="${escapeAttr(r.href)}"${r.goto ? ` data-goto="${escapeAttr(r.goto)}"` : ""}${
+    l.to === "url" ? ` target="_blank" rel="noopener noreferrer"` : ""
+  }`;
+}
+
+function linkTag(l: LandingLink, ctx: LandingContext, text: Text): string {
+  const r = readyLink(l, ctx, text);
+  if (!r) return "";
   const outside = l.to === "url";
-  const attrs = outside ? ` target="_blank" rel="noopener noreferrer"` : "";
   return l.button
-    ? `<a class="button primary" href="${escapeAttr(linkHref(l))}"${attrs}>${escapeHTML(l.label)}</a>`
-    : `<a class="lp-link" href="${escapeAttr(linkHref(l))}"${attrs}>${escapeHTML(l.label)}${
+    ? `<a class="button primary" ${linkAttrs(l, r)}>${escapeHTML(r.label)}</a>`
+    : `<a class="lp-link" ${linkAttrs(l, r)}>${escapeHTML(r.label)}${
         outside ? `<span class="lp-out" aria-hidden="true">${icons.open(13)}</span>` : ""
       }</a>`;
 }
 
 /** A short list of places, each drawn as a button or as a link. */
-function links(list: LandingLink[], ctx: LandingContext, text: Text): string {
+function links(m: LandingModule, ctx: LandingContext, text: Text): string {
+  const list = m.links ?? [];
   if (list.length === 0) {
     return ctx.editing ? emptyState(text.t("landing.noLinks"), icons.link(28)) : "";
   }
+  if (m.variant === "cards" || m.variant === "menu") {
+    const cards = m.variant === "cards";
+    return `<ul class="${cards ? "lp-acts" : "lp-menu"}">${list
+      .map((l) => {
+        const r = readyLink(l, ctx, text);
+        return r
+          ? `<li><a ${linkAttrs(l, r)}><span class="lp-act-icon" aria-hidden="true">${r.icon}</span><b>${escapeHTML(r.label)}</b>${
+              cards && r.about ? `<span>${escapeHTML(r.about)}</span>` : ""
+            }</a></li>`
+          : "";
+      })
+      .join("")}</ul>`;
+  }
+  if (m.variant === "callout") {
+    return `${m.hide_name ? "" : `<h3 class="lp-callout">${escapeHTML((m.name ?? "").trim() || kindName(m, text))}</h3>`}
+      <div class="lp-buttons">${list.map((l) => linkTag(l, ctx, text)).join("")}</div>`;
+  }
   const buttons = list.filter((l) => l.button);
   const plain = list.filter((l) => !l.button);
-  return `${buttons.length ? `<div class="lp-buttons">${buttons.map(linkTag).join("")}</div>` : ""}
-    ${plain.length ? `<ul class="lp-links">${plain.map((l) => `<li>${linkTag(l)}</li>`).join("")}</ul>` : ""}`;
+  return `${buttons.length ? `<div class="lp-buttons">${buttons.map((l) => linkTag(l, ctx, text)).join("")}</div>` : ""}
+    ${plain.length ? `<ul class="lp-links">${plain.map((l) => `<li>${linkTag(l, ctx, text)}</li>`).join("")}</ul>` : ""}`;
 }
 
 /** One picture, with its description and an optional caption under it. */
@@ -833,7 +1174,7 @@ function footer(s: LandingSettings, ctx: LandingContext, text: Text): string {
     <div class="lp-inner">
       ${brand ? `<span class="lp-footer-name">${brandMark(ctx.instance.logo, 24)}<span>${escapeHTML(ctx.instance.name || text.t("app.name"))}</span></span>` : ""}
       ${line}
-      ${links.length ? `<nav class="lp-footer-links">${links.map(linkTag).join("")}</nav>` : ""}
+      ${links.length ? `<nav class="lp-footer-links">${links.map((l) => linkTag(l, ctx, text)).join("")}</nav>` : ""}
       ${
         credit
           ? `<span class="lp-made">${text.markup("landing.madeWith", {

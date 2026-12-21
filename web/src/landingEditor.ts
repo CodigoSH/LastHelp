@@ -75,7 +75,7 @@ function dataSignature(page: LandingPage): string {
     for (const cell of b.cells)
       for (const m of cell)
         if (["boards", "reports", "roadmap", "statistics"].includes(m.kind))
-          out.push([m.id, m.kind, m.scope ?? "", m.show ?? "", m.rows ?? 0].join(":"));
+          out.push([m.id, m.kind, m.scope ?? "", m.show ?? "", m.rows ?? 0, m.type ?? "", m.sort ?? "", m.skip ?? 0, m.variant ?? ""].join(":"));
   return out.join("|");
 }
 
@@ -206,12 +206,13 @@ export class LandingEditor {
   private problem(): string {
     const t = this.host.text.t;
     const linkOK = (l: LandingLink) =>
+      l.to === "bug" || l.to === "idea" ? true : l.to === "section" ? !!l.scope :
       l.label.trim() !== "" && (l.to === "url" ? /^https?:\/\/[^\s/]+/i.test(l.url ?? "") : (l.scope ?? "").includes("/"));
     for (const b of this.page.bands)
       for (const cell of b.cells)
         for (const m of cell) {
           if (m.kind === "image" && m.image && !(m.alt ?? "").trim()) return t("landing.needAlt");
-          if (m.kind === "links" && !(m.links ?? []).every(linkOK)) return t("landing.needLink");
+          if (!(m.links ?? []).every(linkOK)) return t("landing.needLink");
         }
     if (!(this.page.settings.footer ?? []).every(linkOK)) return t("landing.needLink");
     return "";
@@ -356,7 +357,7 @@ export class LandingEditor {
           : !found
           ? null
           : found.module
-            ? { module: found.module }
+            ? { module: found.module, layout: found.band.columns }
             : { band: found.band };
     aside.innerHTML = editorViews.panel(
       chosen,
@@ -366,6 +367,10 @@ export class LandingEditor {
         instance: this.host.instance(),
         tab: this.tab,
         shareReady: this.shareReady,
+        places: this.page.bands.flatMap((b, i): Array<[string, string]> => [
+          [b.id, `${this.text.t("landing.section")} ${this.text.number(i + 1)}${b.name ? ` · ${b.name}` : ""}`],
+          ...b.cells.flat().filter((m) => m.id !== this.selected).map((m): [string, string] => [m.id, `— ${landingViews.moduleLabel(m, this.text)}`]),
+        ]),
         defaultName: (b) => (b.id === "where" ? this.text.t("landing.bandWhere") : b.id === "how" ? this.text.t("landing.bandHow") : ""),
       },
       this.text,
@@ -520,7 +525,7 @@ export class LandingEditor {
         if (!found || !(found.module)) return;
         const name = field.dataset.field as "title" | "subtitle";
         const typed = (field.textContent ?? "").replace(/\s+/g, " ").trim();
-        const fallback = name === "title" ? this.host.instance().name || this.text.t("app.name") : this.text.t("app.tagline");
+        const fallback = landingViews.headingWords(found.module, this.host.instance(), this.text)[name];
         this.change(
           () => {
             if (typed === "" || typed === fallback) delete found.module[name];
@@ -619,6 +624,13 @@ export class LandingEditor {
     if (addBand) {
       this.target = { bandAt: Number(addBand.dataset.addBand ?? this.page.bands.length) };
       return this.openPicker("lpe-section-picker");
+    }
+
+    // A tab is chosen by its name: the module behind it comes forward to be edited.
+    const behind = target.closest<HTMLElement>(".lpe-canvas [data-lp-tab]");
+    if (behind) {
+      this.choose(behind.dataset.lpTab ?? "");
+      return this.drawPage();
     }
 
     // The controls on a band or a module.
@@ -836,7 +848,7 @@ export class LandingEditor {
           else settings[key] = raw;
         },
         // The title and description are not on the page; the footer and everything that dresses it are.
-        { key: `${bind}`, redraw: key === "title" || key === "description" ? "none" : "page" },
+        { key: `${bind}`, redraw: key === "title" || key === "description" ? "none" : key === "frame" ? "all" : "page" },
       );
     }
     const found = this.selected ? this.find(this.selected) : null;
@@ -851,6 +863,7 @@ export class LandingEditor {
       const n = Math.round(Number(raw));
       value = Number.isFinite(n) ? Math.min(20, Math.max(1, n)) : 5;
     }
+    if (key === "skip" || key === "span") value = Math.min(20, Math.max(0, Math.round(Number(raw)) || 0)) || "";
     if (key === "columns") return this.relayout(found.band, raw as LandingColumns);
     this.change(
       () => {
@@ -897,7 +910,8 @@ export class LandingEditor {
       }
       if (field instanceof HTMLInputElement && field.type === "number") {
         this.setField(field.dataset.bind, field.value, "page");
-        field.value = String((this.find(this.selected) as { module?: LandingModule })?.module?.rows ?? 5);
+        const now = (this.find(this.selected) as { module?: LandingModule })?.module;
+        field.value = String(field.dataset.bind === "skip" ? (now?.skip ?? 0) : (now?.rows ?? 5));
         return;
       }
       if (field instanceof HTMLSelectElement) return this.setField(field.dataset.bind, field.value, "page");
@@ -922,7 +936,7 @@ export class LandingEditor {
       return this.page.settings.footer ?? [];
     }
     const m = this.chosenModule();
-    if (!m || m.kind !== "links") return null;
+    if (!m || (m.kind !== "links" && m.kind !== "heading")) return null;
     if (create && !m.links) m.links = [];
     return m.links ?? [];
   }
@@ -933,15 +947,22 @@ export class LandingEditor {
     this.change(
       () => {
         if (field === "label") link.label = String(value);
-        else if (field === "url") link.url = String(value).trim();
+        else if (field === "about") {
+          if (String(value).trim()) link.about = String(value);
+          else delete link.about;
+        } else if (field === "icon") {
+          if (value) link.icon = String(value);
+          else delete link.icon;
+        } else if (field === "url") link.url = String(value).trim();
         else if (field === "scope") link.scope = String(value);
         else if (field === "button") {
           if (value) link.button = true;
           else delete link.button;
         } else if (field === "to") {
           link.to = value as LandingLink["to"];
-          if (link.to === "url") delete link.scope;
-          else delete link.url;
+          // Each kind of place is named its own way, so the last one's address does not follow.
+          delete link.scope;
+          delete link.url;
         }
       },
       { key: `link:${this.selected}:${i}:${field}`, redraw: redrawPanel ? "all" : "page" },

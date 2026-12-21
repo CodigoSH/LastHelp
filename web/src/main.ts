@@ -120,6 +120,34 @@ function go(path: string): void {
   void render();
 }
 
+/** Brings a tab of the front page forward. */
+function showTab(tab: HTMLElement): void {
+  const band = tab.closest("[data-band]");
+  band?.querySelectorAll<HTMLElement>("[data-lp-tab]").forEach((t) => {
+    t.setAttribute("aria-selected", String(t === tab));
+    const shown = band.querySelector<HTMLElement>(`[data-module="${CSS.escape(t.dataset.lpTab ?? "")}"]`);
+    if (shown) shown.hidden = t !== tab;
+  });
+}
+
+// The front page's own movements: a tab, and a link to a section of it. The editor answers for both by itself.
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || landingEditing) return;
+  const target = event.target as HTMLElement | null;
+  const tab = target?.closest?.<HTMLElement>("[data-lp-tab]");
+  if (tab) return showTab(tab);
+  const link = target?.closest?.<HTMLElement>("a[data-goto]");
+  if (!link) return;
+  event.preventDefault();
+  const id = CSS.escape(link.dataset.goto ?? "");
+  const behind = root?.querySelector<HTMLElement>(`[data-lp-tab="${id}"]`);
+  if (behind) showTab(behind);
+  root?.querySelector(`[data-module="${id}"], [data-band="${id}"]`)?.scrollIntoView({
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    block: "center",
+  });
+});
+
 document.addEventListener("click", (event) => {
   // A link something else already answered — the front page editor keeps the
   // links on the page it is editing from going anywhere.
@@ -377,6 +405,8 @@ function renderNav(): void {
  */
 let landing: landingViews.LandingPage = { bands: [], settings: {} };
 let landingContent: landingViews.LandingContent = {};
+/** The project the visitor narrowed the front page to, or "". */
+let landingProject = "";
 let landingEditing = false;
 let editor: LandingEditor | null = null;
 
@@ -431,19 +461,23 @@ async function fetchLanding(): Promise<void> {
   type Composed = landingViews.LandingPage & {
     content?: landingViews.LandingContent;
     boards?: landingViews.LandingBoard[];
+    project?: string;
   };
+  // One project chosen on the page: the address says which, so it can be shared and Back undoes it.
+  const only = location.pathname === "/" ? new URLSearchParams(location.search).get("project") : null;
   const composed = await api
-    .get<Composed>("/api/landing")
+    .get<Composed>(`/api/landing${only ? `?project=${encodeURIComponent(only)}` : ""}`)
     .catch((): Composed => ({ bands: [], settings: {} }));
   landing = { bands: composed.bands ?? [], settings: composed.settings ?? {} };
   landingContent = composed.content ?? {};
+  landingProject = composed.project ?? "";
 }
 
 function drawLanding(): void {
   show(
     landingViews.landingPage(
       landing,
-      { instance: { name: instanceName, logo: instanceLogo }, content: landingContent, editing: landingEditing },
+      { instance: { name: instanceName, logo: instanceLogo }, content: landingContent, editing: landingEditing, project: landingProject },
       text,
     ),
   );

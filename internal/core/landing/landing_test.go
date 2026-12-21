@@ -433,7 +433,7 @@ func TestAPageWearsOnlyALookThatExists(t *testing.T) {
 		p.Settings.Look = look
 		return p
 	}
-	for _, look := range []string{"", LookClassic, LookMinimal, LookPanel, LookEditorial, LookTerminal, LookCatalogue, LookVivid} {
+	for _, look := range append([]string{""}, Looks...) {
 		mustAccept(t, "wears the look "+look, page(look))
 	}
 	mustRefuse(t, "wears a look nobody wrote", page("neon"))
@@ -493,4 +493,51 @@ func TestAModuleIsDressedOnlyWithChoicesThatExist(t *testing.T) {
 	} {
 		mustRefuse(t, name, one(edit))
 	}
+}
+
+// TestAPageHasAShapeOfItsOwn: the first band held at a side, a mosaic of tiles, a list of modules behind tabs.
+func TestAPageHasAShapeOfItsOwn(t *testing.T) {
+	framed := func(frame, side string) Page {
+		p := Default()
+		p.Settings.Frame, p.Settings.Side = frame, side
+		return p
+	}
+	for _, frame := range append([]string{""}, Frames...) {
+		mustAccept(t, "is framed "+frame, framed(frame, "end"))
+	}
+	mustRefuse(t, "is framed as nobody drew", framed("spiral", ""))
+	mustRefuse(t, "keeps its side in the middle", framed("split", "middle"))
+
+	tiles := func(columns Columns, cells int, span int) Page {
+		b := Band{ID: "b", Columns: columns, Cells: make([][]Module, cells)}
+		b.Cells[0] = []Module{{ID: "m", Kind: Text, Span: span, Tall: true}}
+		return Page{Bands: []Band{b}}
+	}
+	mustAccept(t, "lays tiles out", tiles(Mosaic, 1, 4))
+	mustAccept(t, "puts modules behind tabs", tiles(Tabs, 1, 0))
+	mustRefuse(t, "gives a mosaic two lists of modules", tiles(Mosaic, 2, 4))
+	mustRefuse(t, "makes a tile wider than the mosaic", tiles(Mosaic, 1, 13))
+	mustRefuse(t, "makes a tile a width nobody offers", tiles(Mosaic, 1, 1))
+
+	mustRefuse(t, "leaves out the first of a paragraph", page(Module{ID: "m", Kind: Text, Skip: 1}))
+	mustRefuse(t, "leaves out fewer than none", page(Module{ID: "m", Kind: Reports, Skip: -1}))
+	mustAccept(t, "leaves out the first report", page(Module{ID: "m", Kind: Reports, Skip: 1}))
+	mustAccept(t, "shows one figure", page(Module{ID: "m", Kind: Statistics, Figure: "votes"}))
+	mustRefuse(t, "shows a figure nobody counts", page(Module{ID: "m", Kind: Statistics, Figure: "visits"}))
+	mustRefuse(t, "counts on a list", page(Module{ID: "m", Kind: Reports, Figure: "votes"}))
+}
+
+// TestALinkCanGoToAPlaceOfThePage: with no label it is called what that place is called, in the visitor's language.
+func TestALinkCanGoToAPlaceOfThePage(t *testing.T) {
+	link := func(l Link) Page { return page(Module{ID: "m", Kind: Links, Links: []Link{l}}) }
+	mustAccept(t, "goes to a section", link(Link{To: ToSection, Scope: "where"}))
+	mustAccept(t, "offers to report", link(Link{To: ToBug, Icon: "bug", About: "Something broke"}))
+	mustAccept(t, "offers an idea", link(Link{To: ToIdea}))
+	mustAccept(t, "puts buttons under a heading", page(Module{ID: "m", Kind: Heading, Links: []Link{{To: ToBug}}}))
+	mustRefuse(t, "goes to no section", link(Link{To: ToSection}))
+	mustRefuse(t, "goes to a section and away", link(Link{To: ToSection, Scope: "where", URL: "https://x.dev"}))
+	mustRefuse(t, "reports to an address", link(Link{To: ToBug, URL: "https://x.dev"}))
+	mustRefuse(t, "has an icon nobody drew", link(Link{To: ToBug, Icon: "skull"}))
+	mustRefuse(t, "has a line that is an essay", link(Link{To: ToBug, About: strings.Repeat("a", maxLabel+1)}))
+	mustRefuse(t, "leaves an address without a label", link(Link{To: ToURL, URL: "https://x.dev"}))
 }
