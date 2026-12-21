@@ -454,10 +454,61 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 	if kind := item.Kind(q.Get("kind")); ask.Kind == "" && (kind == item.Bug || kind == item.Idea) {
 		ask.Kind = kind
 	}
+	// A state narrows within what the list already is: a list of what was resolved cannot be asked for what is new.
+	if st := item.Status(q.Get("status")); st != "" {
+		switch {
+		case len(ask.Statuses) == 0:
+			ask.Status = st
+		case slices.Contains(ask.Statuses, st):
+			ask.Statuses = []item.Status{st}
+		}
+	}
+	// The order is the list's own until the visitor picks one.
+	order := "new"
+	if module.Show == "" || module.Show == landing.ShowMostVoted {
+		order = "votes"
+	}
+	switch q.Get("sort") {
+	case "votes":
+		order = "votes"
+	case "new":
+		order = "new"
+	}
+	ask.SortByVote, ask.SortByClosed, ask.SortByActivity = order == "votes", false, order == "new"
 	ask.Limit = min(max(intParam(q.Get("limit"), listPageDefault), 1), listPageMax)
 	ask.Offset = max(intParam(q.Get("offset"), 0), 0)
 
-	body := map[string]any{"show": module.Show, "name": module.Name, "projects": projects, "items": []map[string]any{}, "total": 0}
+	body := map[string]any{"show": module.Show, "name": module.Name, "sort": order, "projects": projects, "total": 0}
+
+	// By project: a column each, with how many it holds and its first rows. The columns that hold nothing are
+	// left out, so a search shows where the answers are and not a row of empty boxes.
+	if q.Get("groups") != "" {
+		groups := []map[string]any{}
+		all := 0
+		for _, b := range boards {
+			one := ask
+			one.RepoIDs = []int64{b.ID}
+			total, err := s.items().Tally(one)
+			if err != nil {
+				slog.Error("counting a list of the front page", "error", err)
+				writeError(w, http.StatusInternalServerError, "error.internal")
+				return
+			}
+			if total == 0 {
+				continue
+			}
+			all += total
+			groups = append(groups, map[string]any{
+				"org": b.OrgSlug, "slug": b.Slug, "name": b.Name, "icon": b.Icon,
+				"total": total, "items": s.reportsIn([]org.Board{b}, one),
+			})
+		}
+		body["groups"], body["total"] = groups, all
+		writeJSON(w, http.StatusOK, body)
+		return
+	}
+
+	body["items"] = []map[string]any{}
 	if len(boards) > 0 {
 		ask.RepoIDs = make([]int64, 0, len(boards))
 		for _, b := range boards {
@@ -584,6 +635,12 @@ func (s *Server) reportsIn(boards []org.Board, ask item.Filter) []map[string]any
 		if !it.ClosedAt.IsZero() {
 			row["closed_at"] = it.ClosedAt.Unix()
 		}
+		// The day it got where it is: the one the board shows beside a state.
+		changed := it.StatusChangedAt
+		if changed.Before(it.CreatedAt) {
+			changed = it.CreatedAt
+		}
+		row["changed_at"] = changed.Unix()
 		out = append(out, row)
 	}
 	return out

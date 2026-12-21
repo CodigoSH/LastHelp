@@ -502,4 +502,34 @@ func TestAListOfTheFrontPageOpensWhole(t *testing.T) {
 			t.Errorf("list %q answered %d, want 404", id, got)
 		}
 	}
+
+	// By project: a column each with its own total and first rows, and none for a project with nothing to show.
+	grouped := ask("voted", "?groups=1&limit=3")
+	cols, _ := grouped["groups"].([]any)
+	if len(cols) != 2 {
+		t.Fatalf("grouped by project: %d columns, want atlas and orbit", len(cols))
+	}
+	first := cols[0].(map[string]any)
+	if first["slug"] != "atlas" || first["total"].(float64) != 7 || len(first["items"].([]any)) != 3 {
+		t.Errorf("atlas column = %v, want 7 in all and 3 rows", first)
+	}
+	if grouped["total"].(float64) != 8 {
+		t.Errorf("the columns add up to %v, want 8", grouped["total"])
+	}
+	if got := len(ask("voted", "?groups=1&q=dar")["groups"].([]any)); got != 1 {
+		t.Errorf("a search left %d columns, want only the one with an answer", got)
+	}
+	// A state narrows within the list; the order is the list's own until one is asked for.
+	if got := count(ask("voted", "?status=planned")); got != 0 {
+		t.Errorf("status=planned gave %d rows, none is planned", got)
+	}
+	if got := ask("voted", "")["sort"]; got != "votes" {
+		t.Errorf("a list of the most voted is ordered by %v", got)
+	}
+	if got := ask("atlas-only", "")["sort"]; got != "new" {
+		t.Errorf("a list of the latest is ordered by %v", got)
+	}
+	if got := ask("voted", "?sort=new")["sort"]; got != "new" {
+		t.Errorf("sort=new answered %v", got)
+	}
 }

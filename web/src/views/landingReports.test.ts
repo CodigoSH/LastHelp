@@ -1,6 +1,6 @@
 // The lists of reports on the front page: every row says which project it is about, whichever list it is in.
 import { describe, expect, test } from "bun:test";
-import { landingList } from "./landingList";
+import { landingList, listStatuses } from "./landingList";
 import { module, type LandingContext, type LandingModule, type LandingReport } from "./landing";
 
 const text = {
@@ -39,46 +39,50 @@ describe("the lists of reports on the front page", () => {
 });
 
 describe("the page a list opens onto", () => {
+  const projects = [
+    { org: "acme", slug: "atlas", name: "Atlas" },
+    { org: "acme", slug: "orbit", name: "Orbit" },
+  ];
+  const groups = [
+    { ...projects[0]!, total: 9, items: [{ ...rows[0]!, status: "planned", changed_at: 100 }] },
+    { ...projects[1]!, total: 1, items: [{ ...rows[1]!, status: "closed", changed_at: 90 }] },
+  ];
   const view = (over: Partial<Parameters<typeof landingList>[0]> = {}) =>
     landingList(
-      {
-        show: "recently_done",
-        projects: [
-          { org: "acme", slug: "atlas", name: "Atlas" },
-          { org: "acme", slug: "orbit", name: "Orbit" },
-        ],
-        items: rows,
-        total: 2,
-        query: "",
-        board: "",
-        kind: "",
-        ...over,
-      },
+      { show: "recently_done", sort: "new", projects, groups, total: 10, query: "", board: "", kind: "", status: "", ...over },
       text,
     );
 
-  test("names the project of every row and offers the projects to narrow to", () => {
+  test("a column for each project, with its count and its rows' state", () => {
     const html = view();
-    expect(html).toContain('<span class="brief-project">Atlas</span>');
+    expect(html.match(/class="bd-box"/g)?.length).toBe(2);
+    expect(html).toContain('data-ll-group="acme/orbit"');
+    expect(html).toContain("status-planned");
     expect(html).toContain('data-fb-value="acme/orbit"');
   });
 
-  test("reads a page at a time: more only while there is more", () => {
-    expect(view({ total: 2 })).not.toContain("data-ll-more");
-    expect(view({ total: 9 })).toContain("data-ll-more");
+  test("a column asks for more only while it holds more than it shows", () => {
+    const html = view();
+    expect(html).toContain('data-ll-more="acme/atlas"');
+    expect(html).not.toContain('data-ll-more="acme/orbit"');
   });
 
   test("a list of ideas has no choice of kind, and what narrows the list is said", () => {
     expect(view({ show: "most_voted" })).not.toContain("fb-seg");
     expect(view()).toContain("fb-seg");
-    const html = view({ board: "acme/atlas", query: "dark" });
-    expect(html).toContain('data-fb-undo="board"');
-    expect(html).toContain('data-fb-undo="q"');
+    const html = view({ board: "acme/atlas", query: "dark", status: "done" });
+    for (const what of ["board", "status", "q"]) expect(html).toContain(`data-fb-undo="${what}"`);
   });
 
-  test("says nothing matches instead of drawing an empty list", () => {
-    const html = view({ items: [], total: 0 });
+  test("only the states a list can hold are offered", () => {
+    expect(listStatuses("recently_done")).toEqual(["done", "closed"]);
+    expect(listStatuses("planned")).toEqual([]);
+    expect(listStatuses("most_voted")).not.toContain("closed");
+  });
+
+  test("says nothing matches instead of drawing empty columns", () => {
+    const html = view({ groups: [], total: 0 });
     expect(html).toContain("[review.nothingMatches]");
-    expect(html).not.toContain("lp-rows");
+    expect(html).not.toContain("bd-box");
   });
 });

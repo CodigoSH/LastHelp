@@ -114,6 +114,8 @@ export interface LandingReport {
   votes: number;
   board: string;
   closed_at?: number;
+  /** The day it got where it is: when its state last changed, or when it was reported. */
+  changed_at?: number;
 }
 
 export interface LandingRoadmap {

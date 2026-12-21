@@ -1886,45 +1886,51 @@ async function showOrganizations(): Promise<void> {
   drawLanding();
 }
 
-/** Reports a list of the front page reads at a time. */
-const LIST_PAGE = 20;
+/** Reports a column of a list of the front page reads at a time. */
+const LIST_PAGE = 10;
 
 /**
- * One list of the front page, whole: what "More" on a module opens. What narrows it lives in the address, as on a
- * board, so a search survives a reload and can be sent to somebody; the list itself is the module's, named by
- * its id, so the server decides what it may show.
+ * One list of the front page, whole: what "More" on a module opens. A column for each project, as a project's own
+ * page lays its reports out. What narrows it lives in the address, as on a board, so a search survives a reload and
+ * can be sent to somebody; the list itself is the module's, named by its id, so the server decides what it may show.
  */
 async function showList(id: string): Promise<void> {
+  type Answer = { show: string; name?: string; sort: string; projects: listViews.ListProject[]; total: number };
   const q = new URLSearchParams(location.search);
   let query = q.get("q") ?? "";
   let board = q.get("board") ?? "";
   let kind = q.get("kind") === "bug" || q.get("kind") === "idea" ? (q.get("kind") ?? "") : "";
+  let status = q.get("status") ?? "";
+  // Empty is the list's own order; the server says which that is.
+  let sort = q.get("sort") === "votes" || q.get("sort") === "new" ? (q.get("sort") ?? "") : "";
   let seq = 0;
-  let loaded: landingViews.LandingReport[] = [];
-  let answer: { show: string; name?: string; projects: listViews.ListProject[]; total: number } | null = null;
+  let groups: listViews.ListGroup[] = [];
+  let answer: Answer | null = null;
 
   const write = () => {
     const next = new URLSearchParams();
     if (query.trim()) next.set("q", query);
     if (board) next.set("board", board);
     if (kind) next.set("kind", kind);
+    if (status) next.set("status", status);
+    if (sort) next.set("sort", sort);
     history.replaceState({}, "", location.pathname + (next.toString() ? `?${next.toString()}` : ""));
   };
-  const read = async (offset: number) => {
-    const ask = new URLSearchParams({ limit: String(LIST_PAGE), offset: String(offset) });
+  const params = (extra: Record<string, string>) => {
+    const ask = new URLSearchParams({ limit: String(LIST_PAGE), ...extra });
     // Under two characters is not a search: it would match half of everything.
     if (query.trim().length >= 2) ask.set("q", query.trim());
-    if (board) ask.set("board", board);
+    if (board && !extra.board) ask.set("board", board);
     if (kind) ask.set("kind", kind);
-    return api.get<{ show: string; name?: string; projects: listViews.ListProject[]; items: landingViews.LandingReport[]; total: number }>(
-      `/api/landing/lists/${encodeURIComponent(id)}?${ask}`,
-    );
+    if (status) ask.set("status", status);
+    if (sort) ask.set("sort", sort);
+    return `/api/landing/lists/${encodeURIComponent(id)}?${ask}`;
   };
   const draw = () => {
     if (!answer) return;
     const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.hasAttribute("data-ll-search");
     const top = window.scrollY;
-    show(listViews.landingList({ ...answer, items: loaded, query, board, kind }, text));
+    show(listViews.landingList({ ...answer, groups, query, board, kind, status }, text));
     window.scrollTo({ top, behavior: "instant" });
     wire();
     if (typing) {
@@ -1933,14 +1939,15 @@ async function showList(id: string): Promise<void> {
       box?.setSelectionRange(box.value.length, box.value.length);
     }
   };
-  // A new question starts from the first page; an answer that arrives after a newer question was asked is dropped.
-  const load = async (append: boolean) => {
+  // A new question starts again from the first rows of every column; an answer that arrives after a newer question
+  // was asked is dropped.
+  const load = async () => {
     const mine = ++seq;
     try {
-      const body = await read(append ? loaded.length : 0);
+      const body = await api.get<Answer & { groups?: listViews.ListGroup[] }>(params({ groups: "1" }));
       if (mine !== seq) return;
       answer = body;
-      loaded = append ? [...loaded, ...(body.items ?? [])] : (body.items ?? []);
+      groups = body.groups ?? [];
       draw();
     } catch (err) {
       if (mine !== seq) return;
@@ -1948,12 +1955,30 @@ async function showList(id: string): Promise<void> {
       else throw err;
     }
   };
-  const change = (next: { query?: string; board?: string; kind?: string }) => {
+  // One column asks for its next rows alone, so the others keep their place.
+  const more = async (key: string) => {
+    const group = groups.find((g) => `${g.org}/${g.slug}` === key);
+    if (!group) return;
+    const mine = seq;
+    try {
+      const body = await api.get<{ items?: landingViews.LandingReport[] }>(
+        params({ board: key, offset: String(group.items.length) }),
+      );
+      if (mine !== seq) return;
+      group.items = [...group.items, ...(body.items ?? [])];
+      draw();
+    } catch {
+      toast(i18n.t("error.internal"));
+    }
+  };
+  const change = (next: { query?: string; board?: string; kind?: string; status?: string; sort?: string }) => {
     query = next.query ?? query;
     board = next.board ?? board;
     kind = next.kind ?? kind;
+    status = next.status ?? status;
+    sort = next.sort ?? sort;
     write();
-    return load(false);
+    return load();
   };
   const wire = () => {
     const page = root?.querySelector<HTMLElement>(".ll");
@@ -1961,17 +1986,24 @@ async function showList(id: string): Promise<void> {
       const { group, value } = (event as CustomEvent<FilterPick>).detail;
       if (group === "board") void change({ board: value });
       else if (group === "kind") void change({ kind: value === "bug" || value === "idea" ? value : "" });
+      else if (group === "status") void change({ status: value });
+      else if (group === "sort") void change({ sort: value === "votes" ? "votes" : "new" });
     });
     page?.querySelectorAll<HTMLButtonElement>("[data-fb-undo]").forEach((b) =>
-      b.addEventListener("click", () => void change(b.dataset.fbUndo === "board" ? { board: "" } : { query: "" })),
+      b.addEventListener("click", () => {
+        const what = b.dataset.fbUndo;
+        void change(what === "board" ? { board: "" } : what === "status" ? { status: "" } : { query: "" });
+      }),
     );
-    page?.querySelector<HTMLButtonElement>("[data-fb-clear]")?.addEventListener("click", () => void change({ board: "", query: "" }));
-    page?.querySelector<HTMLButtonElement>("[data-ll-more]")?.addEventListener("click", () => void load(true));
+    page?.querySelector<HTMLButtonElement>("[data-fb-clear]")?.addEventListener("click", () => void change({ board: "", status: "", query: "" }));
+    page?.querySelectorAll<HTMLButtonElement>("[data-ll-more]").forEach((b) =>
+      b.addEventListener("click", () => void more(b.dataset.llMore ?? "")),
+    );
     const search = page?.querySelector<HTMLInputElement>("[data-ll-search]");
     search?.addEventListener("input", debounce(() => void change({ query: search.value }), 250));
   };
 
-  await load(false);
+  await load();
 }
 
 async function showRepositories(orgSlug: string): Promise<void> {
