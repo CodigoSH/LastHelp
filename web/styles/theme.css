@@ -1890,6 +1890,8 @@ body > main:has(> .lp) {
 
 /* A column, so a short page still ends with its foot at the bottom. */
 .lp {
+  /* The front page uses more of a wide window than a page of prose would. */
+  --page: 82rem;
   display: flex;
   flex-direction: column;
   min-block-size: calc(100vh - 3.5rem);
@@ -1994,6 +1996,12 @@ body > main:has(> .lp) {
   .lp-cols.cols-1-1-1-1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Three across needs about 20rem each to read a title whole: below that, two and the odd one under them. */
+@container lp (max-width: 68rem) {
+  .lp-cols.cols-1-1-1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-cols.cols-1-1-1 > .lp-col:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
 /* On a phone every band is one column, in reading order. */
 @container lp (max-width: 45rem) {
   .lp-cols[class*="cols-"] { grid-template-columns: minmax(0, 1fr); }
@@ -2040,8 +2048,8 @@ body > main:has(> .lp) {
 .lp.r-round { --radius-sm: 12px; --radius: 18px; --radius-lg: 26px; --radius-xl: 34px; --radius-tag: 12px; }
 
 /* How wide the page is measured. */
-.lp.w-narrow { --page: 52rem; }
-.lp.w-wide { --page: 84rem; }
+.lp.w-narrow { --page: 56rem; }
+.lp.w-wide { --page: 96rem; }
 
 /* Air: the space inside every section, and between columns. */
 .lp.d-compact .lp-band.space-normal > .lp-inner { padding-block: 1.5rem; }
@@ -2642,6 +2650,15 @@ body > main:has(> .lp) {
 /* The title and, under it, the project the report is about. */
 .brief-text { display: grid; flex: 1; gap: 1px; min-inline-size: 0; }
 .brief-text > .brief-title { flex: none; }
+/* A title in a list takes a second line before it is cut: most of them are read whole. */
+.lp-rows .brief-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .brief-sub { display: flex; align-items: center; gap: 0.5rem; min-inline-size: 0; }
 .brief-sub .status { font-size: 10px; padding-block: 0; }
 
