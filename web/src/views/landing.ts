@@ -534,7 +534,11 @@ export function boards(m: LandingModule, rows: LandingBoard[], text: Text): stri
     .map((slug) => {
       const inOrg = rows.filter((r) => r.org === slug);
       return `<div class="lp-org">
-        <p class="lp-org-name">${escapeHTML(inOrg[0]?.org_name ?? slug)}</p>
+        <div class="lp-org-head">
+          ${markOf(inOrg[0]?.org_name ?? slug, undefined, "lp-org-mark")}
+          <h3 class="lp-org-name">${escapeHTML(inOrg[0]?.org_name ?? slug)}</h3>
+          <span class="lp-org-count">${escapeHTML(text.number(inOrg[0]?.org_total ?? inOrg.length))}</span>
+        </div>
         ${draw(inOrg)}${rest(inOrg)}
       </div>`;
     })

@@ -2318,12 +2318,47 @@ body > main:has(> .lp) {
 
 .lp-org + .lp-org { margin-block-start: 1.1rem; }
 
+/* An organisation's name heads its projects: its mark, the name, how many it holds, and a rule to the edge. */
+.lp-org-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+  padding-block-end: 0.6rem;
+  border-block-end: 1px solid var(--card-border);
+}
+.lp-org-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--radius-tag);
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--text-dim);
+  font-size: 0.625rem;
+  font-weight: 700;
+}
 .lp-org-name {
-  margin: 0 0 0.55rem;
-  font-size: 0.75rem;
+  margin: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.95rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  color: var(--text-main);
+}
+.lp-org-count {
+  margin-inline-start: auto;
+  flex: none;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-tag);
+  border: 1px solid var(--card-border);
+  font-size: 0.7rem;
+  font-weight: 600;
   color: var(--text-dim);
 }
 
