@@ -132,7 +132,7 @@ func (s *Server) shellStatus(r *http.Request) int {
 		return http.StatusOK
 	}
 	parts := strings.Split(strings.TrimPrefix(clean, "/"), "/")
-	if parts[0] == "panel" || parts[0] == "i" {
+	if parts[0] == "panel" || parts[0] == "i" || parts[0] == "list" {
 		return http.StatusOK
 	}
 

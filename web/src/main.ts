@@ -38,6 +38,7 @@ import { watchSelects } from "./services/select";
 import { attachPasswordToggles } from "./services/password";
 import * as views from "./views/templates";
 import * as landingViews from "./views/landing";
+import * as listViews from "./views/landingList";
 import * as detail from "./views/overviewDetail";
 import { LandingEditor } from "./landingEditor";
 import { openUpdateDialog, type UpdateInfo } from "./updateModal";
@@ -1846,6 +1847,7 @@ async function render(): Promise<void> {
       return await showPanelRepository(parts[1], parts[3]);
     }
     if (parts[0] === "i" && parts[1]) return await showItem(parts[1]);
+    if (parts[0] === "list" && parts[1] && parts.length === 2) return await showList(parts[1]);
     if (parts.length === 1 && parts[0]) return await showRepositories(parts[0]);
     if (parts.length === 2 && parts[0] && parts[1]) return await showBoard(parts[0], parts[1]);
     if (parts.length === 3 && parts[2] === "new" && parts[0] && parts[1]) {
@@ -1882,6 +1884,94 @@ async function showOrganizations(): Promise<void> {
 
   await fetchLanding();
   drawLanding();
+}
+
+/** Reports a list of the front page reads at a time. */
+const LIST_PAGE = 20;
+
+/**
+ * One list of the front page, whole: what "More" on a module opens. What narrows it lives in the address, as on a
+ * board, so a search survives a reload and can be sent to somebody; the list itself is the module's, named by
+ * its id, so the server decides what it may show.
+ */
+async function showList(id: string): Promise<void> {
+  const q = new URLSearchParams(location.search);
+  let query = q.get("q") ?? "";
+  let board = q.get("board") ?? "";
+  let kind = q.get("kind") === "bug" || q.get("kind") === "idea" ? (q.get("kind") ?? "") : "";
+  let seq = 0;
+  let loaded: landingViews.LandingReport[] = [];
+  let answer: { show: string; name?: string; projects: listViews.ListProject[]; total: number } | null = null;
+
+  const write = () => {
+    const next = new URLSearchParams();
+    if (query.trim()) next.set("q", query);
+    if (board) next.set("board", board);
+    if (kind) next.set("kind", kind);
+    history.replaceState({}, "", location.pathname + (next.toString() ? `?${next.toString()}` : ""));
+  };
+  const read = async (offset: number) => {
+    const ask = new URLSearchParams({ limit: String(LIST_PAGE), offset: String(offset) });
+    // Under two characters is not a search: it would match half of everything.
+    if (query.trim().length >= 2) ask.set("q", query.trim());
+    if (board) ask.set("board", board);
+    if (kind) ask.set("kind", kind);
+    return api.get<{ show: string; name?: string; projects: listViews.ListProject[]; items: landingViews.LandingReport[]; total: number }>(
+      `/api/landing/lists/${encodeURIComponent(id)}?${ask}`,
+    );
+  };
+  const draw = () => {
+    if (!answer) return;
+    const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.hasAttribute("data-ll-search");
+    const top = window.scrollY;
+    show(listViews.landingList({ ...answer, items: loaded, query, board, kind }, text));
+    window.scrollTo({ top, behavior: "instant" });
+    wire();
+    if (typing) {
+      const box = root?.querySelector<HTMLInputElement>("[data-ll-search]");
+      box?.focus();
+      box?.setSelectionRange(box.value.length, box.value.length);
+    }
+  };
+  // A new question starts from the first page; an answer that arrives after a newer question was asked is dropped.
+  const load = async (append: boolean) => {
+    const mine = ++seq;
+    try {
+      const body = await read(append ? loaded.length : 0);
+      if (mine !== seq) return;
+      answer = body;
+      loaded = append ? [...loaded, ...(body.items ?? [])] : (body.items ?? []);
+      draw();
+    } catch (err) {
+      if (mine !== seq) return;
+      if (answer) toast(i18n.t("error.internal"));
+      else throw err;
+    }
+  };
+  const change = (next: { query?: string; board?: string; kind?: string }) => {
+    query = next.query ?? query;
+    board = next.board ?? board;
+    kind = next.kind ?? kind;
+    write();
+    return load(false);
+  };
+  const wire = () => {
+    const page = root?.querySelector<HTMLElement>(".ll");
+    page?.addEventListener("fb-pick", (event) => {
+      const { group, value } = (event as CustomEvent<FilterPick>).detail;
+      if (group === "board") void change({ board: value });
+      else if (group === "kind") void change({ kind: value === "bug" || value === "idea" ? value : "" });
+    });
+    page?.querySelectorAll<HTMLButtonElement>("[data-fb-undo]").forEach((b) =>
+      b.addEventListener("click", () => void change(b.dataset.fbUndo === "board" ? { board: "" } : { query: "" })),
+    );
+    page?.querySelector<HTMLButtonElement>("[data-fb-clear]")?.addEventListener("click", () => void change({ board: "", query: "" }));
+    page?.querySelector<HTMLButtonElement>("[data-ll-more]")?.addEventListener("click", () => void load(true));
+    const search = page?.querySelector<HTMLInputElement>("[data-ll-search]");
+    search?.addEventListener("input", debounce(() => void change({ query: search.value }), 250));
+  };
+
+  await load(false);
 }
 
 async function showRepositories(orgSlug: string): Promise<void> {

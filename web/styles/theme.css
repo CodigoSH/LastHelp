@@ -2331,6 +2331,37 @@ body > main:has(> .lp) {
    default, and a long title would push the row — and on a phone the page —
    past the edge instead of ending in an ellipsis. */
 .lp-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+/* "More" closes a list at its foot and its end: a module that is shorter than the one beside it keeps the link
+   on the line the two end on. */
+.lp-mod > .lp-more {
+  margin: auto 0 0;
+  padding-block-start: 0.6rem;
+  text-align: end;
+}
+.lp-more a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+.lp-more a:hover { text-decoration: underline; }
+.lp-more .icon { flex: none; }
+
+/* The page "More" opens: the list in a card of the same make as the module, under its search. */
+.ll .fb { margin-block-end: 1rem; }
+.ll-card {
+  padding: 0.6rem;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  box-shadow: var(--card-shadow);
+}
+.ll-card .bd-shown { margin: 0.8rem 0.4rem 0; }
+.ll-card .bd-more { margin-block: 0.6rem 0.2rem; margin-inline: 0.4rem; }
+
 .lp-rows .brief { padding-inline: 0.4rem; min-block-size: 3.4rem; }
 .lp-rows .when,
 .lp-rows .card-sub { flex: none; font-size: 0.8rem; color: var(--text-dim); }
@@ -7466,9 +7497,6 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 @media (prefers-reduced-motion: reduce) {
   .picker-close:hover { transform: none; }
 }
-
-/* And the action: the whole width, outlined, in the accent, in small caps. */
-.modal-foot { padding: 16px 24px 24px; }
 
 /* Asking before removing: a composition of its own rather than the settings
    dialog's furniture — its own padding, a header over a rule, an 18px title, a

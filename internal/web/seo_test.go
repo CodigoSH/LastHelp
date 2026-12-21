@@ -42,6 +42,7 @@ func TestAnAddressThatDoesNotExistIsA404ButStillTheApplicationPage(t *testing.T)
 		"/review":                     http.StatusOK,
 		"/panel/anything/at/all":      http.StatusOK,
 		"/i/some-token":               http.StatusOK,
+		"/list/most-voted":            http.StatusOK,
 
 		"/nonexistent":            http.StatusNotFound,
 		"/codigosh/nope":          http.StatusNotFound,

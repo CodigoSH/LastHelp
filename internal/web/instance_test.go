@@ -423,3 +423,83 @@ func TestTheAppCanBeInstalled(t *testing.T) {
 		t.Error("the page does not name its manifest, so no browser offers to install it")
 	}
 }
+
+// TestAListOfTheFrontPageOpensWhole.
+//
+// "More" on a list opens the whole of it: searched, narrowed to a project and read a page at a time. It is named by
+// its module, so it can only show what the operator pointed the module at and what this visitor may read.
+func TestAListOfTheFrontPageOpensWhole(t *testing.T) {
+	i := newInstance(t)
+	i.claim()
+	i.createOrg("acme")
+	i.createRepo("acme", "atlas")
+	i.createRepo("acme", "orbit")
+
+	publish := func(org, repo, kind, title string) string {
+		id, _ := i.submit(org, repo, kind, title)
+		if got := status(t, i.do(http.MethodPost, "/api/items/"+id+"/moderation", map[string]string{"state": "published"})); got != http.StatusOK {
+			t.Fatalf("publishing %s: %d", title, got)
+		}
+		return id
+	}
+	for n := 0; n < 7; n++ {
+		publish("acme", "atlas", "idea", "atlas idea number "+strings.Repeat("x", n+1))
+	}
+	publish("acme", "orbit", "idea", "orbit dark mode")
+	publish("acme", "orbit", "bug", "orbit crash")
+
+	list := func(id, show, scope string) map[string]any {
+		return map[string]any{"id": id, "kind": "reports", "show": show, "scope": scope}
+	}
+	composed := map[string]any{"bands": []map[string]any{{"id": "b", "columns": "1-1",
+		"cells": [][]map[string]any{{list("voted", "most_voted", "")}, {list("atlas-only", "latest", "acme/atlas")}}}}}
+	if got := status(t, i.do(http.MethodPut, "/api/landing", composed)); got != http.StatusOK {
+		t.Fatalf("saving the page: %d", got)
+	}
+
+	ask := func(id, query string) map[string]any {
+		return decode(t, i.anonymous().do(http.MethodGet, "/api/landing/lists/"+id+query, nil))
+	}
+	count := func(body map[string]any) int { rows, _ := body["items"].([]any); return len(rows) }
+
+	// The whole of it, not the five the module shows, and the total says how many there are.
+	whole := ask("voted", "")
+	if got := count(whole); got != 8 {
+		t.Errorf("the whole list carried %d rows, want the 8 ideas", got)
+	}
+	if whole["total"].(float64) != 8 {
+		t.Errorf("total = %v, want 8", whole["total"])
+	}
+	// A page at a time.
+	if got := count(ask("voted", "?limit=3")); got != 3 {
+		t.Errorf("limit=3 carried %d", got)
+	}
+	if got := count(ask("voted", "?limit=3&offset=6")); got != 2 {
+		t.Errorf("the last page carried %d, want the 2 left", got)
+	}
+	// A project narrows it; the search finds by the beginning of a word.
+	if got := count(ask("voted", "?board=acme/orbit")); got != 1 {
+		t.Errorf("narrowed to orbit: %d rows, want 1", got)
+	}
+	if got := count(ask("voted", "?q=dar")); got != 1 {
+		t.Errorf("a search for dar: %d rows, want 1", got)
+	}
+	// A list of ideas does not turn into bugs because the address says so.
+	if got := count(ask("voted", "?kind=bug")); got != 8 {
+		t.Errorf("kind=bug changed an ideas list: %d rows", got)
+	}
+	// Where the module was pointed is where the list stays, whatever project the address names.
+	scoped := ask("atlas-only", "?board=acme/orbit")
+	if got := count(scoped); got != 0 {
+		t.Errorf("a list scoped to atlas gave %d rows of another project", got)
+	}
+	if got := len(scoped["projects"].([]any)); got != 1 {
+		t.Errorf("a list scoped to atlas offered %d projects", got)
+	}
+	// What is not a list of reports on the page is not found.
+	for _, id := range []string{"nothing", ""} {
+		if got := status(t, i.anonymous().do(http.MethodGet, "/api/landing/lists/"+id, nil)); got != http.StatusNotFound {
+			t.Errorf("list %q answered %d, want 404", id, got)
+		}
+	}
+}

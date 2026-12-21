@@ -1,5 +1,6 @@
 // The lists of reports on the front page: every row says which project it is about, whichever list it is in.
 import { describe, expect, test } from "bun:test";
+import { landingList } from "./landingList";
 import { module, type LandingContext, type LandingModule, type LandingReport } from "./landing";
 
 const text = {
@@ -30,5 +31,54 @@ describe("the lists of reports on the front page", () => {
   test("the date closes what was resolved and no other list", () => {
     expect(draw("recently_done")).toContain('<span class="when">a day</span>');
     expect(draw("most_voted")).not.toContain('class="when"');
+  });
+
+  test("each list ends in a link to the page of its own", () => {
+    expect(draw("most_voted")).toContain('<a href="/list/m">[landing.more]');
+  });
+});
+
+describe("the page a list opens onto", () => {
+  const view = (over: Partial<Parameters<typeof landingList>[0]> = {}) =>
+    landingList(
+      {
+        show: "recently_done",
+        projects: [
+          { org: "acme", slug: "atlas", name: "Atlas" },
+          { org: "acme", slug: "orbit", name: "Orbit" },
+        ],
+        items: rows,
+        total: 2,
+        query: "",
+        board: "",
+        kind: "",
+        ...over,
+      },
+      text,
+    );
+
+  test("names the project of every row and offers the projects to narrow to", () => {
+    const html = view();
+    expect(html).toContain('<span class="brief-project">Atlas</span>');
+    expect(html).toContain('data-fb-value="acme/orbit"');
+  });
+
+  test("reads a page at a time: more only while there is more", () => {
+    expect(view({ total: 2 })).not.toContain("data-ll-more");
+    expect(view({ total: 9 })).toContain("data-ll-more");
+  });
+
+  test("a list of ideas has no choice of kind, and what narrows the list is said", () => {
+    expect(view({ show: "most_voted" })).not.toContain("fb-seg");
+    expect(view()).toContain("fb-seg");
+    const html = view({ board: "acme/atlas", query: "dark" });
+    expect(html).toContain('data-fb-undo="board"');
+    expect(html).toContain('data-fb-undo="q"');
+  });
+
+  test("says nothing matches instead of drawing an empty list", () => {
+    const html = view({ items: [], total: 0 });
+    expect(html).toContain("[review.nothingMatches]");
+    expect(html).not.toContain("lp-rows");
   });
 });

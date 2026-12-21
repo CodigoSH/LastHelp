@@ -375,19 +375,104 @@ const reportsOnTheFrontPage = 8
 // Published only in every case, the default the item store keeps: the front
 // page must never be where something unreviewed appears.
 func (s *Server) reportsFor(boards []org.Board, show string) []map[string]any {
+	return s.reportsIn(boards, listAsked(show))
+}
+
+// listAsked is what each list of the front page asks the item store for. One place, so the module on the
+// page and the page it opens onto can never disagree about what the list is.
+func listAsked(show string) item.Filter {
 	switch show {
 	case landing.ShowRecentlyDone:
-		return s.reportsIn(boards, item.Filter{
+		return item.Filter{
 			Statuses:     []item.Status{item.StatusDone, item.StatusClosed},
 			SortByClosed: true,
-		})
+		}
 	case landing.ShowLatest:
-		return s.reportsIn(boards, item.Filter{})
+		return item.Filter{}
 	case landing.ShowPlanned:
-		return s.reportsIn(boards, item.Filter{Statuses: []item.Status{item.StatusPlanned}})
+		return item.Filter{Statuses: []item.Status{item.StatusPlanned}}
 	default:
-		return s.reportsIn(boards, item.Filter{Kind: item.Idea, SortByVote: true})
+		return item.Filter{Kind: item.Idea, SortByVote: true}
 	}
+}
+
+// listPage is how many rows the page of one list reads at a time, and the most it will hand over.
+const (
+	listPageDefault = 20
+	listPageMax     = 50
+)
+
+// handleLandingList is one list of the front page, whole: the rows the module shows five of, searched,
+// narrowed to a project and read a page at a time.
+//
+// The list is named by its module and not by a filter in the address, so the page can only ever show what the
+// operator pointed the module at, and what this visitor may see: the projects the module was scoped to,
+// minus the ones kept private. A module that is not a list of reports, or that is no longer on the page,
+// is not found.
+func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
+	stored, err := s.settings().Get(settings.LandingLayout)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	page, err := landing.Parse(stored)
+	if err != nil {
+		slog.Error("the stored front page could not be read", "error", err)
+		page = landing.Default()
+	}
+	var module *landing.Module
+	for _, m := range page.Modules() {
+		if m.ID == r.PathValue("id") && m.Kind == landing.Reports {
+			module = &m
+			break
+		}
+	}
+	if module == nil {
+		writeError(w, http.StatusNotFound, "error.not_found")
+		return
+	}
+
+	boards, err := s.orgs().ListBoards()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	boards = inScope(s.visibleBoards(r, boards), module.Scope)
+	projects := s.describeBoards(boards)
+
+	q := r.URL.Query()
+	// A project of the visitor's choosing narrows within the module's own: it can never widen it.
+	if pick := q.Get("board"); pick != "" {
+		boards = inScope(boards, pick)
+	}
+
+	ask := listAsked(module.Show)
+	if words := strings.TrimSpace(q.Get("q")); len([]rune(words)) >= 2 && len([]rune(words)) <= 100 {
+		ask.Search = words
+		ask.AsTyped = true
+	}
+	if kind := item.Kind(q.Get("kind")); ask.Kind == "" && (kind == item.Bug || kind == item.Idea) {
+		ask.Kind = kind
+	}
+	ask.Limit = min(max(intParam(q.Get("limit"), listPageDefault), 1), listPageMax)
+	ask.Offset = max(intParam(q.Get("offset"), 0), 0)
+
+	body := map[string]any{"show": module.Show, "name": module.Name, "projects": projects, "items": []map[string]any{}, "total": 0}
+	if len(boards) > 0 {
+		ask.RepoIDs = make([]int64, 0, len(boards))
+		for _, b := range boards {
+			ask.RepoIDs = append(ask.RepoIDs, b.ID)
+		}
+		total, err := s.items().Tally(ask)
+		if err != nil {
+			slog.Error("counting a list of the front page", "error", err)
+			writeError(w, http.StatusInternalServerError, "error.internal")
+			return
+		}
+		body["items"] = s.reportsIn(boards, ask)
+		body["total"] = total
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 // comingIn is the roadmap: what is planned, in progress, and done, in the
@@ -476,7 +561,9 @@ func (s *Server) reportsIn(boards []org.Board, ask item.Filter) []map[string]any
 		ask.RepoIDs = append(ask.RepoIDs, b.ID)
 		byID[b.ID] = b
 	}
-	ask.Limit = reportsOnTheFrontPage
+	if ask.Limit == 0 {
+		ask.Limit = reportsOnTheFrontPage
+	}
 
 	items, err := s.items().List(ask)
 	if err != nil {

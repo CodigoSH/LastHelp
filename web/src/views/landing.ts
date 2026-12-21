@@ -196,7 +196,7 @@ export function kindName(m: LandingModule, text: Text): string {
   }
 }
 
-function kindIcon(m: LandingModule): string {
+export function kindIcon(m: LandingModule): string {
   switch (m.kind) {
     case "boards":
       return icons.repository(16);
@@ -549,22 +549,25 @@ function reports(m: LandingModule, rows: LandingReport[], text: Text): string {
             : "landing.noVotes";
     return emptyState(text.t(empty), icons.queue(28));
   }
-  return `<ul class="lp-rows">${rows
-    .map((r) => {
-      const lead =
-        !m.show || m.show === "most_voted"
-          ? `<span class="score small"><span class="count">${escapeHTML(text.number(r.votes))}</span></span>`
-          : kindMark(r.kind);
-      // Which project it is about, under the title in every list, so the same row reads the same in all
-      // of them; the date closes what was resolved.
-      const project = r.board ? `<span class="brief-project">${escapeHTML(r.board)}</span>` : "";
-      const tail =
-        m.show === "recently_done" && r.closed_at ? `<span class="when">${escapeHTML(text.date(r.closed_at))}</span>` : "";
-      return `<li><a class="brief" href="/i/${escapeAttr(r.public_id)}">
-        ${lead}<span class="brief-text"><span class="brief-title">${escapeHTML(r.title)}</span>${project}</span>${tail}
-      </a></li>`;
-    })
-    .join("")}</ul>`;
+  // "More" opens the whole list on a page of its own, at the foot and the end of the module.
+  return `<ul class="lp-rows">${rows.map((r) => reportRow(m, r, text)).join("")}</ul>
+    <p class="lp-more"><a href="/list/${escapeAttr(m.id)}">${escapeHTML(text.t("landing.more"))}${icons.chevron(14)}</a></p>`;
+}
+
+/** One row of a list of reports, the same in the module on the page and in the page the module opens onto. */
+export function reportRow(m: Pick<LandingModule, "show">, r: LandingReport, text: Text): string {
+  const lead =
+    !m.show || m.show === "most_voted"
+      ? `<span class="score small"><span class="count">${escapeHTML(text.number(r.votes))}</span></span>`
+      : kindMark(r.kind);
+  // Which project it is about, under the title in every list, so the same row reads the same in all
+  // of them; the date closes what was resolved.
+  const project = r.board ? `<span class="brief-project">${escapeHTML(r.board)}</span>` : "";
+  const tail =
+    m.show === "recently_done" && r.closed_at ? `<span class="when">${escapeHTML(text.date(r.closed_at))}</span>` : "";
+  return `<li><a class="brief" href="/i/${escapeAttr(r.public_id)}">
+    ${lead}<span class="brief-text"><span class="brief-title">${escapeHTML(r.title)}</span>${project}</span>${tail}
+  </a></li>`;
 }
 
 /**

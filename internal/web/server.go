@@ -249,6 +249,7 @@ func (s *Server) routes() {
 	// asked for a session would be a broken box for everybody who is not the
 	// operator.
 	s.mux.HandleFunc("GET /api/landing/images/{id}", s.handleGetLandingImage)
+	s.mux.HandleFunc("GET /api/landing/lists/{id}", s.handleLandingList)
 	s.mux.HandleFunc("GET /api/orgs/{org}/repos", s.handleRepositories)
 	s.mux.HandleFunc("GET /api/orgs/{org}/repos/{repo}", s.handleRepository)
 	s.mux.HandleFunc("GET /api/orgs/{org}/repos/{repo}/items", s.handleListItems)
