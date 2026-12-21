@@ -174,74 +174,55 @@ function check(bind: string, label: string, on: boolean, invert = false): string
   </label>`;
 }
 
-/** A colour the operator picked for one part of a module, with the way back to the theme's own. */
+/** The colours offered as one-click swatches, the same few everywhere a colour is chosen. */
+const SWATCHES = ["#e8520e", "#f87171", "#fb923c", "#facc15", "#4ade80", "#2dd4bf", "#60a5fa", "#a78bfa", "#f472b6", "#9ca3af"];
+
+/** A set of controls under a title, drawn as a box with its name on the edge. */
+function group(title: string, body: string): string {
+  return `<fieldset class="lpe-grp"><legend>${escapeHTML(title)}</legend>${body}</fieldset>`;
+}
+
+/** A colour for one part of a module: the theme's own first, a swatch each, and any other at the end. */
 function colour(bind: string, label: string, value: string | undefined, text: Text): string {
-  const id = `lpe-${bind.replace(/\W/g, "-")}`;
+  const own = SWATCHES.map((c) => c.toLowerCase());
+  const other = !!value && !own.includes(value.toLowerCase());
+  const std = text.t("landing.iconDefault");
   return `<div class="field">
-    <label for="${escapeAttr(id)}">${escapeHTML(label)}</label>
-    <div class="lpe-accent">
-      <input id="${escapeAttr(id)}" type="color" data-bind="${escapeAttr(bind)}" value="${escapeAttr(value || "#888888")}" />
-      ${
-        value
-          ? `<button type="button" class="button ghost small" data-act="drop-field" data-field="${escapeAttr(bind)}">${escapeHTML(text.t("landing.iconDefault"))}</button>`
-          : `<span class="hint">${escapeHTML(text.t("landing.iconDefault"))}</span>`
-      }
+    <span class="label">${escapeHTML(label)}</span>
+    <div class="lpe-sws" role="radiogroup" aria-label="${escapeAttr(label)}">
+      <button type="button" role="radio" class="lpe-sw lpe-sw-theme" aria-checked="${!value}" data-set="${escapeAttr(bind)}" data-value="" title="${escapeAttr(std)}" aria-label="${escapeAttr(std)}"></button>
+      ${SWATCHES.map(
+        (c) => `<button type="button" role="radio" class="lpe-sw" aria-checked="${value?.toLowerCase() === c}" data-set="${escapeAttr(bind)}" data-value="${c}" aria-label="${c}"></button>`,
+      ).join("")}
+      <span class="lpe-sw lpe-sw-other${other ? " on" : ""}" title="${escapeAttr(text.t("landing.accentColour"))}">
+        <input type="color" data-bind="${escapeAttr(bind)}" value="${escapeAttr(value || "#888888")}" aria-label="${escapeAttr(text.t("landing.accentColour"))}" />
+      </span>
     </div>
   </div>`;
 }
 
 /** What dresses a module's box and words, each over what the page's theme gives. */
-function frameFields(m: LandingModule, text: Text): string {
+function frameGroups(m: LandingModule, text: Text): string {
   const std = text.t("landing.iconDefault");
-  return `<div class="lpe-group">
-    <span class="label">${escapeHTML(text.t("landing.frame"))}</span>
-    ${select("border", text.t("landing.border"), m.border ?? "", [
-      ["", std],
-      ["none", text.t("landing.borderNone")],
-      ["thin", text.t("landing.borderThin")],
-      ["medium", text.t("landing.borderMedium")],
-      ["thick", text.t("landing.borderThick")],
-    ])}
-    ${select("border_style", text.t("landing.borderStyle"), m.border_style ?? "", [
-      ["", std],
-      ["dashed", text.t("landing.borderDashed")],
-      ["dotted", text.t("landing.borderDotted")],
-    ])}
-    ${colour("border_color", text.t("landing.borderColour"), m.border_color, text)}
-    ${colour("fill", text.t("landing.fillColour"), m.fill, text)}
-    ${select("corners", text.t("landing.radius"), m.corners ?? "", [
-      ["", std],
-      ["sharp", text.t("landing.radiusSharp")],
-      ["round", text.t("landing.radiusRound")],
-    ])}
-    ${select("shadow", text.t("landing.shadow"), m.shadow ?? "", [
-      ["", std],
-      ["none", text.t("landing.shadowNone")],
-      ["soft", text.t("landing.shadowSoft")],
-      ["strong", text.t("landing.shadowStrong")],
-    ])}
-    ${select("padding", text.t("landing.innerSpacing"), m.padding ?? "", [
-      ["", std],
-      ["none", text.t("landing.paddingNone")],
-      ["compact", text.t("landing.densityCompact")],
-      ["roomy", text.t("landing.paddingRoomy")],
-    ])}
-  </div>
-  <div class="lpe-group">
-    <span class="label">${escapeHTML(text.t("landing.textGroup"))}</span>
-    ${colour("ink", text.t("landing.inkColour"), m.ink, text)}
-    ${select("text_size", text.t("landing.textSize"), m.text_size ?? "", [
-      ["small", text.t("landing.sizeSmall")],
-      ["", std],
-      ["large", text.t("landing.sizeLarge")],
-      ["xlarge", text.t("landing.sizeXLarge")],
-    ])}
-    ${select("text_weight", text.t("landing.textWeight"), m.text_weight ?? "", [
-      ["", std],
-      ["medium", text.t("landing.weightMedium")],
-      ["bold", text.t("landing.weightBold")],
-    ])}
-  </div>`;
+  return `${group(
+    text.t("landing.colours"),
+    colour("ink", text.t("landing.inkColour"), m.ink, text) +
+      colour("fill", text.t("landing.fillColour"), m.fill, text) +
+      colour("border_color", text.t("landing.borderColour"), m.border_color, text),
+  )}
+  ${group(
+    text.t("landing.border"),
+    choice("border", m.border ?? "", [["", std], ["none", text.t("landing.borderNone")], ["thin", text.t("landing.borderThin")], ["medium", text.t("landing.borderMedium")], ["thick", text.t("landing.borderThick")]], text.t("landing.border")) +
+      choice("border_style", m.border_style ?? "", [["", std], ["dashed", text.t("landing.borderDashed")], ["dotted", text.t("landing.borderDotted")]], text.t("landing.borderStyle")) +
+      choice("corners", m.corners ?? "", [["", std], ["sharp", text.t("landing.radiusSharp")], ["round", text.t("landing.radiusRound")]], text.t("landing.radius")) +
+      choice("shadow", m.shadow ?? "", [["", std], ["none", text.t("landing.shadowNone")], ["soft", text.t("landing.shadowSoft")], ["strong", text.t("landing.shadowStrong")]], text.t("landing.shadow")),
+  )}
+  ${group(
+    text.t("landing.textGroup"),
+    choice("text_size", m.text_size ?? "", [["small", text.t("landing.sizeSmall")], ["", std], ["large", text.t("landing.sizeLarge")], ["xlarge", text.t("landing.sizeXLarge")]], text.t("landing.textSize")) +
+      choice("text_weight", m.text_weight ?? "", [["", std], ["medium", text.t("landing.weightMedium")], ["bold", text.t("landing.weightBold")]], text.t("landing.textWeight")) +
+      choice("padding", m.padding ?? "", [["none", text.t("landing.paddingNone")], ["compact", text.t("landing.densityCompact")], ["", std], ["roomy", text.t("landing.paddingRoomy")]], text.t("landing.innerSpacing")),
+  )}`;
 }
 
 function select(bind: string, label: string, current: string, options: Array<[string, string]>, attrs = ""): string {
@@ -551,58 +532,49 @@ function appearanceFields(m: LandingModule, text: Text): string {
   const named = NAMED.has(m.kind);
   const reports = m.kind === "reports";
   const designs = (VARIANTS[m.kind] ?? []).map((v): [string, string] => [v, text.t(`landing.variant${v[0]!.toUpperCase()}${v.slice(1)}`)]);
-  return `${designs.length ? select("variant", text.t("landing.variant"), m.variant ?? "", [["", text.t("landing.variantUsual")], ...designs]) : ""}
-  ${choice("style", m.style ?? "", [
-    ["", text.t("landing.styleCard")],
-    ["soft", text.t("landing.styleSoft")],
-    ["plain", text.t("landing.stylePlain")],
-  ], text.t("landing.style"))}
-  ${
-    named
-      ? `${input("name", text.t("landing.name"), m.name ?? "", { placeholder: text.t("landing.nameDefault"), max: 80 })}
-         ${check("hide_name", text.t("landing.hideName"), m.hide_name === true)}
-         ${select("icon", text.t("landing.icon"), m.icon ?? "", [
-           ["", text.t("landing.iconDefault")],
-           ["idea", text.t("kind.idea")],
-           ["bug", text.t("kind.bug")],
-           ["check", text.t("landing.iconCheck")],
-           ["queue", text.t("landing.iconQueue")],
-           ["repository", text.t("overview.colRepository")],
-           ["open", text.t("landing.iconOpen")],
-           ["link", text.t("landing.iconLink")],
-           ["overview", text.t("landing.iconOverview")],
-         ])}`
-      : ""
-  }
-  ${
-    m.kind === "boards" || reports
-      ? choice("density", m.density ?? "", [
-          ["", text.t("landing.densityNormal")],
-          ["compact", text.t("landing.densityCompact")],
-        ], text.t("landing.density"))
-      : ""
-  }
-  ${
-    reports
-      ? `${select("lead", text.t("landing.lead"), m.lead ?? "", [
-           ["", text.t("landing.leadAuto")],
-           ["votes", text.t("landing.leadVotes")],
-           ["kind", text.t("landing.leadKind")],
-           ["none", text.t("landing.leadNone")],
-         ])}
-         ${select("date", text.t("landing.date"), m.date ?? "", [
-           ["", text.t("landing.dateAuto")],
-           ["show", text.t("landing.dateShow")],
-           ["hide", text.t("landing.dateHide")],
-         ])}
-         ${check("hide_project", text.t("landing.showProject"), m.hide_project !== true, true)}
-         ${check("show_status", text.t("landing.showStatus"), m.show_status === true)}
-         ${check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)}`
-      : m.kind === "boards"
-        ? check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)
-        : ""
-  }
-  ${frameFields(m, text)}`;
+  const shape =
+    (designs.length ? choice("variant", m.variant ?? "", [["", text.t("landing.variantUsual")], ...designs], text.t("landing.variant")) : "") +
+    choice("style", m.style ?? "", [["", text.t("landing.styleCard")], ["soft", text.t("landing.styleSoft")], ["plain", text.t("landing.stylePlain")]], text.t("landing.style")) +
+    (m.kind === "boards" || reports
+      ? choice("density", m.density ?? "", [["", text.t("landing.densityNormal")], ["compact", text.t("landing.densityCompact")]], text.t("landing.density"))
+      : "");
+  const title = named
+    ? input("name", text.t("landing.name"), m.name ?? "", { placeholder: text.t("landing.nameDefault"), max: 80 }) +
+      check("hide_name", text.t("landing.hideName"), m.hide_name === true) +
+      select("icon", text.t("landing.icon"), m.icon ?? "", [
+        ["", text.t("landing.iconDefault")],
+        ["idea", text.t("kind.idea")],
+        ["bug", text.t("kind.bug")],
+        ["check", text.t("landing.iconCheck")],
+        ["queue", text.t("landing.iconQueue")],
+        ["repository", text.t("overview.colRepository")],
+        ["open", text.t("landing.iconOpen")],
+        ["link", text.t("landing.iconLink")],
+        ["overview", text.t("landing.iconOverview")],
+      ])
+    : "";
+  const rows = reports
+    ? select("lead", text.t("landing.lead"), m.lead ?? "", [
+        ["", text.t("landing.leadAuto")],
+        ["votes", text.t("landing.leadVotes")],
+        ["kind", text.t("landing.leadKind")],
+        ["none", text.t("landing.leadNone")],
+      ]) +
+      select("date", text.t("landing.date"), m.date ?? "", [
+        ["", text.t("landing.dateAuto")],
+        ["show", text.t("landing.dateShow")],
+        ["hide", text.t("landing.dateHide")],
+      ]) +
+      check("hide_project", text.t("landing.showProject"), m.hide_project !== true, true) +
+      check("show_status", text.t("landing.showStatus"), m.show_status === true) +
+      check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)
+    : m.kind === "boards"
+      ? check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)
+      : "";
+  return `${group(text.t("landing.shape"), shape)}
+  ${title ? group(text.t("landing.name"), title) : ""}
+  ${rows ? group(text.t("landing.listGroup"), rows) : ""}
+  ${frameGroups(m, text)}`;
 }
 
 function contentFields(m: LandingModule, ctx: PanelContext, text: Text): string {
