@@ -3597,12 +3597,6 @@ body.admin-view > main {
     padding: 6px;
     flex: none;
     white-space: nowrap;
-    /* The strip scrolls to the page you are on, so the way out stays at its edge with a solid ground
-       under its wash, and the places pass beneath it. */
-    position: sticky;
-    inset-inline-start: 0;
-    z-index: 1;
-    background-color: var(--sheet);
   }
 
   /* Only its icon fits in the strip without pushing the places out of sight; the words stay for a screen reader. */
