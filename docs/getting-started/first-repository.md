@@ -358,4 +358,8 @@ that has nothing to offer for a module is not there. Every piece the themes are
 made of is a module with a design, so a podium, a calendar or the box to start a
 report can go on any page.
 
+The bar above the page previews it at the width of a desktop, a tablet or a
+phone. On a large screen the whole page is drawn larger, so it keeps the
+proportions it has on a laptop.
+
 Changes are saved as they are made, and visitors see them from then on.

@@ -98,7 +98,7 @@ export class LandingEditor {
   private tab: editorViews.PanelTab = "themes";
   /** The boxes of the panel the operator opened or closed: they stay so from one module to the next. */
   private open = new Map<string, boolean>();
-  private phone = false;
+  private size: editorViews.PreviewSize = "desktop";
 
   private saving: "idle" | "saving" | "failed" = "idle";
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -289,7 +289,7 @@ export class LandingEditor {
   private drawAll(): void {
     const { root } = this.host;
     const at = this.el(".lpe-panel")?.scrollTop ?? 0;
-    root.innerHTML = `<div class="lpe${this.phone ? " phone" : ""}">
+    root.innerHTML = `<div class="lpe${this.size === "desktop" ? "" : ` ${this.size}`}">
       <div class="lpe-bar-slot"></div>
       <div class="lpe-stage"><div class="lpe-canvas"></div></div>
       <aside class="lpe-panel" aria-label="${escapeHTML(this.text.t("landing.compose"))}"></aside>
@@ -315,7 +315,7 @@ export class LandingEditor {
       {
         canUndo: this.past.length > 0,
         canRedo: this.future.length > 0,
-        phone: this.phone,
+        size: this.size,
         saving: this.saving,
         problem: this.problem() || undefined,
         pageOpen: this.selected === PAGE,
@@ -610,9 +610,10 @@ export class LandingEditor {
         case "redo":
           return this.redo();
         case "desktop":
+        case "tablet":
         case "phone":
-          this.phone = bar.dataset.bar === "phone";
-          this.el(".lpe")?.classList.toggle("phone", this.phone);
+          this.size = bar.dataset.bar;
+          for (const size of ["tablet", "phone"]) this.el(".lpe")?.classList.toggle(size, size === this.size);
           return this.drawBar();
         case "deselect":
           return this.choose("");

@@ -2028,6 +2028,12 @@ async function main() {
   const movil = await evaluate(`return getComputedStyle(document.querySelector('[data-band="activity"] .lp-cols')).gridTemplateColumns.split(" ").length`);
   await evaluate(`document.querySelector('[data-bar="desktop"]').click()`);
   check("the phone preview stacks the columns", movil === 1, String(movil));
+  await evaluate(`document.querySelector('[data-bar="tablet"]').click()`);
+  await sleep(300);
+  const tableta = await evaluate(`return document.querySelector(".lpe-canvas").getBoundingClientRect().width`);
+  await evaluate(`document.querySelector('[data-bar="desktop"]').click()`);
+  check("and the tablet preview is as wide as a tablet, or as the room there is", tableta > 390 && tableta <= 820, String(tableta));
+
 
   // Leaving: what was arranged is what a visitor is shown, the foot of the page
   // included. The ✓ only leaves, and there is nothing to

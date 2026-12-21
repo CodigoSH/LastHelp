@@ -3640,10 +3640,11 @@ body > main:has(> .lpe) {
 
 /* ---- the page, as it is being edited ---- */
 
-/* Previewed at a phone's width: the page's own rules answer to its container,
-   so this is the phone layout and not a narrowed desktop one. */
-.lpe.phone .lpe-canvas {
-  max-inline-size: 390px;
+/* Previewed at the width of a tablet or a phone: the page's own rules answer to its container,
+   so this is the layout they get and not a narrowed desktop one. */
+.lpe.tablet .lpe-canvas { max-inline-size: 820px; }
+.lpe.phone .lpe-canvas { max-inline-size: 390px; }
+.lpe:is(.tablet, .phone) .lpe-canvas {
   margin: 1.5rem auto 3rem;
   border: 1px solid var(--border-strong);
   border-radius: 28px;

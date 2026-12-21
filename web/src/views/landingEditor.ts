@@ -27,10 +27,13 @@ import type { Text } from "./templates";
 
 // --- the bar ------------------------------------------------------------------
 
+export type PreviewSize = "desktop" | "tablet" | "phone";
+
 export interface EditBarState {
   canUndo: boolean;
   canRedo: boolean;
-  phone: boolean;
+  /** The width the page is previewed at. */
+  size: PreviewSize;
   saving: "idle" | "saving" | "failed";
   /** Why the page cannot be saved as it is, in words for the operator. */
   problem?: string;
@@ -67,14 +70,21 @@ export function editBar(s: EditBarState, text: Text): string {
       ${barTool("redo", `${text.t("words.redo")} (Ctrl+Shift+Z)`, icons.redo(16), s.canRedo)}
     </div>
     <div class="lpe-bar-group">
-      ${barTool("desktop", text.t("landing.previewDesktop"), icons.monitor(16), true, !s.phone)}
-      ${barTool("phone", text.t("landing.previewPhone"), phoneIcon(), true, s.phone)}
+      ${barTool("desktop", text.t("landing.previewDesktop"), icons.monitor(16), true, s.size === "desktop")}
+      ${barTool("tablet", text.t("landing.previewTablet"), tabletIcon(), true, s.size === "tablet")}
+      ${barTool("phone", text.t("landing.previewPhone"), phoneIcon(), true, s.size === "phone")}
     </div>
     ${state}
     <div class="lpe-bar-group end">
       <button type="button" class="button small ghost lpe-bar-page" data-bar="settings" aria-pressed="${s.pageOpen === true}">${icons.palette(16)}<span>${escapeHTML(text.t("landing.pageSettings"))}</span></button>
     </div>
   </div>`;
+}
+
+function tabletIcon(): string {
+  return `<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+    <rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M10.5 18h3"/></svg>`;
 }
 
 function phoneIcon(): string {
