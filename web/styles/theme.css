@@ -1589,7 +1589,7 @@ summary:focus-visible,
 /* The dialog behind "show more": the page's own surface, a search and two small
    controls above, the list under them and a count at its foot. */
 .modal.rm-modal { inline-size: min(760px, calc(100vw - 2rem)); }
-.rm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 0 18px 12px; }
+.rm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 16px 24px 12px; }
 .rm-tools .search-box { flex: 1 1 14rem; min-inline-size: 0; }
 .rm-mrow { grid-template-columns: auto minmax(0, 1fr) auto; }
 .rm-modal .rm-rows .rm-row:not(:first-child) { border-block-start: 1px solid var(--border); }
@@ -1777,7 +1777,7 @@ summary:focus-visible,
 
 /* The dialog a lane opens in. */
 .modal.bd-modal { inline-size: min(760px, calc(100vw - 2rem)); }
-.bd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 0 18px 12px; }
+.bd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 16px 24px 12px; }
 .bd-tools .search-box { flex: 1 1 14rem; min-inline-size: 0; }
 .bd-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .bd-shown { margin: 12px 0 0; text-align: center; font: 11px var(--font-mono); color: var(--text-dim); font-variant-numeric: tabular-nums; }
@@ -3858,26 +3858,6 @@ body.admin-view > main {
   font-weight: 600;
 }
 
-/* The way out: a small square of its own, turning a quarter and taking the accent when it is reached for. */
-.modal-head .icon-button {
-  inline-size: 36px;
-  block-size: 36px;
-  border-color: var(--border);
-  background: var(--panel);
-  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-}
-
-.modal-head .icon-button:hover {
-  transform: rotate(90deg);
-  background: rgba(var(--accent-rgb), 0.1);
-  border-color: rgba(var(--accent-rgb), 0.3);
-  color: var(--accent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .modal-head .icon-button:hover { transform: none; }
-}
-
 .modal .lead {
   color: var(--text-dim);
   margin: 0;
@@ -5155,23 +5135,12 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
    name over a card of label and value lines, a bar under a value that has one. */
 .modal.ov-modal.about-modal {
   inline-size: min(690px, calc(100vw - 2rem));
-  padding: 24px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--sheet) 50%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
-.about-modal .ov-modal-head { padding: 0 0 12px; margin-block-end: 24px; border-block-end: 1px solid var(--border); }
-.about-modal .ov-modal-head h2 {
-  font-family: inherit;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: normal;
-}
-.about-modal .ov-modal-body { gap: 0; padding: 0; }
+.about-modal .ov-modal-body { gap: 0; }
 .about-modal .ov-sub { margin: 16px 0 6px; font: 600 10.5px/1.4 var(--font-mono); letter-spacing: 0.06em; }
 .about-modal .ov-modal-foot { margin-block-start: 16px; }
 .about-modal .ov-modal-foot .button { min-inline-size: 160px; }
@@ -6146,7 +6115,10 @@ a.ov-row:hover { background: var(--surface-dim); }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 16px 18px 12px;
+  flex: none;
+  block-size: 56px;
+  padding: 0 24px;
+  border-block-end: 1px solid var(--border);
 }
 
 .ov-modal-head h2 {
@@ -6155,9 +6127,8 @@ a.ov-row:hover { background: var(--surface-dim); }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 13px/1.4 var(--font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .ov-modal-head .icon-button { margin-inline-start: auto; }
@@ -6203,7 +6174,7 @@ a.ov-row:hover { background: var(--surface-dim); }
   flex-direction: column;
   gap: 12px;
   min-block-size: 0;
-  padding: 0 18px 18px;
+  padding: 20px 24px 24px;
   overflow-y: auto;
 }
 
@@ -6703,7 +6674,7 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
   /* 720 wide. */
   inline-size: min(720px, 95vw);
   max-inline-size: none;
-  padding: 32px;
+  padding: 0;
   /* The cap: the dialog never outgrows the window, and what does not fit
      scrolls inside it rather than pushing the close button off the screen. */
   max-block-size: min(88vh, 900px);
@@ -6713,29 +6684,30 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .picker-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  margin-block-end: 28px;
+  align-items: center;
+  gap: 1rem;
+  min-block-size: 56px;
+  padding: 10px 24px;
+  border-block-end: 1px solid var(--border);
 }
 
 .picker-head h2 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  /* The title fades from the main text colour into the dim one. It is the
-     first thing the eye lands on in the dialog and the reason the header
-     reads as a heading rather than as a label. */
-  background: linear-gradient(135deg, var(--text-main) 0%, var(--text-dim) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-main);
 }
 
 .picker-head .title-group p {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--text-dim);
-  font-size: 0.9rem;
+  font-size: 13px;
 }
+
+/* What the picker holds sits inside the same 24px as the header. */
+.modal.chooser > .lpe-pick-group { padding-inline: 24px; }
+.modal.chooser > .lpe-pick-group:first-of-type { padding-block-start: 20px; }
+.modal.chooser > .lpe-pick-group:last-of-type { padding-block-end: 24px; }
 
 .picker-close {
   background: transparent;
@@ -7455,7 +7427,7 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
    14px message, and one button at the end of the line rather than stretched
    across the width. */
 .modal.confirm {
-  padding: 28px;
+  padding: 0;
   inline-size: min(30rem, calc(100vw - 2rem));
 }
 
@@ -7464,8 +7436,8 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-block-end: 20px;
-  padding-block-end: 12px;
+  block-size: 56px;
+  padding: 0 24px;
   border-block-end: 1px solid var(--border);
 }
 
@@ -7479,7 +7451,8 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .modal.confirm .picker-close { inline-size: 36px; block-size: 36px; flex: none; }
 
 .confirm-message {
-  margin: 0 0 28px;
+  margin: 0;
+  padding: 20px 24px 28px;
   font-size: 14px;
   line-height: 1.6;
   color: var(--text-dim);
@@ -7489,6 +7462,7 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
   display: flex;
   gap: 12px;
   justify-content: flex-end;
+  padding: 0 24px 24px;
 }
 
 /* The menu the plus opens, anchored under it. */
@@ -8805,7 +8779,7 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 .fb-chip .icon { color: var(--accent); }
 .fb-clear { border: 0; background: transparent; color: var(--text-dim); font: 600 11px var(--font-mono); text-decoration: underline; cursor: pointer; }
 .fb-clear:hover { color: var(--text-main); }
-.ov-modal .fb-chips { padding: 0 18px 10px; }
+.ov-modal .fb-chips { padding: 0 24px 10px; }
 /* On a phone a menu is a sheet from the bottom, the way phones do it: the whole width, reachable with a thumb, over a veil
    that closes it when pressed. It no longer depends on where its button happens to be, so it cannot run off the screen. */
 @media (max-width: 640px) {
