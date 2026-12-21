@@ -2352,8 +2352,14 @@ body > main:has(> .lp) {
 
 /* The page "More" opens: a column for each project, the way a project's own page lays its reports out. As many
    columns as fit, none narrower than a title needs; one project alone stays a readable width. */
-.ll-lanes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
-.ll-lanes.one { grid-template-columns: minmax(0, 46rem); }
+.ll-lanes { display: block; column-width: 22rem; column-gap: 14px; padding-block-start: 2px; }
+.ll-lanes .bd-box { break-inside: avoid; }
+/* A project's page shows one lane at a time on a phone, behind a picker; these are one column each, all in sight. */
+.ll-lanes:not(.one) .bd-box:not(.on) { display: block; }
+.ll-lanes.one { columns: auto; max-inline-size: 46rem; }
+/* A name too long for its column ends in an ellipsis, with the count still in sight. */
+.ll .bd-pill { max-inline-size: calc(100% - 24px); }
+.ll-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .ll .bd-tile-sub:empty { display: none; }
 .ll-mark {
   display: inline-grid;

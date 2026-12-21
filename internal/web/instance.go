@@ -461,6 +461,9 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 			ask.Status = st
 		case slices.Contains(ask.Statuses, st):
 			ask.Statuses = []item.Status{st}
+		default:
+			// Nothing in this list is in that state: no rows, not all of them with a label that says otherwise.
+			boards = nil
 		}
 	}
 	// The order is the list's own until the visitor picks one.
@@ -503,6 +506,9 @@ func (s *Server) handleLandingList(w http.ResponseWriter, r *http.Request) {
 				"total": total, "items": s.reportsIn([]org.Board{b}, one),
 			})
 		}
+		// The project with the most to say first: the columns pack down the page, and a list read from the top
+		// should start where most of it is. Ties keep the order the projects have.
+		slices.SortStableFunc(groups, func(x, y map[string]any) int { return y["total"].(int) - x["total"].(int) })
 		body["groups"], body["total"] = groups, all
 		writeJSON(w, http.StatusOK, body)
 		return

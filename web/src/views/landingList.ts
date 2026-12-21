@@ -92,10 +92,11 @@ export function landingList(view: ListView, text: Text): string {
     name: "board",
     label: text.t("overview.colRepository"),
     value: view.board,
-    options: [
-      { value: "", label: text.t("review.anyBoard") },
-      ...view.projects.map((p) => ({ value: `${p.org}/${p.slug}`, label: p.name })),
-    ],
+    // One project has nothing to choose between.
+    options:
+      view.projects.length < 2
+        ? []
+        : [{ value: "", label: text.t("review.anyBoard") }, ...view.projects.map((p) => ({ value: `${p.org}/${p.slug}`, label: p.name }))],
   };
   const kind: FilterGroup = {
     name: "kind",
@@ -138,13 +139,13 @@ export function landingList(view: ListView, text: Text): string {
     [
       ...(chosen ? [{ name: "board", label: chosen.name }] : []),
       ...(view.status ? [{ name: "status", label: text.t(`status.${view.status}`) }] : []),
-      ...(view.query.trim().length >= 2 ? [{ name: "q", label: `«${view.query.trim()}»` }] : []),
+      ...([...view.query.trim()].length >= 2 ? [{ name: "q", label: `«${view.query.trim()}»` }] : []),
     ],
     text.t("board.clear"),
   );
 
   const box = (g: ListGroup) => `<section class="bd-box" data-ll-group="${escapeAttr(`${g.org}/${g.slug}`)}">
-      <h2 class="bd-pill">${markOf(g.name, g.icon, "ll-mark")}${escapeHTML(g.name)}<span class="bd-pill-n">${escapeHTML(text.number(g.total))}</span></h2>
+      <h2 class="bd-pill" title="${escapeAttr(g.name)}">${markOf(g.name, g.icon, "ll-mark")}<span class="ll-name">${escapeHTML(g.name)}</span><span class="bd-pill-n">${escapeHTML(text.number(g.total))}</span></h2>
       <div class="bd-rows">${g.items.map((r) => listRow(r, text)).join("")}</div>
       ${g.items.length < g.total ? `<button type="button" class="bd-more" data-ll-more="${escapeAttr(`${g.org}/${g.slug}`)}">${escapeHTML(text.t("review.more"))}</button>` : ""}
     </section>`;

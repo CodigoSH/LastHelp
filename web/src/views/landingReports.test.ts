@@ -74,6 +74,16 @@ describe("the page a list opens onto", () => {
     for (const what of ["board", "status", "q"]) expect(html).toContain(`data-fb-undo="${what}"`);
   });
 
+  test("with one project there is no project to choose", () => {
+    expect(view({ projects: [projects[0]!], groups: [groups[0]!] })).not.toContain('data-fb-group="board"');
+    expect(view()).toContain('data-fb-value="acme/orbit"');
+  });
+
+  test("a single emoji is not a search, and does not say it is", () => {
+    expect(view({ query: "🔥" })).not.toContain('data-fb-undo="q"');
+    expect(view({ query: "🔥🔥" })).toContain('data-fb-undo="q"');
+  });
+
   test("only the states a list can hold are offered", () => {
     expect(listStatuses("recently_done")).toEqual(["done", "closed"]);
     expect(listStatuses("planned")).toEqual([]);

@@ -446,13 +446,16 @@ func TestAListOfTheFrontPageOpensWhole(t *testing.T) {
 		publish("acme", "atlas", "idea", "atlas idea number "+strings.Repeat("x", n+1))
 	}
 	publish("acme", "orbit", "idea", "orbit dark mode")
-	publish("acme", "orbit", "bug", "orbit crash")
+	crash := publish("acme", "orbit", "bug", "orbit crash")
+	if got := status(t, i.do(http.MethodPost, "/api/items/"+crash+"/status", map[string]string{"status": "closed"})); got != http.StatusOK {
+		t.Fatalf("closing: %d", got)
+	}
 
 	list := func(id, show, scope string) map[string]any {
 		return map[string]any{"id": id, "kind": "reports", "show": show, "scope": scope}
 	}
-	composed := map[string]any{"bands": []map[string]any{{"id": "b", "columns": "1-1",
-		"cells": [][]map[string]any{{list("voted", "most_voted", "")}, {list("atlas-only", "latest", "acme/atlas")}}}}}
+	composed := map[string]any{"bands": []map[string]any{{"id": "b", "columns": "1-1-1",
+		"cells": [][]map[string]any{{list("voted", "most_voted", "")}, {list("atlas-only", "latest", "acme/atlas")}, {list("resolved", "recently_done", "")}}}}}
 	if got := status(t, i.do(http.MethodPut, "/api/landing", composed)); got != http.StatusOK {
 		t.Fatalf("saving the page: %d", got)
 	}
@@ -510,6 +513,7 @@ func TestAListOfTheFrontPageOpensWhole(t *testing.T) {
 		t.Fatalf("grouped by project: %d columns, want atlas and orbit", len(cols))
 	}
 	first := cols[0].(map[string]any)
+	// The biggest column leads, which is atlas with 7 against orbit's 1.
 	if first["slug"] != "atlas" || first["total"].(float64) != 7 || len(first["items"].([]any)) != 3 {
 		t.Errorf("atlas column = %v, want 7 in all and 3 rows", first)
 	}
@@ -522,6 +526,12 @@ func TestAListOfTheFrontPageOpensWhole(t *testing.T) {
 	// A state narrows within the list; the order is the list's own until one is asked for.
 	if got := count(ask("voted", "?status=planned")); got != 0 {
 		t.Errorf("status=planned gave %d rows, none is planned", got)
+	}
+	if got := ask("resolved", "?status=closed")["total"]; got != float64(1) {
+		t.Errorf("status=closed on the resolved list gave %v rows, want the 1 closed", got)
+	}
+	if got := ask("resolved", "?status=new")["total"]; got != float64(0) {
+		t.Errorf("a state the list cannot hold gave %v rows, want none", got)
 	}
 	if got := ask("voted", "")["sort"]; got != "votes" {
 		t.Errorf("a list of the most voted is ordered by %v", got)

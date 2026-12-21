@@ -1886,8 +1886,9 @@ async function showOrganizations(): Promise<void> {
   drawLanding();
 }
 
-/** Reports a column of a list of the front page reads at a time. */
-const LIST_PAGE = 10;
+/** Rows each column of a list of the front page opens with, and how many more a press on its button reads. */
+const LIST_FIRST = 5;
+const LIST_MORE = 10;
 
 /**
  * One list of the front page, whole: what "More" on a module opens. A column for each project, as a project's own
@@ -1917,9 +1918,10 @@ async function showList(id: string): Promise<void> {
     history.replaceState({}, "", location.pathname + (next.toString() ? `?${next.toString()}` : ""));
   };
   const params = (extra: Record<string, string>) => {
-    const ask = new URLSearchParams({ limit: String(LIST_PAGE), ...extra });
+    const ask = new URLSearchParams({ limit: String(extra.board ? LIST_MORE : LIST_FIRST), ...extra });
     // Under two characters is not a search: it would match half of everything.
-    if (query.trim().length >= 2) ask.set("q", query.trim());
+    // In characters, as the server counts them: an emoji is two units to the browser and one to a person.
+    if ([...query.trim()].length >= 2) ask.set("q", query.trim());
     if (board && !extra.board) ask.set("board", board);
     if (kind) ask.set("kind", kind);
     if (status) ask.set("status", status);
