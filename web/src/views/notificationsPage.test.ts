@@ -23,6 +23,21 @@ function groupOf(html: string, href: string): string {
   return labels.length ? labels[labels.length - 1]![1]! : "";
 }
 
+describe("the way to the public site", () => {
+  test("it is the first thing in the menu's band, with the site's address under its name", () => {
+    const html = shell({ host: "help.example.org" });
+    const band = html.slice(html.indexOf('<div class="side-band">'));
+    expect(band.indexOf('class="side-item side-public"')).toBeGreaterThan(-1);
+    expect(band.indexOf("side-public")).toBeLessThan(band.indexOf("<nav"));
+    expect(html).toContain('<span class="sp-host">help.example.org</span>');
+  });
+
+  test("without an address there is no second line, and the address is escaped", () => {
+    expect(shell({})).not.toContain("sp-host");
+    expect(shell({ host: "<b>x</b>" })).not.toContain("<b>x</b>");
+  });
+});
+
 describe("the menu", () => {
   test("Notifications is under the account for the administrator and for anybody on a team, and not under the server", () => {
     for (const spec of [{ isAdmin: true }, { isAdmin: false }]) {

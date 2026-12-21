@@ -2066,6 +2066,8 @@ export interface ShellSpec {
   waiting?: { reports: number; messages: number };
   /** Something newer is released: Info in the menu says so. */
   updateAvailable?: boolean;
+  /** Where the public site lives, written under its name in the menu: the address a visitor types. */
+  host?: string;
 }
 
 /**
@@ -2118,7 +2120,11 @@ export function adminShell(spec: ShellSpec, text: Text): string {
         they are administering, or type the address.
       -->
       <a class="side-item side-public" href="/" title="${escapeAttr(text.t("shell.publicSite"))}">
-        ${icons.globe()}<span>${escapeHTML(text.t("shell.publicSite"))}</span>
+        <span class="sp-icon">${icons.globe(20)}</span>
+        <span class="sp-text"><span class="sp-name">${escapeHTML(text.t("shell.publicSite"))}</span>${
+          spec.host ? `<span class="sp-host">${escapeHTML(spec.host)}</span>` : ""
+        }</span>
+        <span class="sp-go" aria-hidden="true">${icons.chevron(16)}</span>
       </a>
       <nav aria-label="${escapeAttr(text.t("nav.panel"))}">
         ${group(
