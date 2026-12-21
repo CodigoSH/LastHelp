@@ -555,12 +555,13 @@ function reports(m: LandingModule, rows: LandingReport[], text: Text): string {
         !m.show || m.show === "most_voted"
           ? `<span class="score small"><span class="count">${escapeHTML(text.number(r.votes))}</span></span>`
           : kindMark(r.kind);
+      // Which project it is about, under the title in every list, so the same row reads the same in all
+      // of them; the date closes what was resolved.
+      const project = r.board ? `<span class="brief-project">${escapeHTML(r.board)}</span>` : "";
       const tail =
-        m.show === "recently_done" && r.closed_at
-          ? `<span class="when">${escapeHTML(text.date(r.closed_at))}</span>`
-          : `<span class="card-sub">${escapeHTML(r.board)}</span>`;
+        m.show === "recently_done" && r.closed_at ? `<span class="when">${escapeHTML(text.date(r.closed_at))}</span>` : "";
       return `<li><a class="brief" href="/i/${escapeAttr(r.public_id)}">
-        ${lead}<span class="brief-title">${escapeHTML(r.title)}</span>${tail}
+        ${lead}<span class="brief-text"><span class="brief-title">${escapeHTML(r.title)}</span>${project}</span>${tail}
       </a></li>`;
     })
     .join("")}</ul>`;
