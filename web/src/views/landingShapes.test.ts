@@ -49,6 +49,20 @@ describe("the shape of a page", () => {
   });
 });
 
+describe("the same list in every column", () => {
+  const list = (id: string, over: Partial<LandingModule> = {}) => ({ id, kind: "reports", variant: "door", ...over }) as LandingModule;
+  const draw = (cells: LandingModule[][]) => landingPage(page({ bands: [{ id: "a", columns: "1-1", cells }] as LandingPage["bands"] }), context({}), text);
+
+  test("shares its lines, so every report is level with the one beside it", () => {
+    expect(draw([[list("a")], [list("b")]])).toContain("lp-cols cols-1-1 lined");
+  });
+
+  test("two different modules, two designs or two in one column do not", () => {
+    for (const cells of [[[list("a")], [words("b")]], [[list("a")], [list("b", { variant: "ranked" })]], [[list("a"), list("c")], [list("b")]], [[list("a")], []]])
+      expect(draw(cells)).not.toContain("lined");
+  });
+});
+
 describe("a link to a place of the page", () => {
   const boards = { id: "where", kind: "boards" } as LandingModule;
   const links = (list: LandingModule["links"]) => ({ id: "l", kind: "links", variant: "cards", links: list }) as LandingModule;

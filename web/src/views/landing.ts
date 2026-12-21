@@ -420,6 +420,23 @@ export function landingPage(page: LandingPage, ctx: LandingContext, text: Text):
   </div>`;
 }
 
+/** The designs of a list of reports that are one row under another, which can be told apart line by line. */
+const IN_LINES = new Set(["", "door", "ranked", "timeline", "headlines", "table"]);
+
+/**
+ * Whether a band holds the same list in each of its columns. Then its columns share their lines: the names, the
+ * buttons and every report are level with those beside them, however many lines a title takes.
+ */
+function lined(b: LandingBand): boolean {
+  const first = b.cells[0]?.[0];
+  return (
+    b.cells.length > 1 &&
+    first?.kind === "reports" &&
+    IN_LINES.has(first.variant ?? "") &&
+    b.cells.every((cell) => cell.length === 1 && cell[0]!.kind === "reports" && (cell[0]!.variant ?? "") === (first.variant ?? ""))
+  );
+}
+
 /**
  * One band: a full-width stretch with its own background, and the columns
  * inside it at the page's measure — or at the window's, when it is full width.
@@ -447,7 +464,7 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
       ${name ? `<h2 class="lp-pill"><span>${escapeHTML(name)}</span></h2>` : ""}
       ${line ? `<p class="lp-pill-line">${escapeHTML(line)}</p>` : ""}
       ${b.columns === "tabs" ? tabs(b, ctx, text) : ""}
-      <div class="lp-cols cols-${escapeAttr(b.columns)}">
+      <div class="lp-cols cols-${escapeAttr(b.columns)}${lined(b) ? " lined" : ""}">
         ${b.cells
           .map(
             (cell, i) => `<div class="lp-col" data-column="${i}">

@@ -2017,6 +2017,22 @@ body > main:has(> .lp) {
   .lp-cols[class*="cols-"] { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* The same list in every column: the columns share their lines, so a name, a button and each report are level with the
+   ones beside them. The lines are more than any list has, and one with nothing in it takes no room; that is why the
+   space between columns that wrap is under each column and not between the lines. */
+.lp-cols.lined { --under: 1.25rem; row-gap: 0; margin-block-end: calc(-1 * var(--under)); }
+.lp.d-compact .lp-cols.lined { --under: 0.85rem; row-gap: 0; }
+.lp.d-airy .lp-cols.lined { --under: 1.9rem; row-gap: 0; }
+.lined > .lp-col { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: span 28; gap: 0; margin-block-end: var(--under); }
+.lined > .lp-col > .lp-mod { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: 1 / -2; }
+.lined > .lp-col > .lpe-add { grid-row: -2; margin-block-start: 1.25rem; }
+.lined .lp-mod > .lp-head { grid-row: 1; }
+.lined .lp-mod > .lp-more { grid-row: -2; }
+.lined .lp-mod > .empty { grid-row: 2 / -1; }
+.lined .lp-mod > :is(.lp-rows, .lp-news, .lp-table) { grid-row: 2 / -2; }
+.lined :is(.lp-rows, .lp-news, .lp-table) { display: grid; grid-template: subgrid / minmax(0, 1fr); row-gap: 0; }
+.lined :is(.lp-rows, .lp-news, .lp-table) > li { display: grid; grid-template-columns: minmax(0, 1fr); }
+
 /* ---- a module ---- */
 
 .lp-mod {
@@ -2946,8 +2962,10 @@ body > main:has(> .lp) {
 .lp-table .brief-title { white-space: normal; overflow-wrap: anywhere; font-weight: 550; }
 .lp-table .status { justify-self: start; }
 .lp-table .when { grid-column: 4; text-align: end; }
-@container lp (max-width: 45rem) {
-  .lp-table a { grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: 0.3rem 0.8rem; }
+/* Measured on the line and not on the page: a table in one column of four is as narrow as one on a phone. */
+.lp-table > li { container: lp-line / inline-size; }
+@container lp-line (max-width: 32rem) {
+  .lp-table a { grid-template-columns: 3.4rem minmax(0, 1fr) auto; align-content: center; gap: 0.3rem 0.8rem; }
   .lp-table .score { grid-row: 1 / span 2; }
   .lp-table .brief-text { grid-column: 2 / -1; }
   .lp-table .status { grid-column: 2; grid-row: 2; }
@@ -2976,7 +2994,7 @@ body > main:has(> .lp) {
 @container lp (max-width: 45rem) {
   .lp-col + .lp-col > .var-headlines { margin-block-start: 1rem; padding-block-start: 1.2rem; border-block-start: 1px solid var(--card-border); }
 }
-.lp-news { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; align-content: space-between; }
+.lp-news { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; align-content: start; }
 .lp-news li + li { border-block-start: 1px solid var(--card-border); }
 .lp-news a { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.4rem; padding-block: 1rem; color: inherit; text-decoration: none; }
 .lp-news li:first-child a { padding-block-start: 0; }
@@ -3054,6 +3072,10 @@ body > main:has(> .lp) {
 .var-callout .lp-buttons { align-items: center; }
 @container lp (min-width: 52rem) {
   .cols-1 .var-callout { flex-direction: row; align-items: center; }
+}
+/* Cards with a line under their name keep those lines level when one of the names takes two. */
+@container lp (min-width: 45.01rem) {
+  .lp-acts:has(a > :nth-child(3)) :is(li, a) { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0.4rem; }
 }
 @container lp (max-width: 45rem) {
   .lp-acts a { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 0 1rem; padding: 1rem 1.1rem; text-align: start; }
@@ -3133,11 +3155,20 @@ body > main:has(> .lp) {
 .lp-door-mark { display: grid; place-items: center; inline-size: 5.25rem; block-size: 5.25rem; border: 1px solid var(--card-border); border-radius: 1.6rem; background: var(--sheet); color: color-mix(in srgb, var(--k) 88%, var(--text-main)); box-shadow: var(--shadow-sm); }
 .lp-door h2 { margin: 0.5rem 0 0; font-size: clamp(1.5rem, 1.1rem + 1.4cqi, 2rem); line-height: 1.1; letter-spacing: -0.03em; }
 .lp-door > p { margin: 0 0 0.6rem; max-inline-size: 32ch; color: var(--text-dim); text-wrap: balance; }
-.lp-door ul { inline-size: 100%; margin-block-start: auto; text-align: start; }
-.lp-door ul::before { content: ""; display: block; block-size: 1.4rem; }
+.lp-door ul { inline-size: 100%; margin-block-start: 1.4rem; text-align: start; }
 .lp-door li { border-block-start: 1px solid var(--border); }
 .lp-door li a { display: flex; align-items: center; justify-content: space-between; gap: 0.9rem; padding-block: 0.8rem; font-weight: 600; line-height: 1.3; }
 .lp-door li a:hover .lp-door-title { text-decoration: underline; text-underline-offset: 0.15em; }
+/* Two doors side by side share their lines: the mark, the name, the words, the button and each report. */
+.lined .lp-door { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: 1 / -2; row-gap: 0; align-items: start; justify-items: center; }
+.lined .lp-door > :is(.lp-door-mark, h2, .button) { margin-block-end: 0.6rem; }
+.lined .lp-door > p { margin-block-end: 1.2rem; }
+.lined .lp-door > .lp-door-mark { grid-row: 1; }
+.lined .lp-door > h2 { grid-row: 2; }
+.lined .lp-door > p { grid-row: 3; }
+.lined .lp-door > .button { grid-row: 4; justify-self: center; }
+.lined .lp-door > ul { grid-row: 5 / -1; align-self: stretch; display: grid; grid-template: subgrid / minmax(0, 1fr); margin-block-start: 0; padding-block-start: 1.4rem; }
+.lined .lp-door li { display: grid; }
 
 /* A podium, and the rest of the table under it. */
 .lp-podium { container: podium / inline-size; inline-size: min(100%, 66rem); margin-inline: auto; }
@@ -3187,7 +3218,7 @@ body > main:has(> .lp) {
 .lp-answer::after { inset-inline-end: -1px; background: color-mix(in srgb, var(--k) 13%, var(--sheet)); clip-path: polygon(0 0, 100% 0, 100% 100%); }
 [dir="rtl"] :is(.lp-said, .lp-composer)::after { clip-path: polygon(0 0, 100% 0, 100% 100%); }
 [dir="rtl"] .lp-answer::after { clip-path: polygon(0 0, 100% 0, 0 100%); }
-.lp-composer { position: relative; display: grid; gap: 0.9rem; inline-size: min(100%, 42rem); margin: 0.9rem 0 1.5rem; padding: 1.1rem; border: 1px solid var(--card-border); border-radius: 1.4rem; border-end-start-radius: 0; background: var(--sheet); box-shadow: var(--shadow-lg); text-align: start; }
+.lp-composer { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; inline-size: min(100%, 42rem); margin: 0.9rem 0 1.5rem; padding: 1.1rem; border: 1px solid var(--card-border); border-radius: 1.4rem; border-end-start-radius: 0; background: var(--sheet); box-shadow: var(--shadow-lg); text-align: start; }
 .lp-composer input[type="text"] { inline-size: 100%; block-size: 3.2rem; padding-inline: 0.5rem; border-color: transparent; background: transparent; font-size: 1.1rem; }
 .lp-composer-foot, .lp-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .lp-composer-foot > .button { margin-inline-start: auto; }
@@ -3353,9 +3384,11 @@ body > main:has(> .lp) {
 .lp-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
 .lp-covers:not(:has(> :nth-child(3))) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
 .lp-covers:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.lp-covers a { display: grid; align-content: start; justify-items: start; gap: 0.4rem; block-size: 100%; padding: 1.25rem; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: linear-gradient(120deg, color-mix(in srgb, var(--h) 9%, var(--sheet)), var(--sheet) 60%); box-shadow: var(--shadow-sm); transition: border-color 0.15s var(--ease); }
+.lp-covers a { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; block-size: 100%; padding: 1.25rem; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: linear-gradient(120deg, color-mix(in srgb, var(--h) 9%, var(--sheet)), var(--sheet) 60%); box-shadow: var(--shadow-sm); transition: border-color 0.15s var(--ease); }
 .lp-covers a:hover { border-color: color-mix(in srgb, var(--h) 55%, transparent); }
 .lp-covers b { font-size: 1.05rem; }
+/* A name on two lines does not push its count below the others' in its row. */
+.lp-covers a > .lp-sub { margin-block-start: auto; }
 .lp-covers .lp-mark { margin-block-end: 0.35rem; }
 @container lp (max-width: 64rem) { .lp-covers, .lp-covers:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container lp (max-width: 34rem) {
