@@ -7,10 +7,11 @@ const text = {
   number: (n: number) => String(n),
   dateTime: () => "when",
   age: () => "1m",
+  date: () => "day",
 } as never;
 
 const ctx = (shareReady: boolean): PanelContext =>
-  ({ boards: [], instance: {}, tab: "content", defaultName: () => "", shareReady }) as PanelContext;
+  ({ boards: [], content: {}, instance: {}, tab: "content", defaultName: () => "", shareReady }) as PanelContext;
 
 const page = (shareReady: boolean, over: Record<string, unknown> = {}) => panel({ page: { ...over } as never }, ctx(shareReady), text);
 

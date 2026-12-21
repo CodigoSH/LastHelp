@@ -362,6 +362,7 @@ export class LandingEditor {
       chosen,
       {
         boards: this.boards,
+        content: this.content,
         instance: this.host.instance(),
         tab: this.tab,
         shareReady: this.shareReady,
@@ -827,15 +828,15 @@ export class LandingEditor {
    */
   private setField(bind: string, raw: string | boolean, redraw: "all" | "page"): void {
     if (bind.startsWith("page.")) {
-      const key = bind.slice(5) as "title" | "description" | "footer_text" | "footer_hide_brand" | "footer_hide_credit";
+      const key = bind.slice(5);
       const settings = this.page.settings as Record<string, unknown>;
       return this.change(
         () => {
           if (raw === false || (typeof raw === "string" && raw.trim() === "")) delete settings[key];
           else settings[key] = raw;
         },
-        // The footer is on the page; the title and description are not.
-        { key: `${bind}`, redraw: key.startsWith("footer") ? "page" : "none" },
+        // The title and description are not on the page; the footer and everything that dresses it are.
+        { key: `${bind}`, redraw: key === "title" || key === "description" ? "none" : "page" },
       );
     }
     const found = this.selected ? this.find(this.selected) : null;
@@ -953,6 +954,9 @@ export class LandingEditor {
         return this.upload((path) => (this.page.settings.share_image = path));
       case "drop-share":
         return this.change(() => delete this.page.settings.share_image);
+      case "drop-accent":
+        this.change(() => delete this.page.settings.accent);
+        return this.drawPanel();
       case "restore":
         return this.restore();
       case "theme":

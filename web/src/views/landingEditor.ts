@@ -11,7 +11,10 @@ import { icons } from "./icons";
 import {
   KIND_NAMES,
   LANDING_LAYOUTS,
+  landingPage,
   type LandingBand,
+  type LandingContent,
+  type LandingReport,
   type LandingBoard,
   type LandingColumns,
   type LandingKind,
@@ -19,7 +22,7 @@ import {
   type LandingModule,
   type LandingSettings,
 } from "./landing";
-import { LANDING_THEMES, type LandingTheme } from "./landingThemes";
+import { LANDING_THEMES, themed, type LandingTheme } from "./landingThemes";
 import type { Text } from "./templates";
 
 // --- the bar ------------------------------------------------------------------
@@ -84,6 +87,8 @@ function phoneIcon(): string {
 
 export interface PanelContext {
   boards: LandingBoard[];
+  /** What the page's data modules hold now, which a theme's preview is drawn from. */
+  content: LandingContent;
   instance: { name?: string };
   tab: "content" | "appearance";
   /** The default name a band of the default page wears, or "". */
@@ -207,27 +212,52 @@ export function scopeOptions(boards: LandingBoard[], current: string, text: Text
  * picture a shared link shows, the links at its foot, and the way back to the
  * page every installation starts with.
  */
-/** A theme as a sketch: its sections as bands, each cut into its columns, tinted as the section will be. */
-function themeSketch(t: LandingTheme): string {
-  return `<span class="lpe-sketch" aria-hidden="true">${t
-    .bands()
-    .map(
-      (b) => `<span class="lpe-sketch-band${b.background ? ` bg-${b.background}` : ""}">${b.cells
-        .map((c) => `<span class="lpe-sketch-col">${c.map(() => "<i></i>").join("")}</span>`)
-        .join("")}</span>`,
-    )
-    .join("")}</span>`;
+/**
+ * What a theme's preview is filled with: the installation's own projects and reports when it has any, and a few
+ * invented ones when it does not, so a theme is always judged on a page that looks lived in.
+ */
+function previewContent(theme: LandingTheme, ctx: PanelContext, text: Text): LandingContent {
+  const real = Object.values(ctx.content);
+  const reports = (real.find((v) => Array.isArray(v) && v.length > 0 && "public_id" in (v[0] as object)) as LandingReport[] | undefined) ?? [
+    { public_id: "a", title: text.t("landing.sampleReport1"), kind: "idea", status: "planned", votes: 24, board: "Atlas", changed_at: 1 },
+    { public_id: "b", title: text.t("landing.sampleReport2"), kind: "bug", status: "done", votes: 9, board: "Atlas", closed_at: 1, changed_at: 1 },
+    { public_id: "c", title: text.t("landing.sampleReport3"), kind: "idea", status: "open", votes: 5, board: "Orbit", changed_at: 1 },
+  ];
+  const boards: LandingBoard[] = ctx.boards.length
+    ? ctx.boards.slice(0, 6)
+    : ["Atlas", "Orbit", "Nova"].map((name) => ({ org: "o", org_name: "Org", slug: name.toLowerCase(), name, accepts_bugs: true, accepts_ideas: true, total_bugs: 12, total_ideas: 30 }));
+  const out: LandingContent = {};
+  for (const m of theme.bands().flatMap((b) => b.cells.flat())) {
+    if (m.kind === "boards") out[m.id] = boards;
+    else if (m.kind === "reports") out[m.id] = reports.slice(0, m.rows ?? 5);
+    else if (m.kind === "statistics") out[m.id] = { received: 128, open: 31, done: 87 };
+    else if (m.kind === "roadmap") out[m.id] = { planned: reports.slice(0, 2), in_progress: reports.slice(0, 1), done: reports.slice(1, 3) };
+  }
+  return out;
 }
 
-/** The ready-made fronts, as cards to choose from: the one whose look the page wears is marked. */
-function themeGallery(set: LandingSettings, text: Text): string {
+/**
+ * A theme as it looks: the page itself, drawn at about a fifth of its size and untouchable. What the card shows is what applying it makes, because it is made by the same code.
+ */
+function themePreview(t: LandingTheme, set: LandingSettings, ctx: PanelContext, text: Text): string {
+  // Without its foot: a preview is the top of the page, and the foot is the operator's whatever the theme.
+  const page = themed(t, { ...set, footer: [], footer_text: "", footer_hide_brand: true, footer_hide_credit: true });
+  return `<span class="lpe-thumb" aria-hidden="true"><span class="lpe-thumb-page" inert>${landingPage(
+    page,
+    { instance: ctx.instance, content: previewContent(t, ctx, text) },
+    text,
+  )}</span></span>`;
+}
+
+/** The ready-made fronts, as cards to choose from: the one the page started from is marked. */
+function themeGallery(set: LandingSettings, ctx: PanelContext, text: Text): string {
   return `<div class="field">
     <span class="label">${escapeHTML(text.t("landing.themes"))}</span>
     <div class="lpe-themes" role="list">
       ${LANDING_THEMES.map(
-        (t) => `<button type="button" role="listitem" class="lpe-theme look-${escapeAttr(t.look || "classic")}${(set.look ?? "") === t.look ? " on" : ""}"
+        (t) => `<button type="button" role="listitem" class="lpe-theme${(set.look ?? "") === t.look && set.look !== undefined ? " on" : ""}"
           data-act="theme" data-theme="${escapeAttr(t.id)}">
-          ${themeSketch(t)}
+          ${themePreview(t, set, ctx, text)}
           <span class="lpe-theme-name">${escapeHTML(text.t(t.name))}</span>
           <span class="lpe-theme-about">${escapeHTML(text.t(t.about))}</span>
         </button>`,
@@ -237,10 +267,67 @@ function themeGallery(set: LandingSettings, text: Text): string {
   </div>`;
 }
 
+/** Every choice that dresses the page, each one the operator's to change after a theme set it. */
+function pageDress(set: LandingSettings, text: Text): string {
+  const std = text.t("landing.iconDefault");
+  return `<div class="lpe-group">
+    <span class="label">${escapeHTML(text.t("landing.appearance"))}</span>
+    ${select("page.cards", text.t("landing.cardStyle"), set.cards ?? "", [
+      ["", std],
+      ["outline", text.t("landing.cardOutline")],
+      ["raised", text.t("landing.cardRaised")],
+      ["flat", text.t("landing.cardFlat")],
+      ["line", text.t("landing.cardLine")],
+      ["marked", text.t("landing.cardMarked")],
+    ])}
+    ${select("page.radius", text.t("landing.radius"), set.radius ?? "", [
+      ["sharp", text.t("landing.radiusSharp")],
+      ["", std],
+      ["round", text.t("landing.radiusRound")],
+    ])}
+    ${select("page.titles", text.t("landing.titleStyle"), set.titles ?? "", [
+      ["", std],
+      ["rule", text.t("landing.titleRule")],
+      ["centered", text.t("landing.titleCentered")],
+      ["caps", text.t("landing.titleCaps")],
+      ["plain", text.t("landing.titlePlain")],
+    ])}
+    ${select("page.backdrop", text.t("landing.backdrop"), set.backdrop ?? "", [
+      ["", std],
+      ["plain", text.t("landing.backdropPlain")],
+      ["gradient", text.t("landing.backdropGradient")],
+      ["mesh", text.t("landing.backdropMesh")],
+      ["dots", text.t("landing.backdropDots")],
+    ])}
+    ${select("page.density", text.t("landing.pageSpacing"), set.density ?? "", [
+      ["compact", text.t("landing.densityCompact")],
+      ["", std],
+      ["airy", text.t("landing.densityAiry")],
+    ])}
+    ${select("page.width", text.t("landing.pageWidth"), set.width ?? "", [
+      ["narrow", text.t("landing.widthNarrow")],
+      ["", std],
+      ["wide", text.t("landing.widthWide")],
+    ])}
+    <div class="field">
+      <label for="lpe-page-accent">${escapeHTML(text.t("landing.accentColour"))}</label>
+      <div class="lpe-accent">
+        <input id="lpe-page-accent" type="color" data-bind="page.accent" value="${escapeAttr(set.accent ?? "#e8520e")}" />
+        ${
+          set.accent
+            ? `<button type="button" class="button ghost small" data-act="drop-accent">${escapeHTML(text.t("landing.accentReset"))}</button>`
+            : `<span class="hint">${escapeHTML(text.t("landing.iconDefault"))}</span>`
+        }
+      </div>
+    </div>
+  </div>`;
+}
+
 function pagePanel(set: LandingSettings, ctx: PanelContext, text: Text): string {
   return `${panelHead(icons.palette(16), text.t("landing.pageSettings"), text)}
     <div class="lpe-panel-body">
-      ${themeGallery(set, text)}
+      ${themeGallery(set, ctx, text)}
+      ${pageDress(set, text)}
       ${input("page.title", text.t("landing.pageTitle"), set.title ?? "", {
         placeholder: ctx.instance.name || text.t("app.name"),
         hint: text.t("landing.pageTitleHint"),
@@ -269,7 +356,8 @@ function pagePanel(set: LandingSettings, ctx: PanelContext, text: Text): string 
             }
           </div>
         </div>
-        <p class="hint">${setting(text.t(ctx.shareReady ? "landing.shareImageHint" : "landing.shareImageNoURL"))}</p>
+        <p class="hint">${setting(text.t("landing.shareImageHint"))}</p>
+        ${ctx.shareReady ? "" : `<p class="hint lpe-warn">${icons.info(13)}<span>${setting(text.t("landing.shareImageNoURL"))}</span></p>`}
       </div>
       <div class="lpe-restore">
         <p class="hint">${escapeHTML(text.t("landing.restoreHint"))}</p>
@@ -381,10 +469,20 @@ function modulePanel(m: LandingModule, ctx: PanelContext, text: Text): string {
     <div class="lpe-panel-body">${body}</div>`;
 }
 
+/** The designs each kind of module can be drawn in besides its usual one: the server holds the same list. */
+const VARIANTS: Partial<Record<LandingKind, string[]>> = {
+  heading: ["banner", "split"],
+  boards: ["tiles", "chips"],
+  reports: ["ranked", "cards", "timeline"],
+  statistics: ["tiles", "inline"],
+};
+
 function appearanceFields(m: LandingModule, text: Text): string {
   const named = NAMED.has(m.kind);
   const reports = m.kind === "reports";
-  return `${choice("style", m.style ?? "", [
+  const designs = (VARIANTS[m.kind] ?? []).map((v): [string, string] => [v, text.t(`landing.variant${v[0]!.toUpperCase()}${v.slice(1)}`)]);
+  return `${designs.length ? select("variant", text.t("landing.variant"), m.variant ?? "", [["", text.t("landing.variantUsual")], ...designs]) : ""}
+  ${choice("style", m.style ?? "", [
     ["", text.t("landing.styleCard")],
     ["soft", text.t("landing.styleSoft")],
     ["plain", text.t("landing.stylePlain")],

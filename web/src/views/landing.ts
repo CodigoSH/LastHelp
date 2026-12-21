@@ -9,6 +9,7 @@
  */
 import { escapeAttr, escapeHTML } from "../escape";
 import { icons } from "./icons";
+import { setRule } from "../services/dynamicStyles";
 import { brandMark, emptyState, markOf, type Text } from "./templates";
 
 export type LandingKind =
@@ -69,6 +70,8 @@ export interface LandingModule {
   /** The mark before a named module's name, and how close a list's rows are. */
   icon?: string;
   density?: "" | "compact";
+  /** The design the module is drawn in; empty is the kind's usual one. */
+  variant?: string;
   display?: "" | "list";
   links?: LandingLink[];
   image?: string;
@@ -91,7 +94,16 @@ export interface LandingSettings {
   title?: string;
   description?: string;
   share_image?: string;
-  look?: "" | "minimal" | "panel" | "editorial" | "vivid";
+  /** The ready-made front the page started from; the choices below are what dress it. */
+  look?: "" | "classic" | "minimal" | "panel" | "editorial" | "vivid";
+  radius?: "" | "sharp" | "round";
+  cards?: "" | "outline" | "raised" | "flat" | "line" | "marked";
+  density?: "" | "compact" | "airy";
+  width?: "" | "narrow" | "wide";
+  titles?: "" | "rule" | "centered" | "caps" | "plain";
+  backdrop?: "" | "plain" | "gradient" | "mesh" | "dots";
+  /** A colour of the page's own, six hex digits. */
+  accent?: string;
   footer?: LandingLink[];
   footer_text?: string;
   footer_hide_brand?: boolean;
@@ -240,20 +252,45 @@ function kindMark(kind: string): string {
 
 // --- the page ---------------------------------------------------------------
 
-/** The class a page's look puts on it. */
-const lookClass = (page: LandingPage): string => (page.settings?.look ? ` look-${escapeAttr(page.settings.look)}` : "");
+/**
+ * What dresses a page, as the classes the stylesheet answers to, and the colour of its own if it chose one. The colour
+ * is a rule keyed to the page by an attribute: the value is six hex digits and nothing else, which is the only reason
+ * it can be written into a rule at all.
+ */
+function dress(page: LandingPage): { classes: string; attrs: string } {
+  const s = page.settings ?? {};
+  const classes = [
+    s.radius && `r-${s.radius}`,
+    s.cards && `c-${s.cards}`,
+    s.density && `d-${s.density}`,
+    s.width && `w-${s.width}`,
+    s.titles && `t-${s.titles}`,
+    s.backdrop && `b-${s.backdrop}`,
+  ]
+    .filter(Boolean)
+    .map((c) => escapeAttr(String(c)))
+    .join(" ");
+  const accent = s.accent && /^#[0-9a-fA-F]{6}$/.test(s.accent) ? s.accent.toLowerCase() : "";
+  if (accent) {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(accent.slice(at, at + 2), 16));
+    setRule(`page-accent-${accent}`, `.lp[data-accent="${accent}"] { --accent: ${accent}; --accent-rgb: ${r}, ${g}, ${b}; --accent-alt: ${accent}; }`);
+  }
+  return { classes: classes ? ` ${classes}` : "", attrs: accent ? ` data-accent="${accent}"` : "" };
+}
 
 /** The whole page: its bands, then its footer. */
 export function landingPage(page: LandingPage, ctx: LandingContext, text: Text): string {
   if (!ctx.editing) {
-    return `<div class="lp${lookClass(page)}">
+    const d = dress(page);
+    return `<div class="lp${d.classes}"${d.attrs}>
       ${page.bands.map((b) => band(b, ctx, text)).join("")}
       ${footer(page.settings, ctx, text)}
     </div>`;
   }
   // While editing, a way to add a section sits before every band and after
   // the last one: a new section goes exactly where it was asked for.
-  return `<div class="lp lp-editing${lookClass(page)}">
+  const d = dress(page);
+  return `<div class="lp lp-editing${d.classes}"${d.attrs}>
     ${insertBand(0, text)}
     ${page.bands.map((b, i) => band(b, ctx, text) + insertBand(i + 1, text)).join("")}
     ${footer(page.settings, ctx, text)}
@@ -313,7 +350,7 @@ export function module(m: LandingModule, ctx: LandingContext, text: Text): strin
         <h3>${escapeHTML((m.name ?? "").trim() || kindName(m, text))}</h3>
       </header>`
     : "";
-  const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}`;
+  const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}${m.variant ? ` var-${escapeAttr(m.variant)}` : ""}`;
   if (!ctx.editing) {
     return `<article class="${frame}" data-module="${escapeAttr(m.id)}">
       ${head}${inner}

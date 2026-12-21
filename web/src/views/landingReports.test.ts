@@ -167,8 +167,9 @@ describe("the ready-made fronts", () => {
   test("applying one keeps the operator's own words and swaps the look", () => {
     const minimal = LANDING_THEMES.find((t) => t.id === "minimal")!;
     const classic = LANDING_THEMES.find((t) => t.id === "classic")!;
-    const made = themed(minimal, { title: "Mine", footer_text: "x", look: "vivid" });
-    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", look: "minimal" });
-    expect(themed(classic, made.settings).settings.look).toBeUndefined();
+    const made = themed(minimal, { title: "Mine", footer_text: "x", accent: "#112233", look: "vivid", radius: "round", backdrop: "mesh" });
+    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "minimal", cards: "outline", titles: "caps", backdrop: "plain", density: "airy", width: "narrow" });
+    // A theme leaves nothing of the last one's dress behind.
+    expect(themed(classic, made.settings).settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "classic" });
   });
 });

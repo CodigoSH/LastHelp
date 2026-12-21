@@ -2032,30 +2032,126 @@ body > main:has(> .lp) {
 
 .lp-mod.style-plain { padding: 0; }
 
-/* The looks a page can wear. Each changes how the same sections are dressed, never what is in them. */
+/* ---- what dresses a page ----
+   Each choice is a class on .lp, and each changes how the same sections look, never what is in them. */
 
-/* Minimal: nothing but hairlines. Cards lose their fill and their shadow, section names are small and quiet. */
-.look-minimal .lp-mod.style-card { background: transparent; box-shadow: none; border-radius: var(--radius); }
-.look-minimal .lp-mod.style-soft { background: transparent; border: 1px solid var(--card-border); border-radius: var(--radius); }
-.look-minimal .lp-pill { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
-.look-minimal .lp-pill::before { display: none; }
-.look-minimal .lp-band.bg-soft { background: transparent; }
+/* Corners: the whole radius scale moves, so every card, tile and field on the page follows. */
+.lp.r-sharp { --radius-sm: 2px; --radius: 3px; --radius-lg: 4px; --radius-xl: 6px; --radius-tag: 2px; }
+.lp.r-round { --radius-sm: 12px; --radius: 18px; --radius-lg: 26px; --radius-xl: 34px; --radius-tag: 12px; }
 
-/* Panel: a working surface. Tighter cards, smaller corners, section names that stay out of the way. */
-.look-panel .lp-pill { font-size: 0.9rem; margin-block-end: 0.9rem; }
-.look-panel .lp-mod.style-card, .look-panel .lp-mod.style-soft { padding: 0.9rem 1rem; border-radius: var(--radius); }
-.look-panel .lp-cols { gap: 0.9rem; }
+/* How wide the page is measured. */
+.lp.w-narrow { --page: 52rem; }
+.lp.w-wide { --page: 84rem; }
 
-/* Editorial: section names large and centred between two rules; cards open, divided by a line instead of boxed. */
-.look-editorial .lp-pill { justify-content: center; font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; margin-block-end: 1.6rem; }
-.look-editorial .lp-pill::before { flex: 1; inline-size: auto; block-size: 1px; border-radius: 0; background: linear-gradient(to left, var(--card-border), transparent); }
-.look-editorial .lp-pill::after { background: linear-gradient(to right, var(--card-border), transparent); }
-.look-editorial .lp-mod.style-card { background: transparent; box-shadow: none; border-width: 0 0 1px; border-radius: 0; padding-inline: 0.25rem; }
+/* Air: the space inside every section, and between columns. */
+.lp.d-compact .lp-band.space-normal > .lp-inner { padding-block: 1.5rem; }
+.lp.d-compact .lp-band.space-airy > .lp-inner { padding-block: 2.5rem; }
+.lp.d-compact .lp-cols { gap: 0.85rem; }
+.lp.d-compact .lp-mod.style-card, .lp.d-compact .lp-mod.style-soft { padding: 0.85rem 0.95rem; }
+.lp.d-airy .lp-band.space-normal > .lp-inner { padding-block: clamp(3rem, 7cqi, 4.5rem); }
+.lp.d-airy .lp-band.space-compact > .lp-inner { padding-block: 2.25rem; }
+.lp.d-airy .lp-cols { gap: 1.9rem; }
+.lp.d-airy .lp-mod.style-card, .lp.d-airy .lp-mod.style-soft { padding: 1.5rem 1.6rem; }
 
-/* Vivid: the accent leads. A bar on top of every card, bolder section names, and coloured bands. */
-.look-vivid .lp-pill { font-size: 1.15rem; font-weight: 750; }
-.look-vivid .lp-pill::before { inline-size: 5px; border-radius: 3px; }
-.look-vivid .lp-mod.style-card { border-block-start: 3px solid var(--accent); box-shadow: var(--shadow-sm); }
+/* How a card is drawn. The default is the house card; these change its box and nothing inside it. */
+.lp.c-outline .lp-mod.style-card, .lp.c-outline .lp-card { background: transparent; box-shadow: none; }
+.lp.c-outline .lp-mod.style-soft { background: transparent; border: 1px solid var(--card-border); }
+.lp.c-raised .lp-mod.style-card, .lp.c-raised .lp-card { border-color: transparent; box-shadow: var(--shadow-md); }
+.lp.c-flat .lp-mod.style-card, .lp.c-flat .lp-card { border-color: transparent; box-shadow: none; background: color-mix(in srgb, var(--surface-dim) 70%, transparent); }
+.lp.c-line .lp-mod.style-card, .lp.c-line .lp-mod.style-soft { background: transparent; box-shadow: none; border-width: 0 0 1px; border-radius: 0; padding-inline: 0.25rem; }
+.lp.c-line .lp-card { background: transparent; box-shadow: none; border-width: 0 0 1px; border-radius: 0; }
+.lp.c-marked .lp-mod.style-card, .lp.c-marked .lp-card { border-block-start: 3px solid var(--accent); box-shadow: var(--shadow-sm); }
+
+/* How a section's name is set. */
+.lp.t-rule .lp-pill::before { display: none; }
+.lp.t-rule .lp-pill { font-size: 1.15rem; padding-block-end: 0.55rem; border-block-end: 1px solid var(--card-border); }
+.lp.t-rule .lp-pill::after { display: none; }
+.lp.t-centered .lp-pill { justify-content: center; font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; margin-block-end: 1.6rem; }
+.lp.t-centered .lp-pill::before { flex: 1; inline-size: auto; block-size: 1px; border-radius: 0; background: linear-gradient(to left, var(--card-border), transparent); }
+.lp.t-centered .lp-pill::after { background: linear-gradient(to right, var(--card-border), transparent); }
+.lp.t-caps .lp-pill { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
+.lp.t-caps .lp-pill::before { display: none; }
+.lp.t-plain .lp-pill { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
+.lp.t-plain .lp-pill::before, .lp.t-plain .lp-pill::after { display: none; }
+
+/* What the page lies on. The house's glow is behind everything; these cover it. */
+.lp.b-plain { background: var(--canvas); }
+.lp.b-gradient { background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.14), transparent 34rem), var(--canvas); }
+.lp.b-mesh {
+  background:
+    radial-gradient(60rem 30rem at 10% -5%, rgba(var(--accent-rgb), 0.22), transparent 60%),
+    radial-gradient(50rem 28rem at 95% 25%, rgba(100, 100, 255, 0.16), transparent 60%),
+    radial-gradient(45rem 26rem at 40% 80%, rgba(var(--accent-rgb), 0.1), transparent 60%),
+    var(--canvas);
+}
+.lp.b-dots {
+  background-image: radial-gradient(color-mix(in srgb, var(--text-dim) 32%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  background-color: var(--canvas);
+}
+:root[data-theme="dark"] .lp:is(.b-plain, .b-gradient, .b-mesh, .b-dots) { --canvas: #121212; }
+
+/* ---- the designs of a module ----
+   A module of a kind is drawn in its usual design or in one of the kind's others (.var-*). */
+
+/* The top of the page. */
+.var-banner .lp-heading {
+  padding: clamp(1.5rem, 5cqi, 3rem) 1.25rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.04));
+}
+@container lp (min-width: 52rem) {
+  .var-split .lp-heading { grid-template-columns: auto minmax(0, 1fr) minmax(0, 24rem); grid-template-areas: "logo title search" "logo sub search"; justify-items: start; text-align: start; column-gap: 1.5rem; align-items: center; }
+  .var-split .lp-heading > .lp-logo { grid-area: logo; }
+  .var-split .lp-heading > h1 { grid-area: title; align-self: end; }
+  .var-split .lp-heading > .lp-subtitle { grid-area: sub; align-self: start; }
+  .var-split .lp-heading > .lp-search { grid-area: search; inline-size: 100%; }
+}
+
+/* Where to report. */
+.var-tiles .lp-cards { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.var-tiles .lp-card { flex-direction: column; align-items: flex-start; gap: 0.7rem; padding: 1rem; }
+.var-tiles .lp-card-body { inline-size: 100%; }
+.var-tiles .lp-card-go { display: none; }
+.var-chips .lp-cards { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.var-chips .lp-card { block-size: auto; padding: 0.35rem 0.75rem 0.35rem 0.4rem; border-radius: 999px; gap: 0.5rem; }
+.var-chips .lp-card .lp-board-mark { inline-size: 1.5rem; block-size: 1.5rem; border-radius: 999px; font-size: 0.6rem; }
+.var-chips .lp-card-go, .var-chips .lp-accepts { display: none; }
+.var-chips .lp-card-title { font-size: 0.85rem; }
+
+/* Lists of reports. */
+.var-ranked .lp-rows { counter-reset: rank; gap: 0.3rem; }
+.var-ranked .lp-rows > li { counter-increment: rank; }
+.var-ranked .lp-rows .brief { position: relative; padding-inline-start: 2.6rem; }
+.var-ranked .brief::before {
+  content: counter(rank);
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--accent);
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+.var-ranked .brief > .score, .var-ranked .brief > .kind-mark { display: none; }
+.var-cards .lp-rows { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.6rem; }
+.var-cards .lp-rows .brief { block-size: 100%; padding: 0.7rem 0.8rem; border: 1px solid var(--card-border); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-dim) 45%, transparent); }
+.var-timeline .lp-rows { position: relative; gap: 0; padding-inline-start: 1.1rem; }
+.var-timeline .lp-rows::before { content: ""; position: absolute; inset-block: 0.6rem; inset-inline-start: 0.3rem; inline-size: 2px; background: var(--card-border); }
+.var-timeline .lp-rows > li { position: relative; }
+.var-timeline .lp-rows > li::before { content: ""; position: absolute; inset-inline-start: -1.1rem; inset-block-start: 1.05rem; inline-size: 0.65rem; block-size: 0.65rem; border-radius: 50%; border: 2px solid var(--accent); background: var(--sheet); }
+.var-timeline .brief > .score, .var-timeline .brief > .kind-mark { display: none; }
+
+/* Counts. */
+.var-tiles .lp-stat { padding: 0.9rem 1rem; border: 1px solid var(--card-border); border-radius: var(--radius); background: color-mix(in srgb, var(--surface-dim) 45%, transparent); }
+.var-inline .lp-stats { display: flex; flex-wrap: wrap; gap: 0; }
+.var-inline .lp-stat { flex: 1 1 6rem; padding-inline: 1rem; border-inline-start: 1px solid var(--card-border); }
+.var-inline .lp-stat:first-child { border-inline-start: 0; padding-inline-start: 0; }
 
 /* A module's name: its mark and its name above what it shows, with a line
    under them — the recipe a widget's header uses. */
@@ -3137,44 +3233,50 @@ body > main:has(> .lpe) {
 
 /* Restoring the default is the one change here that replaces everything, so
    it stands apart at the foot of the page settings. */
-/* The gallery of ready-made fronts: a card each, with a sketch of its sections above its name. */
-.lpe-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+/* The gallery of ready-made fronts: a card each, with the theme itself drawn small above its name. The page inside
+   is the real one at a fifth of its size, so what a card shows is what applying it makes. */
+.lpe-themes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
 .lpe-theme {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.55rem;
+  gap: 0.3rem;
+  padding: 0.5rem 0.5rem 0.7rem;
   text-align: start;
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
   background: var(--sheet);
   color: inherit;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 .lpe-theme:hover { border-color: var(--accent-line); }
-.lpe-theme.on { border-color: var(--accent); background: var(--accent-wash); }
-.lpe-theme-name { font-size: 0.8rem; font-weight: 650; color: var(--text-main); }
-.lpe-theme-about { font-size: 0.7rem; line-height: 1.35; color: var(--text-dim); }
-.lpe-sketch {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 5px;
-  block-size: 5.2rem;
+.lpe-theme.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.lpe-theme-name { padding-inline: 0.2rem; font-size: 0.85rem; font-weight: 650; color: var(--text-main); }
+.lpe-theme-about { padding-inline: 0.2rem; font-size: 0.72rem; line-height: 1.4; color: var(--text-dim); }
+.lpe-thumb {
+  position: relative;
+  display: block;
+  block-size: 14rem;
   overflow: hidden;
   border-radius: var(--radius-sm);
-  background: var(--ground);
   border: 1px solid var(--card-border);
+  background: var(--canvas);
+  pointer-events: none;
 }
-.lpe-sketch-band { display: flex; flex: 1 1 0; gap: 3px; border-radius: 2px; }
-.lpe-sketch-band.bg-soft { background: color-mix(in srgb, var(--panel) 80%, var(--text-dim) 12%); }
-.lpe-sketch-band.bg-accent { background: var(--accent-wash); }
-.lpe-sketch-col { display: flex; flex: 1; flex-direction: column; gap: 2px; }
-.lpe-sketch-col > i { flex: 1; border-radius: 2px; background: color-mix(in srgb, var(--text-dim) 28%, transparent); }
-.lpe-theme.look-vivid .lpe-sketch-col > i { border-block-start: 2px solid var(--accent); }
-.lpe-theme.look-editorial .lpe-sketch-col > i { border-radius: 0; background: transparent; border-block-end: 1px solid var(--text-dim); }
-.lpe-theme.look-minimal .lpe-sketch-col > i { background: transparent; border: 1px solid color-mix(in srgb, var(--text-dim) 40%, transparent); }
+.lpe-thumb-page {
+  display: block;
+  inline-size: 1180px;
+  transform: scale(0.235);
+  transform-origin: top left;
+}
+[dir="rtl"] .lpe-thumb-page { transform-origin: top right; }
+.lpe-thumb-page .lp { min-block-size: 0; }
+.lpe-thumb-page *, .lpe-thumb-page *::before, .lpe-thumb-page *::after { animation: none !important; transition: none !important; }
+.lpe-warn { display: flex; gap: 0.4rem; align-items: flex-start; color: var(--hue-warn, var(--text-dim)); }
+.lpe-warn svg { flex: none; margin-block-start: 0.15rem; }
+.lpe-group { display: grid; gap: 0.75rem; margin-block: 0.5rem 0.25rem; }
+.lpe-accent { display: flex; align-items: center; gap: 0.6rem; }
+.lpe-accent input[type="color"] { inline-size: 2.6rem; block-size: 2rem; padding: 0; border: 1px solid var(--card-border); border-radius: var(--radius-sm); background: none; cursor: pointer; }
 
 .lpe-restore {
   display: grid;

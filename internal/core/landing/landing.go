@@ -284,7 +284,9 @@ type Module struct {
 
 	// Icon is the mark before a named module's name, and Density how close a list's rows are.
 	// Both empty is what the module draws by itself.
-	Icon    string `json:"icon,omitempty"`
+	Icon string `json:"icon,omitempty"`
+	// Variant is the design the module is drawn in; empty is its usual one.
+	Variant string `json:"variant,omitempty"`
 	Density string `json:"density,omitempty"`
 
 	// Links is a links module's.
@@ -325,8 +327,19 @@ type Settings struct {
 	Description string `json:"description,omitempty"`
 	ShareImage  string `json:"share_image,omitempty"`
 
-	// Look is how the sections are dressed: empty is the classic one.
+	// Look names the ready-made front the page started from, and nothing depends on it: the choices below are what
+	// dress the page, and each is the operator's to change. Empty is a page nobody started from a theme.
 	Look string `json:"look,omitempty"`
+	// Radius is how round corners are, Cards how a card is drawn, Density how much air sits between things, Width how
+	// wide the page is measured, Titles how a section's name is set, Backdrop what the page lies on, and Accent a
+	// colour of the page's own (six hex digits), over the installation's. Empty is each one's default.
+	Radius   string `json:"radius,omitempty"`
+	Cards    string `json:"cards,omitempty"`
+	Density  string `json:"density,omitempty"`
+	Width    string `json:"width,omitempty"`
+	Titles   string `json:"titles,omitempty"`
+	Backdrop string `json:"backdrop,omitempty"`
+	Accent   string `json:"accent,omitempty"`
 
 	// The foot of the page: its links, one line of the operator's words, and
 	// whether it carries the installation's name and mark and the credit.
@@ -344,13 +357,34 @@ type Page struct {
 	Settings Settings `json:"settings"`
 }
 
-// The looks of a page, besides the classic one.
+// The ready-made fronts a page can say it started from.
 const (
+	LookClassic   = "classic"
 	LookMinimal   = "minimal"
 	LookPanel     = "panel"
 	LookEditorial = "editorial"
 	LookVivid     = "vivid"
 )
+
+// The choices that dress a page. Each list is what the editor offers, in order, besides the default (empty).
+var (
+	Radii     = []string{"sharp", "round"}
+	CardKinds = []string{"outline", "raised", "flat", "line", "marked"}
+	Densities = []string{"compact", "airy"}
+	Widths    = []string{"narrow", "wide"}
+	Titles    = []string{"rule", "centered", "caps", "plain"}
+	Backdrops = []string{"plain", "gradient", "mesh", "dots"}
+)
+
+var accentColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// Variants are the designs a module of each kind can be drawn in, besides its usual one (empty).
+var Variants = map[Kind][]string{
+	Heading:    {"banner", "split"},
+	Boards:     {"tiles", "chips"},
+	Reports:    {"ranked", "cards", "timeline"},
+	Statistics: {"tiles", "inline"},
+}
 
 const (
 	maxBands    = 12
@@ -679,6 +713,9 @@ func (m Module) validate() error {
 	if m.Icon != "" && (!m.Kind.named() || !slices.Contains(Icons, m.Icon)) {
 		return fmt.Errorf("module %q has the icon %q", m.ID, m.Icon)
 	}
+	if m.Variant != "" && !slices.Contains(Variants[m.Kind], m.Variant) {
+		return fmt.Errorf("module %q has the variant %q, which its kind does not have", m.ID, m.Variant)
+	}
 	if !oneOf(m.Density, "", DensityCompact) || (m.Density != "" && !m.Kind.lists()) {
 		return fmt.Errorf("module %q has the density %q", m.ID, m.Density)
 	}
@@ -760,8 +797,22 @@ func validateLinks(owner string, links []Link) error {
 }
 
 func (s Settings) validate() error {
-	if !oneOf(s.Look, "", LookMinimal, LookPanel, LookEditorial, LookVivid) {
+	if !oneOf(s.Look, "", LookClassic, LookMinimal, LookPanel, LookEditorial, LookVivid) {
 		return fmt.Errorf("the page has the look %q", s.Look)
+	}
+	for name, choice := range map[string]struct {
+		value   string
+		allowed []string
+	}{
+		"radius": {s.Radius, Radii}, "cards": {s.Cards, CardKinds}, "density": {s.Density, Densities},
+		"width": {s.Width, Widths}, "titles": {s.Titles, Titles}, "backdrop": {s.Backdrop, Backdrops},
+	} {
+		if choice.value != "" && !slices.Contains(choice.allowed, choice.value) {
+			return fmt.Errorf("the page has the %s %q", name, choice.value)
+		}
+	}
+	if s.Accent != "" && !accentColour.MatchString(s.Accent) {
+		return fmt.Errorf("the page accent %q is not a colour", s.Accent)
 	}
 	if runes(s.Title) > maxTitle {
 		return fmt.Errorf("the page title is longer than %d characters", maxTitle)

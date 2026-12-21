@@ -433,8 +433,36 @@ func TestAPageWearsOnlyALookThatExists(t *testing.T) {
 		p.Settings.Look = look
 		return p
 	}
-	for _, look := range []string{"", LookMinimal, LookPanel, LookEditorial, LookVivid} {
+	for _, look := range []string{"", LookClassic, LookMinimal, LookPanel, LookEditorial, LookVivid} {
 		mustAccept(t, "wears the look "+look, page(look))
 	}
 	mustRefuse(t, "wears a look nobody wrote", page("neon"))
+}
+
+func TestAPageAndItsModulesTakeOnlyTheDesignsThatExist(t *testing.T) {
+	withSettings := func(edit func(s *Settings)) Page {
+		p := Default()
+		edit(&p.Settings)
+		return p
+	}
+	mustAccept(t, "dresses the page with every choice", withSettings(func(s *Settings) {
+		s.Radius, s.Cards, s.Density, s.Width, s.Titles, s.Backdrop, s.Accent = "round", "marked", "airy", "wide", "centered", "mesh", "#1a73e8"
+	}))
+	for name, edit := range map[string]func(s *Settings){
+		"a corner nobody drew":      func(s *Settings) { s.Radius = "pointy" },
+		"a card nobody drew":        func(s *Settings) { s.Cards = "glass" },
+		"a title nobody set":        func(s *Settings) { s.Titles = "neon" },
+		"a backdrop nobody painted": func(s *Settings) { s.Backdrop = "video" },
+		"an accent that is a rule":  func(s *Settings) { s.Accent = "red;} body{display:none" },
+		"a short accent":            func(s *Settings) { s.Accent = "#fff" },
+	} {
+		mustRefuse(t, name, withSettings(edit))
+	}
+	module := func(kind Kind, variant string) Page {
+		return Page{Bands: []Band{{ID: "b", Columns: One, Cells: [][]Module{{{ID: "m", Kind: kind, Variant: variant}}}}}}
+	}
+	mustAccept(t, "a ranked list of reports", module(Reports, "ranked"))
+	mustAccept(t, "boards as tiles", module(Boards, "tiles"))
+	mustRefuse(t, "a design of another kind", module(Boards, "ranked"))
+	mustRefuse(t, "a design on a paragraph", module(Text, "tiles"))
 }
