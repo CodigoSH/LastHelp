@@ -3571,6 +3571,21 @@ body.admin-view > main {
     white-space: nowrap;
   }
 
+  /* "New update!" is a red dot in the strip: a phone has no room for the words, and the dot says the same as
+     the one on the bar's panel icon. The text stays for a screen reader. Written through .side because the
+     rule for the badge comes later in the file. */
+  .side .side-update {
+    flex: none;
+    inline-size: 8px;
+    block-size: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--danger-color);
+    font-size: 0;
+    margin-inline-start: 2px;
+  }
+
   /* In a strip the content is below, so that is where the bar goes, and the
      row is rounded again on every corner. */
   .side-item[aria-current="page"] {
