@@ -251,6 +251,9 @@ export const icons = {
   circleCheck: (s?: number) => stroke(`<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>`, s),
   open: (s?: number) =>
     stroke(`<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>`, s),
+  /** The world: the way to the public side, where "open" would read as an external link. */
+  globe: (s?: number) =>
+    stroke(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.4 4 5.5 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.5-4-9s1.4-6.6 4-9z"/>`, s),
 };
 
 export type IconName = keyof typeof icons;

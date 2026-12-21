@@ -2118,7 +2118,7 @@ export function adminShell(spec: ShellSpec, text: Text): string {
         they are administering, or type the address.
       -->
       <a class="side-item side-public" href="/" title="${escapeAttr(text.t("shell.publicSite"))}">
-        ${icons.open()}<span>${escapeHTML(text.t("shell.publicSite"))}</span>
+        ${icons.globe()}<span>${escapeHTML(text.t("shell.publicSite"))}</span>
       </a>
       <nav aria-label="${escapeAttr(text.t("nav.panel"))}">
         ${group(
