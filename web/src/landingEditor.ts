@@ -16,6 +16,7 @@ import { isEnter } from "./services/imeKeys";
 import { playDesign } from "./services/playDesign";
 import { putImage, TooLarge } from "./services/landingImage";
 import { wireWords } from "./services/words";
+import { setRule } from "./services/dynamicStyles";
 import * as landingViews from "./views/landing";
 import { FOOTER_ID } from "./views/landing";
 import type {
@@ -60,6 +61,9 @@ interface Composed extends LandingPage {
 /** What the panel shows when the page as a whole is chosen: no band or module has this id. */
 const PAGE = " page";
 
+/** How much a part of the page is scaled by, on a window wide enough for the page to grow. */
+const zoomOf = (node: HTMLElement) => (node as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+
 /** A fresh id nobody on the page has, for a band or a module. */
 function freshID(kind: string): string {
   return `${kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -67,6 +71,13 @@ function freshID(kind: string): string {
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** A height the page can hold: on the step, and between the least and the most. */
+function tidyHeight(px: number): number {
+  if (!Number.isFinite(px)) return 0;
+  const { min, max, step } = landingViews.BAND_HEIGHT;
+  return Math.min(max, Math.max(min, Math.round(px / step) * step));
 }
 
 /** The part of a page the server fills in, as one string, to tell whether it moved. */
@@ -450,6 +461,7 @@ export class LandingEditor {
     // Dragging a module by its grip, from one place in a column to another.
     const canvas = this.el<HTMLElement>(".lpe-canvas");
     if (!canvas) return;
+    this.wireHeights(canvas);
     let dragging = "";
     const marker = document.createElement("div");
     marker.className = "lpe-drop";
@@ -501,6 +513,98 @@ export class LandingEditor {
       marker.remove();
       canvas.querySelectorAll(".dragging").forEach((n) => n.classList.remove("dragging"));
     });
+  }
+
+  /**
+   * Pulling the lower edge of a section. The section follows the pointer as it moves and the page is changed once,
+   * when it is let go: one step to undo. It stops at what the section holds, so nothing is ever cut.
+   */
+  private wireHeights(canvas: HTMLElement): void {
+    const edgeOf = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>("[data-height]");
+    canvas.addEventListener("pointerdown", (e) => {
+      const edge = edgeOf(e);
+      const band = edge?.closest<HTMLElement>("[data-band]");
+      const inner = band?.querySelector<HTMLElement>(":scope > .lp-inner");
+      if (!edge || !band || !inner || e.button !== 0) return;
+      e.preventDefault();
+      const id = band.dataset.band ?? "";
+      const from = e.clientY;
+      const gap = band.getBoundingClientRect().bottom - from;
+      let height = 0;
+      let floor = 0;
+      const show = (px: number) => setRule("band-height-live", `.lp-band.is-pulled { --band: ${px}px; }`);
+      const move = (to: PointerEvent) => {
+        // A press that does not move is a press, not a change of height.
+        if (!height && Math.abs(to.clientY - from) < 3) return;
+        if (!height) {
+          band.classList.remove(...[...band.classList].filter((c) => /^(space|tall)-/.test(c)));
+          band.classList.add("set-height", "is-pulled");
+          show(0);
+          floor = this.pageHeight(inner);
+        }
+        // Near an end of the window the page scrolls along.
+        if (to.clientY > innerHeight - 48) scrollBy(0, 16);
+        else if (to.clientY < 120) scrollBy(0, -16);
+        const wanted = (to.clientY + gap - inner.getBoundingClientRect().top) / zoomOf(inner);
+        const { step, max } = landingViews.BAND_HEIGHT;
+        height = Math.max(tidyHeight(wanted), Math.min(max, Math.ceil(floor / step) * step));
+        show(height);
+        const said = edge.querySelector("output");
+        if (said) said.textContent = this.text.number(height);
+        edge.setAttribute("aria-valuenow", String(height));
+      };
+      const done = (kept: boolean) => {
+        edge.removeEventListener("pointermove", move);
+        setRule("band-height-live");
+        if (!height) return;
+        if (kept) this.setHeight(id, height);
+        else this.drawPage();
+      };
+      edge.setPointerCapture(e.pointerId);
+      edge.addEventListener("pointermove", move);
+      edge.addEventListener("pointerup", () => done(true), { once: true });
+      edge.addEventListener("pointercancel", () => done(false), { once: true });
+    });
+    canvas.addEventListener("dblclick", (e) => {
+      const id = edgeOf(e)?.closest<HTMLElement>("[data-band]")?.dataset.band;
+      if (id) this.setHeight(id, 0);
+    });
+    canvas.addEventListener("keydown", (e) => {
+      const edge = edgeOf(e);
+      const band = edge?.closest<HTMLElement>("[data-band]");
+      const inner = band?.querySelector<HTMLElement>(":scope > .lp-inner");
+      if (!edge || !band || !inner) return;
+      const by = { ArrowDown: 1, ArrowUp: -1, PageDown: 5, PageUp: -5 }[e.key];
+      const clear = e.key === "Delete" || e.key === "Backspace";
+      if (by === undefined && !clear) return;
+      // The same keys move and remove a section when it is the one with the focus.
+      e.preventDefault();
+      e.stopPropagation();
+      const id = band.dataset.band ?? "";
+      this.setHeight(id, clear ? 0 : tidyHeight(this.pageHeight(inner) + by! * landingViews.BAND_HEIGHT.step), `height:${id}`);
+      this.el<HTMLElement>(`.lpe-canvas [data-band="${CSS.escape(id)}"] > [data-height]`)?.focus({ preventScroll: true });
+    });
+  }
+
+  /** How tall something on the page is in the page's own pixels, whatever the page is scaled to. */
+  private pageHeight(node: HTMLElement): number {
+    return node.getBoundingClientRect().height / zoomOf(node);
+  }
+
+  /** Makes a section as tall as it was pulled, or, with nothing, as tall as its content and spacing make it. */
+  private setHeight(id: string, px: number, key?: string): void {
+    const found = this.find(id);
+    if (!found || found.module) return;
+    this.choose(id);
+    this.change(
+      () => {
+        if (px) found.band.height = px;
+        else delete found.band.height;
+      },
+      { key, redraw: "page" },
+    );
+    this.drawPage();
+    this.drawPanel();
   }
 
   /** The listeners on the page itself, which is replaced on every redraw. */
@@ -900,11 +1004,14 @@ export class LandingEditor {
       value = Number.isFinite(n) ? Math.min(20, Math.max(1, n)) : 5;
     }
     if (key === "skip" || key === "span") value = Math.min(20, Math.max(0, Math.round(Number(raw)) || 0)) || "";
+    if (key === "height") value = raw === "" ? "" : tidyHeight(Number(raw)) || "";
     if (key === "columns") return this.relayout(found.band, raw as LandingColumns);
     this.change(
       () => {
         if (value === "" || value === false) delete owner[key];
         else owner[key] = value;
+        // One of the ready spacings takes the place of a height set by hand.
+        if (onBand && key === "spacing") delete found.band.height;
       },
       { key: `${bind}:${this.selected}`, redraw },
     );

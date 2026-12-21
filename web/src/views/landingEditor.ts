@@ -9,6 +9,7 @@ import { infoTip } from "./infoTip";
 import { escapeAttr, escapeHTML } from "../escape";
 import { icons } from "./icons";
 import {
+  BAND_HEIGHT,
   headingWords,
   KIND_NAMES,
   LANDING_LAYOUTS,
@@ -534,12 +535,18 @@ function bandPanel(b: LandingBand, ctx: PanelContext, text: Text): string {
         ctx,
         "band-room",
         text.t("landing.spacing"),
-        choice("band.spacing", b.spacing ?? "", [
+        choice("band.spacing", b.height ? "own" : (b.spacing ?? ""), [
           ["compact", text.t("landing.spaceCompact")],
           ["", text.t("landing.spaceNormal")],
           ["airy", text.t("landing.spaceAiry")],
           ["screen", text.t("landing.spaceScreen")],
         ], text.t("landing.spacing")) +
+          row(
+            text.t("landing.height"),
+            `<input id="${fieldID("band.height")}" class="lpe-count" type="number" inputmode="numeric" min="${BAND_HEIGHT.min}" max="${BAND_HEIGHT.max}" step="${BAND_HEIGHT.step}"
+              data-bind="band.height" value="${b.height ?? ""}" placeholder="${escapeAttr(text.t("landing.heightAuto"))}" />`,
+            fieldID("band.height"),
+          ) +
           choice("band.width", b.width ?? "", [
             ["", text.t("landing.widthPage")],
             ["full", text.t("landing.widthFull")],

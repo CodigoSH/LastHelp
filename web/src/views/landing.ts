@@ -122,6 +122,8 @@ export interface LandingBand {
   background?: "" | "soft" | "accent" | "sheet" | "solid";
   width?: "" | "full";
   spacing?: "" | "compact" | "airy" | "screen";
+  /** The least it measures from edge to edge, in pixels, when the operator set it by hand; over the spacing. */
+  height?: number;
   /** Pulled up over the edge of the band before it. */
   overlap?: boolean;
 }
@@ -420,6 +422,19 @@ export function landingPage(page: LandingPage, ctx: LandingContext, text: Text):
   </div>`;
 }
 
+/** How tall a section can be made by hand, and the steps it moves in. The server holds the same two ends. */
+export const BAND_HEIGHT = { min: 40, max: 2000, step: 8 };
+
+/**
+ * The class that makes a band as tall as the operator set it, with its rule in the adopted sheet. It is a least and
+ * not a height: what is in the band still makes it grow, on a narrow screen or in a language that takes more lines.
+ */
+export function bandHeight(px: number | undefined): string {
+  if (!px || !Number.isInteger(px) || px < BAND_HEIGHT.min || px > BAND_HEIGHT.max) return "";
+  setRule("band-height-" + px, `.lp-band.tall-${px} { --band: ${px}px; }`);
+  return `set-height tall-${px}`;
+}
+
 /** The designs of a list of reports that are one row under another, which can be told apart line by line. */
 const IN_LINES = new Set(["", "door", "ranked", "timeline", "headlines", "table"]);
 
@@ -448,7 +463,7 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
     "lp-band",
     b.background ? `bg-${b.background}` : "",
     b.width === "full" ? "full" : "",
-    `space-${b.spacing || "normal"}`,
+    bandHeight(b.height) || `space-${b.spacing || "normal"}`,
     b.overlap ? "overlap" : "",
   ]
     .filter(Boolean)
@@ -476,6 +491,7 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
         ${b.seal && b.columns === "1-1" ? `<span class="lp-seal" aria-hidden="true">${logo(ctx.instance.logo, "small")}</span>` : ""}
       </div>
     </div>
+    ${ctx.editing ? heightHandle(b, text) : ""}
   </section>`;
 }
 
@@ -596,6 +612,18 @@ function bandTools(text: Text): string {
     ${tool("copy", text.t("landing.duplicate"), icons.copy(14))}
     ${tool("remove", text.t("action.remove"), icons.remove(14), 'data-danger="1"')}
   </div>`;
+}
+
+/**
+ * The lower edge of a section, which is taken and pulled to make it taller or shorter. A separator, so the arrow
+ * keys move it as well.
+ */
+function heightHandle(b: LandingBand, text: Text): string {
+  const label = escapeAttr(text.t("landing.resize"));
+  return `<div class="lpe-height" data-height role="separator" aria-orientation="horizontal" tabindex="0"
+      aria-label="${label}" title="${label}" aria-valuemin="${BAND_HEIGHT.min}" aria-valuemax="${BAND_HEIGHT.max}"${
+        b.height ? ` aria-valuenow="${b.height}"` : ""
+      }><span class="lpe-height-grip">${icons.resize(13)}<output>${b.height ? escapeHTML(text.number(b.height)) : ""}</output></span></div>`;
 }
 
 /**

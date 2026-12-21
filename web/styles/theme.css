@@ -1945,6 +1945,20 @@ body > main:has(> .lp) {
 .lp-band.space-normal > .lp-inner { padding-block: clamp(1.75rem, 4cqi, 2.75rem); }
 .lp-band.space-airy > .lp-inner { padding-block: clamp(2.75rem, 8cqi, 5rem); }
 
+/* As tall as the operator pulled it, with what it holds in the middle. The least it measures: content that needs more
+   has it. On a phone the same section is narrower, so it keeps a share of that height. */
+.lp-band.set-height > .lp-inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: var(--band);
+  padding-block: 0.75rem;
+}
+@container lp (max-width: 45rem) {
+  .lp-band.set-height > .lp-inner { min-block-size: calc(var(--band) * 0.6); padding-block: 1.25rem; }
+}
+
 /* A section's name: set in the flow above its columns, with a short bar of the accent before it and a hairline
    running out to the edge, so it reads as a heading and not as a label stuck to the page. */
 .lp-pill {
@@ -3873,6 +3887,56 @@ body > main:has(> .lpe) {
 .lpe-add:hover { background: var(--accent-wash); }
 
 /* Between two sections: the way to put one there. */
+/* The lower edge of a section, to pull it taller or shorter. */
+.lpe-height {
+  position: absolute;
+  z-index: 6;
+  inset-inline: 0;
+  inset-block-end: -6px;
+  block-size: 12px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.lpe-height:focus-visible { outline: 0; }
+.lpe-height::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 5px;
+  block-size: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s var(--ease);
+}
+.lpe-height:is(:hover, :focus-visible)::before, .is-pulled > .lpe-height::before { opacity: 1; }
+.lpe-height-grip {
+  position: absolute;
+  inset-inline-end: 1.25rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  display: none;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-tag);
+  background: var(--panel);
+  color: var(--accent-alt);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.lpe-height-grip output:empty { display: none; }
+.lp-band:is(:hover, .is-selected, .is-pulled) > .lpe-height > .lpe-height-grip,
+.lpe-height:focus-visible > .lpe-height-grip { display: inline-flex; }
+.lpe-height:focus-visible > .lpe-height-grip, .is-pulled > .lpe-height > .lpe-height-grip { border-color: var(--accent); }
+.lpe-canvas:has(.is-pulled) { cursor: ns-resize; user-select: none; }
+/* The browser holds what is on screen still by scrolling the page; the edge would run ahead of the pointer. */
+:root:has(.is-pulled) { overflow-anchor: none; }
+/* A phone keeps a share of the height set for a wide page, and a section held at the side fills the window: neither is
+   where a height is set. */
+@container lp (max-width: 45rem) { .lpe-height { display: none; } }
+.lp-side .lpe-height { display: none; }
+
 .lpe-insert {
   position: relative;
   z-index: 7;
@@ -4007,6 +4071,8 @@ body > main:has(> .lpe) {
 .lpe-panel-body .lpe-row .sel-value { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .lpe-panel-body .lpe-row:has(> .lpe-count) { grid-template-columns: minmax(0, 1fr) auto; }
 .lpe-panel-body .lpe-row > .lpe-count { inline-size: 4.5rem; text-align: center; }
+/* Empty, it says the word for a height nobody set, which is longer than a number. */
+.lpe-panel-body .lpe-row > .lpe-count[placeholder] { inline-size: 8rem; }
 .lpe-panel-body .lpe-check { grid-template-columns: minmax(0, 1fr) auto; margin: 0; min-block-size: 1.6rem; font-size: 13px; font-weight: 500; color: var(--text-dim); cursor: pointer; }
 .lpe-check:hover > :first-child { color: var(--text-main); }
 .lpe-panel-body .field :is(input[type="text"], input[type="url"], input[type="number"], textarea) { padding: 8px 10px; font-size: 0.88rem; }

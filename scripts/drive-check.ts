@@ -2034,6 +2034,29 @@ async function main() {
   await evaluate(`document.querySelector('[data-bar="desktop"]').click()`);
   check("and the tablet preview is as wide as a tablet, or as the room there is", tableta > 390 && tableta <= 820, String(tableta));
 
+  // The lower edge of a section is pulled with the mouse: the section follows, the page keeps it, and undo takes it back.
+  const borde = () =>
+    evaluate(`
+      const b = document.querySelector('[data-band="activity"]'), e = b.querySelector("[data-height]");
+      e.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = e.getBoundingClientRect();
+      return { x: r.left + r.width / 4, y: r.top + r.height / 2, alto: b.querySelector(":scope > .lp-inner").getBoundingClientRect().height };
+    `);
+  await sleep(200);
+  const antes = await borde();
+  const raton = (type: string, y: number, buttons: number) =>
+    page.send("Input.dispatchMouseEvent", { type, x: antes.x, y, button: "left", buttons, clickCount: 1 });
+  await raton("mouseMoved", antes.y, 0);
+  await raton("mousePressed", antes.y, 1);
+  for (const paso of [20, 60, 120]) await raton("mouseMoved", antes.y + paso, 1);
+  await raton("mouseReleased", antes.y + 120, 0);
+  await sleep(200);
+  const despues = await borde();
+  check("a section is made taller by pulling its lower edge", Math.abs(despues.alto - antes.alto - 120) <= 5, JSON.stringify({ antes, despues }));
+  await evaluate(`document.querySelector('[data-bar="undo"]').click()`);
+  await sleep(200);
+  const trasDeshacer = await borde();
+  check("and one undo puts it back", Math.abs(trasDeshacer.alto - antes.alto) < 1.5, JSON.stringify(trasDeshacer));
 
   // Leaving: what was arranged is what a visitor is shown, the foot of the page
   // included. The ✓ only leaves, and there is nothing to

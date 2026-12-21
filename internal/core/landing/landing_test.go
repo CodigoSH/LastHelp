@@ -88,7 +88,7 @@ func TestAPageInTheGridFormatComesBackAsTheDefault(t *testing.T) {
 func TestAPageSurvivesTheRoundTrip(t *testing.T) {
 	in := Page{
 		Bands: []Band{
-			{ID: "a", Columns: WideNarrow, Name: "News", Background: BackgroundAccent, Width: WidthFull, Spacing: SpacingCompact,
+			{ID: "a", Columns: WideNarrow, Name: "News", Background: BackgroundAccent, Width: WidthFull, Spacing: SpacingCompact, Height: 480,
 				Cells: [][]Module{
 					{{ID: "t", Kind: Text, Body: "<p>Hello</p>", Tone: ToneNotice}},
 					{{ID: "l", Kind: Links, Name: "Elsewhere", Links: []Link{
@@ -149,6 +149,12 @@ func TestABandsChoicesAreShortClosedLists(t *testing.T) {
 	mustRefuse(t, "has a background of its own invention", band(func(b *Band) { b.Background = "#ff0000" }))
 	mustRefuse(t, "has a width of its own invention", band(func(b *Band) { b.Width = "900px" }))
 	mustRefuse(t, "has a spacing of its own invention", band(func(b *Band) { b.Spacing = "huge" }))
+	mustRefuse(t, "is shorter than a line", band(func(b *Band) { b.Height = minHeight - 1 }))
+	mustRefuse(t, "is taller than the most", band(func(b *Band) { b.Height = maxHeight + 1 }))
+	mustRefuse(t, "has a height below nothing", band(func(b *Band) { b.Height = -8 }))
+	for _, px := range []int{0, minHeight, maxHeight} {
+		mustAccept(t, "has a height the editor can set", band(func(b *Band) { b.Height = px }))
+	}
 	mustRefuse(t, "names a band past the bound", band(func(b *Band) { b.Name = strings.Repeat("ぜ", maxLabel+1) }))
 	// Counted in characters: a name that fits in Japanese is not refused for
 	// its bytes.

@@ -394,6 +394,10 @@ type Band struct {
 	Width      string `json:"width,omitempty"`
 	Spacing    string `json:"spacing,omitempty"`
 
+	// Height is the least the band measures from edge to edge, in pixels, when the operator set it by hand. A least
+	// and not a height, so what is in it is never cut; zero is as tall as its content and its spacing make it.
+	Height int `json:"height,omitempty"`
+
 	// Overlap pulls the band up over the edge of the one before it.
 	Overlap bool `json:"overlap,omitempty"`
 }
@@ -509,6 +513,11 @@ const (
 	// maxRows is the most a list will show, the same bound the server uses
 	// when it reads them.
 	maxRows = 20
+
+	// minHeight and maxHeight are how short and how tall a band can be set, in pixels: from a line of words to about
+	// two windows. The editor holds the same two.
+	minHeight = 40
+	maxHeight = 2000
 )
 
 // ErrUnknownKind means a module nothing here can draw.
@@ -746,6 +755,9 @@ func (b Band) validate() error {
 	}
 	if !oneOf(b.Spacing, "", SpacingCompact, SpacingAiry, SpacingScreen) {
 		return fmt.Errorf("band %q has the spacing %q", b.ID, b.Spacing)
+	}
+	if b.Height != 0 && (b.Height < minHeight || b.Height > maxHeight) {
+		return fmt.Errorf("band %q is %d pixels tall", b.ID, b.Height)
 	}
 	if runes(b.Name) > maxLabel || runes(b.About) > maxDesc {
 		return fmt.Errorf("band %q has a name or a line that is too long", b.ID)

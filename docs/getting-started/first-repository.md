@@ -358,6 +358,11 @@ that has nothing to offer for a module is not there. Every piece the themes are
 made of is a module with a design, so a podium, a calendar or the box to start a
 report can go on any page.
 
+Pulling the lower edge of a section makes it taller or shorter, down to what it
+holds. The arrow keys move the same edge, the section's panel has a **Height**
+field for an exact number of pixels, and a double click on the edge goes back to
+the automatic height. On a phone the section keeps 60 % of the height set.
+
 The bar above the page previews it at the width of a desktop, a tablet or a
 phone. On a large screen the whole page is drawn larger, so it keeps the
 proportions it has on a laptop.

@@ -1,6 +1,7 @@
 // The shapes a page can have, and the designs that are more than the usual rows dressed otherwise.
 import { describe, expect, test } from "bun:test";
-import { headingWords, landingPage, module, type LandingContext, type LandingModule, type LandingPage, type LandingReport } from "./landing";
+import { readFileSync } from "node:fs";
+import { BAND_HEIGHT, headingWords, landingPage, module, type LandingContext, type LandingModule, type LandingPage, type LandingReport } from "./landing";
 
 const text = {
   t: (k: string, v?: Record<string, string>) => (v ? `[${k} ${Object.values(v).join(" ")}]` : `[${k}]`),
@@ -46,6 +47,28 @@ describe("the shape of a page", () => {
     expect(html).not.toMatch(/data-module="first" hidden/);
     const editing = landingPage(page({ bands: tabs }), context({}, { editing: true, selected: "second" }), text);
     expect(editing).toMatch(/data-module="first" hidden/);
+  });
+});
+
+describe("the height of a section", () => {
+  const draw = (height: number | undefined, editing = false) =>
+    landingPage(page({ bands: [{ id: "a", columns: "1", spacing: "airy", height, cells: [[words("one")]] }] as LandingPage["bands"] }), context({}, { editing }), text);
+
+  test("one set by hand takes the place of the spacing; one out of range is ignored", () => {
+    expect(draw(480)).toContain("set-height tall-480");
+    expect(draw(480)).not.toContain("space-airy");
+    for (const no of [undefined, 0, BAND_HEIGHT.min - 1, BAND_HEIGHT.max + 1, 480.5]) expect(draw(no)).toContain("space-airy");
+  });
+
+  test("its edge can be pulled in the editor, and a visitor is not given it", () => {
+    expect(draw(480, true)).toContain('aria-valuenow="480"');
+    expect(draw(480)).not.toContain("data-height");
+  });
+
+  test("the server holds the same two ends", () => {
+    const go = readFileSync(new URL("../../../internal/core/landing/landing.go", import.meta.url), "utf8");
+    expect(go).toContain(`minHeight = ${BAND_HEIGHT.min}\n`);
+    expect(go).toContain(`maxHeight = ${BAND_HEIGHT.max}\n`);
   });
 });
 

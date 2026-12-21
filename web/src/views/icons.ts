@@ -104,6 +104,8 @@ export const icons = {
   filter: (s?: number) => stroke(`<path d="M4 5h16l-6 7v6l-4 2v-8z"/>`, s),
   /* Two arrows, one each way: what orders a list. */
   sort: (s?: number) => stroke(`<path d="M8 5v14m0 0-3-3m3 3 3-3M16 19V5m0 0-3 3m3-3 3 3"/>`, s),
+  /* An edge that is pulled up or down. */
+  resize: (s?: number) => stroke(`<path d="M12 4v16m0-16L9 7m3-3 3 3M12 20l-3-3m3 3 3-3"/>`, s),
   /* Leaving. It points at the door, so it is flipped where the line runs the
      other way — the stylesheet does that with --rtl-flip. */
   signOut: (s?: number) =>
