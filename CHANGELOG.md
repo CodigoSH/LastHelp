@@ -10,6 +10,12 @@ file with the stable that carries them.
 
 1.0.0 is the first stable release, so its entry describes the whole product
 rather than a change from an earlier version.
+## [1.4.7] - 2026-12-21
+
+### Changed
+- **The status history under a report is folded into one quiet line** that opens when pressed, instead of a block always in view.
+- **The date filter and "Oldest first" in the team's reports list count from the last change of status**, the same day the rows show and the list is ordered by. A report moved yesterday is now in "Last 24 hours" and is no longer old. "Newest reported" is still the order by the day of the report.
+
 ## [1.4.6] - 2026-12-20
 
 ### Added
