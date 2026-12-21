@@ -466,3 +466,29 @@ func TestAPageAndItsModulesTakeOnlyTheDesignsThatExist(t *testing.T) {
 	mustRefuse(t, "a design of another kind", module(Boards, "ranked"))
 	mustRefuse(t, "a design on a paragraph", module(Text, "tiles"))
 }
+
+func TestAModuleIsDressedOnlyWithChoicesThatExist(t *testing.T) {
+	one := func(edit func(m *Module)) Page {
+		m := Module{ID: "m", Kind: Text}
+		edit(&m)
+		return Page{Bands: []Band{{ID: "b", Columns: One, Cells: [][]Module{{m}}}}}
+	}
+	mustAccept(t, "every choice at once", one(func(m *Module) {
+		m.Border, m.BorderStyle, m.BorderColor, m.Fill, m.Ink = "thick", "dashed", "#112233", "#fafafa", "#000000"
+		m.TextSize, m.TextWeight, m.Corners, m.Shadow, m.Padding = "large", "bold", "round", "soft", "roomy"
+	}))
+	for name, edit := range map[string]func(m *Module){
+		"a border nobody drew":    func(m *Module) { m.Border = "huge" },
+		"a line nobody drew":      func(m *Module) { m.BorderStyle = "wavy" },
+		"a size nobody set":       func(m *Module) { m.TextSize = "giant" },
+		"a weight nobody set":     func(m *Module) { m.TextWeight = "black" },
+		"corners nobody made":     func(m *Module) { m.Corners = "star" },
+		"a shadow nobody cast":    func(m *Module) { m.Shadow = "neon" },
+		"padding nobody gave":     func(m *Module) { m.Padding = "vast" },
+		"a colour that is a rule": func(m *Module) { m.Fill = "red;} a{display:none" },
+		"a short ink":             func(m *Module) { m.Ink = "#fff" },
+		"a colour word":           func(m *Module) { m.BorderColor = "red" },
+	} {
+		mustRefuse(t, name, one(edit))
+	}
+}

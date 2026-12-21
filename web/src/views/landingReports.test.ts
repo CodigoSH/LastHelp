@@ -173,3 +173,24 @@ describe("the ready-made fronts", () => {
     expect(themed(classic, made.settings).settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "classic" });
   });
 });
+
+describe("a module's own dressing", () => {
+  const draw = (over: Partial<LandingModule>) =>
+    module({ id: "m", kind: "text", ...over } as LandingModule, { instance: {}, content: {} } as unknown as LandingContext, text);
+
+  test("the closed choices become the classes the stylesheet answers to", () => {
+    const html = draw({ border: "thick", border_style: "dashed", corners: "round", shadow: "soft", padding: "roomy", text_size: "large", text_weight: "bold" });
+    for (const c of ["mb-thick", "mbs-dashed", "mr-round", "msh-soft", "mp-roomy", "mts-large", "mtw-bold"]) expect(html).toContain(c);
+  });
+  test("a colour is a class named for its digits; anything that is not six hex digits is dropped", () => {
+    expect(draw({ fill: "#1A73E8", ink: "#000000", border_color: "#ff0000" })).toContain("mf-1a73e8 mi-000000");
+    const hostile = draw({ fill: "red;} body{display:none", ink: "#fff", border_color: "url(x)", border: "x y" as never });
+    expect(hostile).not.toContain("mf-");
+    expect(hostile).not.toContain("mi-");
+    expect(hostile).not.toContain("mbc-");
+    expect(hostile).not.toContain("mb-x");
+  });
+  test("a module with none of it carries none of it", () => {
+    expect(draw({})).not.toMatch(/\b(mb|mr|msh|mp|mts|mtw|mf|mi|mbc)-/);
+  });
+});

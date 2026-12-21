@@ -954,6 +954,13 @@ export class LandingEditor {
         return this.upload((path) => (this.page.settings.share_image = path));
       case "drop-share":
         return this.change(() => delete this.page.settings.share_image);
+      case "drop-field": {
+        const field = button.dataset.field ?? "";
+        const found = this.selected ? this.find(this.selected) : null;
+        if (!found?.module) return;
+        this.change(() => delete (found.module as unknown as Record<string, unknown>)[field]);
+        return this.drawPanel();
+      }
       case "drop-accent":
         this.change(() => delete this.page.settings.accent);
         return this.drawPanel();

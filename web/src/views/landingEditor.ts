@@ -174,6 +174,76 @@ function check(bind: string, label: string, on: boolean, invert = false): string
   </label>`;
 }
 
+/** A colour the operator picked for one part of a module, with the way back to the theme's own. */
+function colour(bind: string, label: string, value: string | undefined, text: Text): string {
+  const id = `lpe-${bind.replace(/\W/g, "-")}`;
+  return `<div class="field">
+    <label for="${escapeAttr(id)}">${escapeHTML(label)}</label>
+    <div class="lpe-accent">
+      <input id="${escapeAttr(id)}" type="color" data-bind="${escapeAttr(bind)}" value="${escapeAttr(value || "#888888")}" />
+      ${
+        value
+          ? `<button type="button" class="button ghost small" data-act="drop-field" data-field="${escapeAttr(bind)}">${escapeHTML(text.t("landing.iconDefault"))}</button>`
+          : `<span class="hint">${escapeHTML(text.t("landing.iconDefault"))}</span>`
+      }
+    </div>
+  </div>`;
+}
+
+/** What dresses a module's box and words, each over what the page's theme gives. */
+function frameFields(m: LandingModule, text: Text): string {
+  const std = text.t("landing.iconDefault");
+  return `<div class="lpe-group">
+    <span class="label">${escapeHTML(text.t("landing.frame"))}</span>
+    ${select("border", text.t("landing.border"), m.border ?? "", [
+      ["", std],
+      ["none", text.t("landing.borderNone")],
+      ["thin", text.t("landing.borderThin")],
+      ["medium", text.t("landing.borderMedium")],
+      ["thick", text.t("landing.borderThick")],
+    ])}
+    ${select("border_style", text.t("landing.borderStyle"), m.border_style ?? "", [
+      ["", std],
+      ["dashed", text.t("landing.borderDashed")],
+      ["dotted", text.t("landing.borderDotted")],
+    ])}
+    ${colour("border_color", text.t("landing.borderColour"), m.border_color, text)}
+    ${colour("fill", text.t("landing.fillColour"), m.fill, text)}
+    ${select("corners", text.t("landing.radius"), m.corners ?? "", [
+      ["", std],
+      ["sharp", text.t("landing.radiusSharp")],
+      ["round", text.t("landing.radiusRound")],
+    ])}
+    ${select("shadow", text.t("landing.shadow"), m.shadow ?? "", [
+      ["", std],
+      ["none", text.t("landing.shadowNone")],
+      ["soft", text.t("landing.shadowSoft")],
+      ["strong", text.t("landing.shadowStrong")],
+    ])}
+    ${select("padding", text.t("landing.innerSpacing"), m.padding ?? "", [
+      ["", std],
+      ["none", text.t("landing.paddingNone")],
+      ["compact", text.t("landing.densityCompact")],
+      ["roomy", text.t("landing.paddingRoomy")],
+    ])}
+  </div>
+  <div class="lpe-group">
+    <span class="label">${escapeHTML(text.t("landing.textGroup"))}</span>
+    ${colour("ink", text.t("landing.inkColour"), m.ink, text)}
+    ${select("text_size", text.t("landing.textSize"), m.text_size ?? "", [
+      ["small", text.t("landing.sizeSmall")],
+      ["", std],
+      ["large", text.t("landing.sizeLarge")],
+      ["xlarge", text.t("landing.sizeXLarge")],
+    ])}
+    ${select("text_weight", text.t("landing.textWeight"), m.text_weight ?? "", [
+      ["", std],
+      ["medium", text.t("landing.weightMedium")],
+      ["bold", text.t("landing.weightBold")],
+    ])}
+  </div>`;
+}
+
 function select(bind: string, label: string, current: string, options: Array<[string, string]>, attrs = ""): string {
   const id = `lpe-${bind.replace(/\W/g, "-")}`;
   return `<div class="field">
@@ -531,7 +601,8 @@ function appearanceFields(m: LandingModule, text: Text): string {
       : m.kind === "boards"
         ? check("hide_more", text.t("landing.showMore"), m.hide_more !== true, true)
         : ""
-  }`;
+  }
+  ${frameFields(m, text)}`;
 }
 
 function contentFields(m: LandingModule, ctx: PanelContext, text: Text): string {

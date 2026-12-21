@@ -2091,6 +2091,29 @@ body > main:has(> .lp) {
 }
 :root[data-theme="dark"] .lp:is(.b-plain, .b-gradient, .b-mesh, .b-dots) { --canvas: #121212; }
 
+/* ---- a module's own dressing ----
+   Over the page's theme: what an operator chose for this one box. */
+.lp-mod.mb-none { border: 0; }
+.lp-mod.mb-thin { border: 1px solid var(--card-border); }
+.lp-mod.mb-medium { border: 2px solid var(--card-border); }
+.lp-mod.mb-thick { border: 4px solid var(--card-border); }
+.lp-mod.mbs-dashed { border-style: dashed; }
+.lp-mod.mbs-dotted { border-style: dotted; }
+.lp-mod.mr-sharp { border-radius: 0; }
+.lp-mod.mr-round { border-radius: 28px; }
+.lp-mod.msh-none { box-shadow: none; }
+.lp-mod.msh-soft { box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.35); }
+.lp-mod.msh-strong { box-shadow: 0 18px 44px -12px rgba(0, 0, 0, 0.55); }
+.lp-mod.mp-none { padding: 0; }
+.lp-mod.mp-compact { padding: 0.65rem 0.8rem; }
+.lp-mod.mp-roomy { padding: 2rem 2.2rem; }
+/* The words scale with the box, whatever size each part of them was given. */
+.lp-mod.mts-small { zoom: 0.88; }
+.lp-mod.mts-large { zoom: 1.12; }
+.lp-mod.mts-xlarge { zoom: 1.28; }
+.lp-mod.mtw-medium, .lp-mod.mtw-medium :is(p, span, li, a, div) { font-weight: 500; }
+.lp-mod.mtw-bold, .lp-mod.mtw-bold :is(p, span, li, a, div) { font-weight: 700; }
+
 /* ---- the designs of a module ----
    A module of a kind is drawn in its usual design or in one of the kind's others (.var-*). */
 

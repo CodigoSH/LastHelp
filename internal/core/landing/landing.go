@@ -287,7 +287,22 @@ type Module struct {
 	Icon string `json:"icon,omitempty"`
 	// Variant is the design the module is drawn in; empty is its usual one.
 	Variant string `json:"variant,omitempty"`
-	Density string `json:"density,omitempty"`
+
+	// How the module's box and words are dressed, for every kind. Each is a closed choice or, for the colours, six hex
+	// digits; empty is whatever the page's theme gives. Border is its width, BorderStyle its line, BorderColor and
+	// Fill (the background) and Ink (the words) are colours, TextSize and TextWeight are the words', Corners round the
+	// box, Shadow lifts it and Padding is the room inside it.
+	Border      string `json:"border,omitempty"`
+	BorderStyle string `json:"border_style,omitempty"`
+	BorderColor string `json:"border_color,omitempty"`
+	Fill        string `json:"fill,omitempty"`
+	Ink         string `json:"ink,omitempty"`
+	TextSize    string `json:"text_size,omitempty"`
+	TextWeight  string `json:"text_weight,omitempty"`
+	Corners     string `json:"corners,omitempty"`
+	Shadow      string `json:"shadow,omitempty"`
+	Padding     string `json:"padding,omitempty"`
+	Density     string `json:"density,omitempty"`
 
 	// Links is a links module's.
 	Links []Link `json:"links,omitempty"`
@@ -374,6 +389,17 @@ var (
 	Widths    = []string{"narrow", "wide"}
 	Titles    = []string{"rule", "centered", "caps", "plain"}
 	Backdrops = []string{"plain", "gradient", "mesh", "dots"}
+)
+
+// What a module's box and words can be dressed with, besides the theme's own (empty).
+var (
+	Borders     = []string{"none", "thin", "medium", "thick"}
+	BorderLines = []string{"dashed", "dotted"}
+	TextSizes   = []string{"small", "large", "xlarge"}
+	TextWeights = []string{"medium", "bold"}
+	Corners     = []string{"sharp", "round"}
+	Shadows     = []string{"none", "soft", "strong"}
+	Paddings    = []string{"none", "compact", "roomy"}
 )
 
 var accentColour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -712,6 +738,23 @@ func (m Module) validate() error {
 	}
 	if m.Icon != "" && (!m.Kind.named() || !slices.Contains(Icons, m.Icon)) {
 		return fmt.Errorf("module %q has the icon %q", m.ID, m.Icon)
+	}
+	for what, choice := range map[string]struct {
+		value   string
+		allowed []string
+	}{
+		"border": {m.Border, Borders}, "border style": {m.BorderStyle, BorderLines}, "text size": {m.TextSize, TextSizes},
+		"text weight": {m.TextWeight, TextWeights}, "corners": {m.Corners, Corners}, "shadow": {m.Shadow, Shadows},
+		"padding": {m.Padding, Paddings},
+	} {
+		if choice.value != "" && !slices.Contains(choice.allowed, choice.value) {
+			return fmt.Errorf("module %q has the %s %q", m.ID, what, choice.value)
+		}
+	}
+	for what, colour := range map[string]string{"border colour": m.BorderColor, "background": m.Fill, "text colour": m.Ink} {
+		if colour != "" && !accentColour.MatchString(colour) {
+			return fmt.Errorf("module %q has the %s %q, which is not a colour", m.ID, what, colour)
+		}
 	}
 	if m.Variant != "" && !slices.Contains(Variants[m.Kind], m.Variant) {
 		return fmt.Errorf("module %q has the variant %q, which its kind does not have", m.ID, m.Variant)

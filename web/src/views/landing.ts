@@ -72,6 +72,17 @@ export interface LandingModule {
   density?: "" | "compact";
   /** The design the module is drawn in; empty is the kind's usual one. */
   variant?: string;
+  /** How the box and the words are dressed, over what the page's theme gives: closed choices, and colours as six hex digits. */
+  border?: "" | "none" | "thin" | "medium" | "thick";
+  border_style?: "" | "dashed" | "dotted";
+  border_color?: string;
+  fill?: string;
+  ink?: string;
+  text_size?: "" | "small" | "large" | "xlarge";
+  text_weight?: "" | "medium" | "bold";
+  corners?: "" | "sharp" | "round";
+  shadow?: "" | "none" | "soft" | "strong";
+  padding?: "" | "none" | "compact" | "roomy";
   display?: "" | "list";
   links?: LandingLink[];
   image?: string;
@@ -278,6 +289,37 @@ function dress(page: LandingPage): { classes: string; attrs: string } {
   return { classes: classes ? ` ${classes}` : "", attrs: accent ? ` data-accent="${accent}"` : "" };
 }
 
+/**
+ * The classes a module's own dressing puts on its frame. The closed choices are classes the stylesheet already has; a
+ * colour is a class named for its six hex digits, with the rule written once into the adopted sheet. The digits are
+ * checked here as the server checks them, so nothing else can reach a rule.
+ */
+function dressing(m: LandingModule): string {
+  const out: string[] = [];
+  const pick = (prefix: string, value: string | undefined) => {
+    if (value && /^[a-z]+$/.test(value)) out.push(`${prefix}-${value}`);
+  };
+  pick("mb", m.border);
+  pick("mbs", m.border_style);
+  pick("mr", m.corners);
+  pick("msh", m.shadow);
+  pick("mp", m.padding);
+  pick("mts", m.text_size);
+  pick("mtw", m.text_weight);
+  const colour = (prefix: string, property: string, value: string | undefined) => {
+    if (!value || !/^#[0-9a-fA-F]{6}$/.test(value)) return;
+    const hex = value.slice(1).toLowerCase();
+    out.push(`${prefix}-${hex}`);
+    // The words take their colour into every part of the module, which each part would otherwise set for itself.
+    const into = prefix === "mi" ? ` .lp-mod.${prefix}-${hex} :is(h1, h2, h3, p, span, a, li, strong, div) { color: inherit !important; }` : "";
+    setRule(`${prefix}-${hex}`, `.lp-mod.${prefix}-${hex} { ${property}: #${hex} !important; }${into}`);
+  };
+  colour("mbc", "border-color", m.border_color);
+  colour("mf", "background", m.fill);
+  colour("mi", "color", m.ink);
+  return out.length ? ` ${out.join(" ")}` : "";
+}
+
 /** The whole page: its bands, then its footer. */
 export function landingPage(page: LandingPage, ctx: LandingContext, text: Text): string {
   if (!ctx.editing) {
@@ -350,7 +392,7 @@ export function module(m: LandingModule, ctx: LandingContext, text: Text): strin
         <h3>${escapeHTML((m.name ?? "").trim() || kindName(m, text))}</h3>
       </header>`
     : "";
-  const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}${m.variant ? ` var-${escapeAttr(m.variant)}` : ""}`;
+  const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}${m.variant ? ` var-${escapeAttr(m.variant)}` : ""}${dressing(m)}`;
   if (!ctx.editing) {
     return `<article class="${frame}" data-module="${escapeAttr(m.id)}">
       ${head}${inner}
