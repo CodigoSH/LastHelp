@@ -1089,8 +1089,10 @@ function answers(fields: ReportField[], text: Text): string {
 
 /**
  * The days a report went from one status to the next: when it was reported,
- * then each change with its own day. Nothing is drawn for one that has never
- * changed, whose only day is the one already beside its title.
+ * then each change with its own day. Folded away until somebody asks, as one
+ * quiet line, because most readers want the status and not how it got there.
+ * Nothing is drawn for one that has never changed, whose only day is the one
+ * already beside its title.
  */
 export function statusTimeline(
   item: { created_at: number; history?: Array<{ to: string; at: number }> },
@@ -1100,12 +1102,12 @@ export function statusTimeline(
   if (history.length === 0) return "";
   const step = (label: string, at: number) =>
     `<li>${label}<time class="when" datetime="${escapeAttr(new Date(at * 1000).toISOString())}">${escapeHTML(text.date(at))}</time></li>`;
-  return `<section class="timeline">
-    <p class="answers-head">${escapeHTML(text.t("item.timeline"))}</p>
+  return `<details class="timeline">
+    <summary>${icons.chevron(14)}<span>${escapeHTML(text.t("item.timeline"))}</span></summary>
     <ol>${step(`<span class="status status-new">${escapeHTML(text.t("item.reported"))}</span>`, item.created_at)}${history
       .map((c) => step(`<span class="status status-${escapeAttr(c.to)}">${escapeHTML(text.t(`status.${c.to}`))}</span>`, c.at))
       .join("")}</ol>
-  </section>`;
+  </details>`;
 }
 
 /**

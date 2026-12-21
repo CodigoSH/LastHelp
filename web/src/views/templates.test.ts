@@ -58,6 +58,14 @@ describe("the days a report went through each status", () => {
     expect(html).toContain("1970-01-01T00:05:00.000Z");
   });
 
+  test("it is folded until somebody opens it", () => {
+    const html = statusTimeline(moved, text);
+    expect(html.startsWith("<details class=\"timeline\">")).toBe(true);
+    expect(html).not.toMatch(/<details[^>]*\sopen/);
+    expect(html).toContain("<summary>");
+    expect(html).toContain("[item.timeline]");
+  });
+
   test("a report that never changed draws nothing", () => {
     expect(statusTimeline(report(), text)).toBe("");
     expect(itemView(report(), text)).not.toContain("class=\"timeline\"");
