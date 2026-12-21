@@ -73,7 +73,7 @@ export function editBar(s: EditBarState, text: Text): string {
     </div>
     ${state}
     <div class="lpe-bar-group end">
-      ${barTool("settings", text.t("landing.pageSettings"), icons.palette(16), true, s.pageOpen === true)}
+      <button type="button" class="button small ghost lpe-bar-page" data-bar="settings" aria-pressed="${s.pageOpen === true}">${icons.palette(16)}<span>${escapeHTML(text.t("landing.pageSettings"))}</span></button>
     </div>
   </div>`;
 }

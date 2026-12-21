@@ -1737,15 +1737,15 @@ async function main() {
   const entrando = await evaluate(`
     return {
       secciones: [...document.querySelectorAll(".lpe-canvas [data-band]")].map(b => b.dataset.band),
-      panelVacio: !!document.querySelector(".lpe-panel .lpe-panel-empty"),
+      ajustes: document.querySelectorAll(".lpe-panel .lpe-theme").length,
       guardado: !!document.querySelector(".lpe-state.live"),
       // Nothing to publish or throw away: the page is the page.
       sinPublicar: !document.querySelector('[data-bar="publish"], [data-bar="discard"]'),
     };
   `);
   check(
-    "the editor opens on the page itself, with nothing chosen and nothing to publish",
-    entrando.secciones.join() === "top,where,activity,how" && entrando.panelVacio === true &&
+    "the editor opens on the page itself, with its settings beside it and nothing to publish",
+    entrando.secciones.join() === "top,where,activity,how" && entrando.ajustes === 10 &&
       entrando.guardado === true && entrando.sinPublicar === true,
     JSON.stringify(entrando),
   );

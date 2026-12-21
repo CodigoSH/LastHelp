@@ -3245,7 +3245,7 @@ body > main:has(> .lpe) {
 
 .lpe-bar-group { display: flex; align-items: center; gap: 0.35rem; }
 .lpe-bar-group.end { margin-inline-start: auto; gap: 0.5rem; }
-.lpe-bar .icon-button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent-line); background: var(--accent-wash); }
+.lpe-bar :is(.icon-button, .lpe-bar-page)[aria-pressed="true"] { color: var(--accent); border-color: var(--accent-line); background: var(--accent-wash); }
 
 .lpe-state {
   display: inline-flex;

@@ -90,7 +90,8 @@ export class LandingEditor {
   /** What the last change was, so a burst of typing is one step to undo. */
   private lastChange = { key: "", at: 0 };
 
-  private selected = "";
+  /** The editor opens on the page itself: its themes and its settings are where arranging one starts. */
+  private selected = PAGE;
   private tab: "content" | "appearance" = "content";
   private phone = false;
 
