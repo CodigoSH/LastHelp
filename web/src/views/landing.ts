@@ -106,13 +106,14 @@ export interface LandingSettings {
   description?: string;
   share_image?: string;
   /** The ready-made front the page started from; the choices below are what dress it. */
-  look?: "" | "classic" | "minimal" | "panel" | "editorial" | "vivid";
+  look?: "" | "classic" | "minimal" | "panel" | "editorial" | "terminal" | "catalogue" | "vivid";
   radius?: "" | "sharp" | "round";
   cards?: "" | "outline" | "raised" | "flat" | "line" | "marked";
   density?: "" | "compact" | "airy";
   width?: "" | "narrow" | "wide";
   titles?: "" | "rule" | "centered" | "caps" | "plain";
-  backdrop?: "" | "plain" | "gradient" | "mesh" | "dots";
+  backdrop?: "" | "plain" | "gradient" | "mesh" | "dots" | "grid" | "paper";
+  font?: "" | "sans" | "serif" | "mono";
   /** A colour of the page's own, six hex digits. */
   accent?: string;
   footer?: LandingLink[];
@@ -277,6 +278,7 @@ function dress(page: LandingPage): { classes: string; attrs: string } {
     s.width && `w-${s.width}`,
     s.titles && `t-${s.titles}`,
     s.backdrop && `b-${s.backdrop}`,
+    s.font && `f-${s.font}`,
   ]
     .filter(Boolean)
     .map((c) => escapeAttr(String(c)))

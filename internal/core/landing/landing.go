@@ -354,7 +354,9 @@ type Settings struct {
 	Width    string `json:"width,omitempty"`
 	Titles   string `json:"titles,omitempty"`
 	Backdrop string `json:"backdrop,omitempty"`
-	Accent   string `json:"accent,omitempty"`
+	// Font is the face the whole page is set in: the system sans, a serif, or the monospace.
+	Font   string `json:"font,omitempty"`
+	Accent string `json:"accent,omitempty"`
 
 	// The foot of the page: its links, one line of the operator's words, and
 	// whether it carries the installation's name and mark and the credit.
@@ -378,6 +380,8 @@ const (
 	LookMinimal   = "minimal"
 	LookPanel     = "panel"
 	LookEditorial = "editorial"
+	LookTerminal  = "terminal"
+	LookCatalogue = "catalogue"
 	LookVivid     = "vivid"
 )
 
@@ -388,7 +392,8 @@ var (
 	Densities = []string{"compact", "airy"}
 	Widths    = []string{"narrow", "wide"}
 	Titles    = []string{"rule", "centered", "caps", "plain"}
-	Backdrops = []string{"plain", "gradient", "mesh", "dots"}
+	Backdrops = []string{"plain", "gradient", "mesh", "dots", "grid", "paper"}
+	Fonts     = []string{"sans", "serif", "mono"}
 )
 
 // What a module's box and words can be dressed with, besides the theme's own (empty).
@@ -840,7 +845,7 @@ func validateLinks(owner string, links []Link) error {
 }
 
 func (s Settings) validate() error {
-	if !oneOf(s.Look, "", LookClassic, LookMinimal, LookPanel, LookEditorial, LookVivid) {
+	if !oneOf(s.Look, "", LookClassic, LookMinimal, LookPanel, LookEditorial, LookTerminal, LookCatalogue, LookVivid) {
 		return fmt.Errorf("the page has the look %q", s.Look)
 	}
 	for name, choice := range map[string]struct {
@@ -848,7 +853,7 @@ func (s Settings) validate() error {
 		allowed []string
 	}{
 		"radius": {s.Radius, Radii}, "cards": {s.Cards, CardKinds}, "density": {s.Density, Densities},
-		"width": {s.Width, Widths}, "titles": {s.Titles, Titles}, "backdrop": {s.Backdrop, Backdrops},
+		"width": {s.Width, Widths}, "titles": {s.Titles, Titles}, "backdrop": {s.Backdrop, Backdrops}, "font": {s.Font, Fonts},
 	} {
 		if choice.value != "" && !slices.Contains(choice.allowed, choice.value) {
 			return fmt.Errorf("the page has the %s %q", name, choice.value)

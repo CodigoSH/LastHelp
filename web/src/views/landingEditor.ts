@@ -349,6 +349,14 @@ function pageDress(set: LandingSettings, text: Text): string {
       ["gradient", text.t("landing.backdropGradient")],
       ["mesh", text.t("landing.backdropMesh")],
       ["dots", text.t("landing.backdropDots")],
+      ["grid", text.t("landing.backdropGrid")],
+      ["paper", text.t("landing.backdropPaper")],
+    ])}
+    ${select("page.font", text.t("landing.font"), set.font ?? "", [
+      ["", std],
+      ["sans", text.t("landing.fontSans")],
+      ["serif", text.t("landing.fontSerif")],
+      ["mono", text.t("landing.fontMono")],
     ])}
     ${select("page.density", text.t("landing.pageSpacing"), set.density ?? "", [
       ["compact", text.t("landing.densityCompact")],

@@ -8,7 +8,7 @@
 import type { LandingBand, LandingModule, LandingPage, LandingSettings } from "./landing";
 
 /** What a theme decides about the page itself; the operator's own title, picture, foot and accent are not in it. */
-export type ThemeDress = Pick<LandingSettings, "radius" | "cards" | "density" | "width" | "titles" | "backdrop">;
+export type ThemeDress = Pick<LandingSettings, "radius" | "cards" | "density" | "width" | "titles" | "backdrop" | "font">;
 
 export interface LandingTheme {
   id: string;
@@ -54,6 +54,13 @@ const lists = (
   return { id: "activity", columns, cells: (columns === "1-1" ? all.slice(0, 2) : all).map((m) => [m]), ...band };
 };
 
+/** The three lists of reports, one cell each, to be placed in whichever layout a theme wants. */
+const reports = (over: Partial<LandingModule> = {}) => ({
+  mostVoted: { id: "most-voted", kind: "reports", show: "most_voted", rows: 5, ...over } as LandingModule,
+  recentlyDone: { id: "recently-done", kind: "reports", show: "recently_done", rows: 5, ...over } as LandingModule,
+  latest: { id: "latest", kind: "reports", show: "latest", rows: 5, ...over } as LandingModule,
+});
+
 export const LANDING_THEMES: LandingTheme[] = [
   {
     id: "classic",
@@ -64,56 +71,115 @@ export const LANDING_THEMES: LandingTheme[] = [
     bands: () => [top({}, { background: "soft" }), where(), lists("1-1-1"), points()],
   },
   {
+    // One narrow column read from top to bottom, with nothing in a box: a page of text.
     id: "minimal",
     name: "landing.themeMinimal",
     about: "landing.themeMinimalAbout",
     look: "minimal",
-    dress: { cards: "outline", titles: "caps", backdrop: "plain", density: "airy", width: "narrow" },
-    bands: () => [
-      top({ align: "start", logo_size: "small" }),
-      where({ variant: "chips", rows: 8 }),
-      lists("1-1", { rows: 6, variant: "ranked" }),
-    ],
+    dress: { font: "sans", cards: "line", radius: "sharp", titles: "caps", backdrop: "plain", density: "airy", width: "narrow" },
+    bands: () => {
+      const r = reports({ rows: 6 });
+      return [
+        top({ align: "start", logo_size: "small" }, { spacing: "airy" }),
+        where({ variant: "chips", rows: 10 }),
+        { id: "activity", columns: "1", cells: [[r.latest, r.mostVoted, r.recentlyDone]] },
+      ];
+    },
   },
   {
+    // A control room: a grid underneath, the numbers first, a main list with a sidebar of what matters, a roadmap.
     id: "dashboard",
     name: "landing.themeDashboard",
     about: "landing.themeDashboardAbout",
     look: "panel",
-    dress: { cards: "flat", radius: "sharp", titles: "caps", density: "compact", width: "wide", backdrop: "plain" },
-    bands: () => [
-      top({ variant: "split", logo_size: "small" }, { spacing: "compact", background: "soft" }),
-      { id: "numbers", columns: "1", cells: [[{ id: "numbers-1", kind: "statistics", variant: "tiles", style: "plain", hide_name: true }]] },
-      where({ variant: "tiles" }),
-      lists("1-1-1", { rows: 6, variant: "cards", density: "compact" }),
-      { id: "next", columns: "1", cells: [[{ id: "roadmap-1", kind: "roadmap" }]] },
-    ],
+    dress: { font: "sans", cards: "flat", radius: "sharp", titles: "caps", density: "compact", width: "wide", backdrop: "grid" },
+    bands: () => {
+      const r = reports({ density: "compact" });
+      return [
+        top({ variant: "split", logo_size: "small" }, { spacing: "compact", background: "soft" }),
+        { id: "numbers", columns: "1", cells: [[{ id: "numbers-1", kind: "statistics", variant: "tiles", style: "plain", hide_name: true }]] },
+        {
+          id: "activity",
+          columns: "2-1",
+          cells: [
+            [{ ...r.latest, rows: 8, variant: "cards" }, where({ variant: "tiles", hide_name: false, style: "" }).cells[0]![0]!],
+            [{ ...r.mostVoted, variant: "ranked" }, { ...r.recentlyDone, variant: "ranked" }],
+          ],
+        },
+        { id: "next", columns: "1", cells: [[{ id: "roadmap-1", kind: "roadmap" }]] },
+      ];
+    },
   },
   {
+    // A page of print: a serif on paper, a story and a sidebar, titles set between rules.
     id: "editorial",
     name: "landing.themeEditorial",
     about: "landing.themeEditorialAbout",
     look: "editorial",
-    dress: { cards: "line", radius: "sharp", titles: "centered", backdrop: "dots", width: "narrow" },
-    bands: () => [
-      top({ logo_size: "small" }),
-      where({ display: "list", rows: 8 }),
-      lists("1-1", { rows: 7, variant: "timeline" }),
-      points(),
-    ],
+    dress: { font: "serif", cards: "line", radius: "sharp", titles: "centered", backdrop: "paper", density: "airy", width: "narrow" },
+    bands: () => {
+      const r = reports();
+      return [
+        top({ logo_size: "small" }),
+        where({ display: "list", rows: 8 }),
+        {
+          id: "activity",
+          columns: "2-1",
+          cells: [[{ ...r.latest, rows: 7, variant: "timeline" }], [r.mostVoted, r.recentlyDone]],
+        },
+        points(),
+      ];
+    },
   },
   {
+    // The accent leads: a banner in its colour, rounded tiles and cards marked with it, a mesh behind.
     id: "vivid",
     name: "landing.themeVivid",
     about: "landing.themeVividAbout",
     look: "vivid",
-    dress: { cards: "marked", radius: "round", titles: "plain", backdrop: "mesh", density: "airy" },
+    dress: { font: "sans", cards: "marked", radius: "round", titles: "plain", backdrop: "mesh", density: "airy" },
     bands: () => [
       top({ variant: "banner" }, { spacing: "" }),
       where({ variant: "tiles" }),
       lists("1-1-1", { variant: "ranked" }),
-      points({ background: "soft" }),
+      points({ background: "accent" }),
     ],
+  },
+  {
+    // A terminal: monospace throughout, sharp outlines, dots, short lists side by side.
+    id: "terminal",
+    name: "landing.themeTerminal",
+    about: "landing.themeTerminalAbout",
+    look: "terminal",
+    dress: { font: "mono", cards: "outline", radius: "sharp", titles: "plain", backdrop: "dots", density: "compact" },
+    bands: () => [
+      top({ align: "start", logo_size: "small" }, { spacing: "compact" }),
+      where({ display: "list", rows: 6 }),
+      lists("1-1-1", { rows: 6, density: "compact" }),
+    ],
+  },
+  {
+    // A catalogue: the projects stand in a column of their own beside the lists, as a shop keeps its departments.
+    id: "catalogue",
+    name: "landing.themeCatalogue",
+    about: "landing.themeCatalogueAbout",
+    look: "catalogue",
+    dress: { font: "sans", cards: "raised", radius: "round", titles: "rule", backdrop: "gradient", density: "airy", width: "wide" },
+    bands: () => {
+      const r = reports({ rows: 5, variant: "cards" });
+      return [
+        top({ logo_size: "large" }, { background: "soft" }),
+        {
+          id: "activity",
+          columns: "1-2",
+          cells: [
+            [where({ display: "list", rows: 12, hide_name: false, style: "" }).cells[0]![0]!],
+            [r.latest, r.mostVoted],
+          ],
+        },
+        points(),
+      ];
+    },
   },
 ];
 
@@ -124,7 +190,7 @@ export const LANDING_THEMES: LandingTheme[] = [
  */
 export function themed(theme: LandingTheme, settings: LandingSettings): LandingPage {
   const kept: LandingSettings = { ...settings, look: theme.look };
-  for (const key of ["radius", "cards", "density", "width", "titles", "backdrop"] as const) delete kept[key];
+  for (const key of ["radius", "cards", "density", "width", "titles", "backdrop", "font"] as const) delete kept[key];
   Object.assign(kept, Object.fromEntries(Object.entries(theme.dress).filter(([, v]) => v)));
   return { bands: theme.bands(), settings: kept };
 }

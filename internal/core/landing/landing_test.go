@@ -433,7 +433,7 @@ func TestAPageWearsOnlyALookThatExists(t *testing.T) {
 		p.Settings.Look = look
 		return p
 	}
-	for _, look := range []string{"", LookClassic, LookMinimal, LookPanel, LookEditorial, LookVivid} {
+	for _, look := range []string{"", LookClassic, LookMinimal, LookPanel, LookEditorial, LookTerminal, LookCatalogue, LookVivid} {
 		mustAccept(t, "wears the look "+look, page(look))
 	}
 	mustRefuse(t, "wears a look nobody wrote", page("neon"))
@@ -446,13 +446,15 @@ func TestAPageAndItsModulesTakeOnlyTheDesignsThatExist(t *testing.T) {
 		return p
 	}
 	mustAccept(t, "dresses the page with every choice", withSettings(func(s *Settings) {
-		s.Radius, s.Cards, s.Density, s.Width, s.Titles, s.Backdrop, s.Accent = "round", "marked", "airy", "wide", "centered", "mesh", "#1a73e8"
+		s.Radius, s.Cards, s.Density, s.Width, s.Titles, s.Backdrop, s.Accent = "round", "marked", "airy", "wide", "centered", "grid", "#1a73e8"
+		s.Font = "serif"
 	}))
 	for name, edit := range map[string]func(s *Settings){
 		"a corner nobody drew":      func(s *Settings) { s.Radius = "pointy" },
 		"a card nobody drew":        func(s *Settings) { s.Cards = "glass" },
 		"a title nobody set":        func(s *Settings) { s.Titles = "neon" },
 		"a backdrop nobody painted": func(s *Settings) { s.Backdrop = "video" },
+		"a face nobody set":         func(s *Settings) { s.Font = "comic" },
 		"an accent that is a rule":  func(s *Settings) { s.Accent = "red;} body{display:none" },
 		"a short accent":            func(s *Settings) { s.Accent = "#fff" },
 	} {

@@ -164,11 +164,22 @@ describe("the ready-made fronts", () => {
       for (const b of bands) expect(b.cells.length).toBe(columnCount(b.columns));
     }
   });
+  test("no two of them are the same page: each differs in its look, its dress and its arrangement", () => {
+    const seen = new Set<string>();
+    for (const theme of LANDING_THEMES) {
+      const key = JSON.stringify([theme.dress, theme.bands().map((b) => [b.columns, b.cells.map((c) => c.map((m) => m.variant ?? m.kind))])]);
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+    }
+    // And they differ in more than colour: at least four distinct typefaces-or-backdrops-or-cards across the set.
+    const dressed = new Set(LANDING_THEMES.map((t) => `${t.dress.font}/${t.dress.backdrop}/${t.dress.cards}`));
+    expect(dressed.size).toBeGreaterThanOrEqual(6);
+  });
   test("applying one keeps the operator's own words and swaps the look", () => {
     const minimal = LANDING_THEMES.find((t) => t.id === "minimal")!;
     const classic = LANDING_THEMES.find((t) => t.id === "classic")!;
     const made = themed(minimal, { title: "Mine", footer_text: "x", accent: "#112233", look: "vivid", radius: "round", backdrop: "mesh" });
-    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "minimal", cards: "outline", titles: "caps", backdrop: "plain", density: "airy", width: "narrow" });
+    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "minimal", font: "sans", cards: "line", radius: "sharp", titles: "caps", backdrop: "plain", density: "airy", width: "narrow" });
     // A theme leaves nothing of the last one's dress behind.
     expect(themed(classic, made.settings).settings).toEqual({ title: "Mine", footer_text: "x", accent: "#112233", look: "classic" });
   });

@@ -2097,7 +2097,29 @@ body > main:has(> .lp) {
   background-size: 22px 22px;
   background-color: var(--canvas);
 }
-:root[data-theme="dark"] .lp:is(.b-plain, .b-gradient, .b-mesh, .b-dots) { --canvas: #121212; }
+.lp.b-grid {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--text-dim) 14%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text-dim) 14%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px;
+  background-color: var(--canvas);
+}
+.lp.b-paper { --canvas: #f7f2e7; background: var(--canvas); }
+:root[data-theme="dark"] .lp:is(.b-plain, .b-gradient, .b-mesh, .b-dots, .b-grid) { --canvas: #121212; }
+:root[data-theme="dark"] .lp.b-paper { --canvas: #1a1813; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lp.b-paper { --canvas: #1a1813; }
+}
+
+/* The face the page is set in: every part of it answers to the same variable. */
+.lp { font-family: var(--font); }
+.lp.f-sans { --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.lp.f-serif { --font: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif; }
+.lp.f-mono { --font: var(--font-mono); }
+.lp.f-serif :is(h1, h2, h3, .lp-pill, .brief-title, .lp-org-name) { letter-spacing: -0.01em; }
+.lp.f-mono { font-size: 0.94rem; }
+/* A serif page opens with a larger masthead. */
+.lp.f-serif .lp-heading h1 { font-size: clamp(2.6rem, 6vw, 4rem); font-weight: 700; }
 
 
 /* ---- the options of a module: boxes with their name on the edge, segmented choices and swatches ---- */
