@@ -339,6 +339,8 @@ An installation nobody has arranged opens with two doors: one for a problem and
 one for an idea, each with the latest reports of its kind behind it. Under them
 are the projects, and a search over what has already been reported.
 
+![The front page an installation starts with](../images/landing.png)
+
 An administrator arranges it from the pencil in the top bar, on the page itself.
 The editor opens on the page settings:
 
