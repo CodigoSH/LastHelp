@@ -553,7 +553,6 @@ async function showInShell(content: string, path: string): Promise<void> {
         avatar: me?.avatar,
         waiting: me?.pending,
         updateAvailable: updateFound?.available === true,
-        host: location.host,
         content,
       },
       text,

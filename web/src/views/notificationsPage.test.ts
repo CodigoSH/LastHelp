@@ -24,17 +24,11 @@ function groupOf(html: string, href: string): string {
 }
 
 describe("the way to the public site", () => {
-  test("it is the first thing in the menu's band, with the site's address under its name", () => {
-    const html = shell({ host: "help.example.org" });
+  test("it is the first thing in the menu's band, before the places", () => {
+    const html = shell({});
     const band = html.slice(html.indexOf('<div class="side-band">'));
     expect(band.indexOf('class="side-item side-public"')).toBeGreaterThan(-1);
     expect(band.indexOf("side-public")).toBeLessThan(band.indexOf("<nav"));
-    expect(html).toContain('<span class="sp-host">help.example.org</span>');
-  });
-
-  test("without an address there is no second line, and the address is escaped", () => {
-    expect(shell({})).not.toContain("sp-host");
-    expect(shell({ host: "<b>x</b>" })).not.toContain("<b>x</b>");
   });
 });
 
