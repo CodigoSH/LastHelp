@@ -19,6 +19,7 @@ import {
   type LandingModule,
   type LandingSettings,
 } from "./landing";
+import { LANDING_THEMES, type LandingTheme } from "./landingThemes";
 import type { Text } from "./templates";
 
 // --- the bar ------------------------------------------------------------------
@@ -206,9 +207,40 @@ export function scopeOptions(boards: LandingBoard[], current: string, text: Text
  * picture a shared link shows, the links at its foot, and the way back to the
  * page every installation starts with.
  */
+/** A theme as a sketch: its sections as bands, each cut into its columns, tinted as the section will be. */
+function themeSketch(t: LandingTheme): string {
+  return `<span class="lpe-sketch" aria-hidden="true">${t
+    .bands()
+    .map(
+      (b) => `<span class="lpe-sketch-band${b.background ? ` bg-${b.background}` : ""}">${b.cells
+        .map((c) => `<span class="lpe-sketch-col">${c.map(() => "<i></i>").join("")}</span>`)
+        .join("")}</span>`,
+    )
+    .join("")}</span>`;
+}
+
+/** The ready-made fronts, as cards to choose from: the one whose look the page wears is marked. */
+function themeGallery(set: LandingSettings, text: Text): string {
+  return `<div class="field">
+    <span class="label">${escapeHTML(text.t("landing.themes"))}</span>
+    <div class="lpe-themes" role="list">
+      ${LANDING_THEMES.map(
+        (t) => `<button type="button" role="listitem" class="lpe-theme look-${escapeAttr(t.look || "classic")}${(set.look ?? "") === t.look ? " on" : ""}"
+          data-act="theme" data-theme="${escapeAttr(t.id)}">
+          ${themeSketch(t)}
+          <span class="lpe-theme-name">${escapeHTML(text.t(t.name))}</span>
+          <span class="lpe-theme-about">${escapeHTML(text.t(t.about))}</span>
+        </button>`,
+      ).join("")}
+    </div>
+    <p class="hint">${escapeHTML(text.t("landing.themesHint"))}</p>
+  </div>`;
+}
+
 function pagePanel(set: LandingSettings, ctx: PanelContext, text: Text): string {
   return `${panelHead(icons.palette(16), text.t("landing.pageSettings"), text)}
     <div class="lpe-panel-body">
+      ${themeGallery(set, text)}
       ${input("page.title", text.t("landing.pageTitle"), set.title ?? "", {
         placeholder: ctx.instance.name || text.t("app.name"),
         hint: text.t("landing.pageTitleHint"),

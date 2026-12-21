@@ -1,7 +1,8 @@
 // The lists of reports on the front page: every row says which project it is about, whichever list it is in.
 import { describe, expect, test } from "bun:test";
+import { LANDING_THEMES, themed } from "./landingThemes";
 import { landingList, listStatuses } from "./landingList";
-import { module, type LandingBoard, type LandingContext, type LandingModule, type LandingReport } from "./landing";
+import { columnCount, module, type LandingBoard, type LandingContext, type LandingModule, type LandingReport } from "./landing";
 
 const text = {
   t: (k: string) => `[${k}]`,
@@ -151,5 +152,23 @@ describe("the page a list opens onto", () => {
     const html = view({ groups: [], total: 0 });
     expect(html).toContain("[review.nothingMatches]");
     expect(html).not.toContain("bd-box");
+  });
+});
+
+describe("the ready-made fronts", () => {
+  test("each is a whole page the server would accept: unique ids, columns that match their layout", () => {
+    for (const theme of LANDING_THEMES) {
+      const bands = theme.bands();
+      const ids = bands.flatMap((b) => [b.id, ...b.cells.flat().map((m) => m.id)]);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const b of bands) expect(b.cells.length).toBe(columnCount(b.columns));
+    }
+  });
+  test("applying one keeps the operator's own words and swaps the look", () => {
+    const minimal = LANDING_THEMES.find((t) => t.id === "minimal")!;
+    const classic = LANDING_THEMES.find((t) => t.id === "classic")!;
+    const made = themed(minimal, { title: "Mine", footer_text: "x", look: "vivid" });
+    expect(made.settings).toEqual({ title: "Mine", footer_text: "x", look: "minimal" });
+    expect(themed(classic, made.settings).settings.look).toBeUndefined();
   });
 });

@@ -1933,25 +1933,33 @@ body > main:has(> .lp) {
 .lp-band.space-normal > .lp-inner { padding-block: clamp(1.75rem, 4cqi, 2.75rem); }
 .lp-band.space-airy > .lp-inner { padding-block: clamp(2.75rem, 8cqi, 5rem); }
 
-/* A band's name, in the house pill: the same letters, border and chip as the
-   pill a section wears, set in the flow above the band rather than on a border
-   the band does not have. */
+/* A section's name: set in the flow above its columns, with a short bar of the accent before it and a hairline
+   running out to the edge, so it reads as a heading and not as a label stuck to the page. */
 .lp-pill {
   display: flex;
-  inline-size: fit-content;
-  margin: 0 0 1.1rem;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-tag);
-  background: var(--panel);
-  box-shadow: var(--shadow-sm);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0 0 1.25rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text-main);
 }
+.lp-pill::before {
+  content: "";
+  flex: none;
+  inline-size: 3px;
+  block-size: 1.15em;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.lp-pill::after {
+  content: "";
+  flex: 1;
+  block-size: 1px;
+  background: linear-gradient(to right, var(--card-border), transparent);
+}
+[dir="rtl"] .lp-pill::after { background: linear-gradient(to left, var(--card-border), transparent); }
 
 .lp-cols {
   display: grid;
@@ -2023,6 +2031,31 @@ body > main:has(> .lp) {
 }
 
 .lp-mod.style-plain { padding: 0; }
+
+/* The looks a page can wear. Each changes how the same sections are dressed, never what is in them. */
+
+/* Minimal: nothing but hairlines. Cards lose their fill and their shadow, section names are small and quiet. */
+.look-minimal .lp-mod.style-card { background: transparent; box-shadow: none; border-radius: var(--radius); }
+.look-minimal .lp-mod.style-soft { background: transparent; border: 1px solid var(--card-border); border-radius: var(--radius); }
+.look-minimal .lp-pill { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
+.look-minimal .lp-pill::before { display: none; }
+.look-minimal .lp-band.bg-soft { background: transparent; }
+
+/* Panel: a working surface. Tighter cards, smaller corners, section names that stay out of the way. */
+.look-panel .lp-pill { font-size: 0.9rem; margin-block-end: 0.9rem; }
+.look-panel .lp-mod.style-card, .look-panel .lp-mod.style-soft { padding: 0.9rem 1rem; border-radius: var(--radius); }
+.look-panel .lp-cols { gap: 0.9rem; }
+
+/* Editorial: section names large and centred between two rules; cards open, divided by a line instead of boxed. */
+.look-editorial .lp-pill { justify-content: center; font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; margin-block-end: 1.6rem; }
+.look-editorial .lp-pill::before { flex: 1; inline-size: auto; block-size: 1px; border-radius: 0; background: linear-gradient(to left, var(--card-border), transparent); }
+.look-editorial .lp-pill::after { background: linear-gradient(to right, var(--card-border), transparent); }
+.look-editorial .lp-mod.style-card { background: transparent; box-shadow: none; border-width: 0 0 1px; border-radius: 0; padding-inline: 0.25rem; }
+
+/* Vivid: the accent leads. A bar on top of every card, bolder section names, and coloured bands. */
+.look-vivid .lp-pill { font-size: 1.15rem; font-weight: 750; }
+.look-vivid .lp-pill::before { inline-size: 5px; border-radius: 3px; }
+.look-vivid .lp-mod.style-card { border-block-start: 3px solid var(--accent); box-shadow: var(--shadow-sm); }
 
 /* A module's name: its mark and its name above what it shows, with a line
    under them — the recipe a widget's header uses. */
@@ -3104,6 +3137,45 @@ body > main:has(> .lpe) {
 
 /* Restoring the default is the one change here that replaces everything, so
    it stands apart at the foot of the page settings. */
+/* The gallery of ready-made fronts: a card each, with a sketch of its sections above its name. */
+.lpe-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.lpe-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.55rem;
+  text-align: start;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.lpe-theme:hover { border-color: var(--accent-line); }
+.lpe-theme.on { border-color: var(--accent); background: var(--accent-wash); }
+.lpe-theme-name { font-size: 0.8rem; font-weight: 650; color: var(--text-main); }
+.lpe-theme-about { font-size: 0.7rem; line-height: 1.35; color: var(--text-dim); }
+.lpe-sketch {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  block-size: 5.2rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--ground);
+  border: 1px solid var(--card-border);
+}
+.lpe-sketch-band { display: flex; flex: 1 1 0; gap: 3px; border-radius: 2px; }
+.lpe-sketch-band.bg-soft { background: color-mix(in srgb, var(--panel) 80%, var(--text-dim) 12%); }
+.lpe-sketch-band.bg-accent { background: var(--accent-wash); }
+.lpe-sketch-col { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.lpe-sketch-col > i { flex: 1; border-radius: 2px; background: color-mix(in srgb, var(--text-dim) 28%, transparent); }
+.lpe-theme.look-vivid .lpe-sketch-col > i { border-block-start: 2px solid var(--accent); }
+.lpe-theme.look-editorial .lpe-sketch-col > i { border-radius: 0; background: transparent; border-block-end: 1px solid var(--text-dim); }
+.lpe-theme.look-minimal .lpe-sketch-col > i { background: transparent; border: 1px solid color-mix(in srgb, var(--text-dim) 40%, transparent); }
+
 .lpe-restore {
   display: grid;
   gap: 0.5rem;

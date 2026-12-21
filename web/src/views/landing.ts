@@ -91,6 +91,7 @@ export interface LandingSettings {
   title?: string;
   description?: string;
   share_image?: string;
+  look?: "" | "minimal" | "panel" | "editorial" | "vivid";
   footer?: LandingLink[];
   footer_text?: string;
   footer_hide_brand?: boolean;
@@ -239,17 +240,20 @@ function kindMark(kind: string): string {
 
 // --- the page ---------------------------------------------------------------
 
+/** The class a page's look puts on it. */
+const lookClass = (page: LandingPage): string => (page.settings?.look ? ` look-${escapeAttr(page.settings.look)}` : "");
+
 /** The whole page: its bands, then its footer. */
 export function landingPage(page: LandingPage, ctx: LandingContext, text: Text): string {
   if (!ctx.editing) {
-    return `<div class="lp">
+    return `<div class="lp${lookClass(page)}">
       ${page.bands.map((b) => band(b, ctx, text)).join("")}
       ${footer(page.settings, ctx, text)}
     </div>`;
   }
   // While editing, a way to add a section sits before every band and after
   // the last one: a new section goes exactly where it was asked for.
-  return `<div class="lp lp-editing">
+  return `<div class="lp lp-editing${lookClass(page)}">
     ${insertBand(0, text)}
     ${page.bands.map((b, i) => band(b, ctx, text) + insertBand(i + 1, text)).join("")}
     ${footer(page.settings, ctx, text)}

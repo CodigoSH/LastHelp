@@ -426,3 +426,15 @@ func TestAListOfReportsTakesItsOwnChoices(t *testing.T) {
 	mustRefuse(t, "a list's choice on a paragraph", other)
 	mustRefuse(t, "an icon on a paragraph", Page{Bands: []Band{{ID: "b", Columns: One, Cells: [][]Module{{{ID: "t", Kind: Text, Icon: "bug"}}}}}})
 }
+
+func TestAPageWearsOnlyALookThatExists(t *testing.T) {
+	page := func(look string) Page {
+		p := Default()
+		p.Settings.Look = look
+		return p
+	}
+	for _, look := range []string{"", LookMinimal, LookPanel, LookEditorial, LookVivid} {
+		mustAccept(t, "wears the look "+look, page(look))
+	}
+	mustRefuse(t, "wears a look nobody wrote", page("neon"))
+}

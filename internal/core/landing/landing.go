@@ -325,6 +325,9 @@ type Settings struct {
 	Description string `json:"description,omitempty"`
 	ShareImage  string `json:"share_image,omitempty"`
 
+	// Look is how the sections are dressed: empty is the classic one.
+	Look string `json:"look,omitempty"`
+
 	// The foot of the page: its links, one line of the operator's words, and
 	// whether it carries the installation's name and mark and the credit.
 	// Everything in it is the operator's to change — the default shows the
@@ -340,6 +343,14 @@ type Page struct {
 	Bands    []Band   `json:"bands"`
 	Settings Settings `json:"settings"`
 }
+
+// The looks of a page, besides the classic one.
+const (
+	LookMinimal   = "minimal"
+	LookPanel     = "panel"
+	LookEditorial = "editorial"
+	LookVivid     = "vivid"
+)
 
 const (
 	maxBands    = 12
@@ -749,6 +760,9 @@ func validateLinks(owner string, links []Link) error {
 }
 
 func (s Settings) validate() error {
+	if !oneOf(s.Look, "", LookMinimal, LookPanel, LookEditorial, LookVivid) {
+		return fmt.Errorf("the page has the look %q", s.Look)
+	}
 	if runes(s.Title) > maxTitle {
 		return fmt.Errorf("the page title is longer than %d characters", maxTitle)
 	}

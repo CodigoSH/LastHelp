@@ -28,6 +28,7 @@ import type {
   LandingPage,
 } from "./views/landing";
 import * as editorViews from "./views/landingEditor";
+import { LANDING_THEMES, themed } from "./views/landingThemes";
 import type { Text } from "./views/templates";
 
 export interface EditorHost {
@@ -954,6 +955,8 @@ export class LandingEditor {
         return this.change(() => delete this.page.settings.share_image);
       case "restore":
         return this.restore();
+      case "theme":
+        return this.applyTheme(button.dataset.theme ?? "");
     }
     if (button.dataset.linkAct) {
       const i = Number(button.dataset.link);
@@ -1014,6 +1017,23 @@ export class LandingEditor {
     if (err instanceof ApiError) this.host.report(err);
     else if (err instanceof TooLarge) this.host.toastError(this.text.t("error.image_too_large"));
     else this.host.toastError(this.text.t("error.not_an_image"));
+  }
+
+  /**
+   * A ready-made front: its sections and its look replace the page's, and the title, the picture and the foot stay.
+   * A change like any other — saved at once, and Ctrl+Z takes it back.
+   */
+  private async applyTheme(id: string): Promise<void> {
+    const theme = LANDING_THEMES.find((t) => t.id === id);
+    if (!theme) return;
+    if (!(await askConfirm(this.text.t(theme.name), this.text.t("landing.themeConfirm")))) return;
+    const next = themed(theme, this.page.settings);
+    this.change(() => {
+      this.page.bands = next.bands;
+      this.page.settings = next.settings;
+    });
+    this.selected = PAGE;
+    this.drawPanel();
   }
 
   /**
