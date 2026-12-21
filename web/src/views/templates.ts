@@ -2112,6 +2112,14 @@ export function adminShell(spec: ShellSpec, text: Text): string {
       <!-- The places to go. A wrapper with no box on a wide screen; on a phone it is the part of the
            band that scrolls, between the picture and sign out, which stay where they are. -->
       <div class="side-band">
+      <!--
+        The way out to what everybody else sees, first and in the accent so it is found: somebody
+        administering this should not have to scroll to the end of the menu to see the pages
+        they are administering, or type the address.
+      -->
+      <a class="side-item side-public" href="/" title="${escapeAttr(text.t("shell.publicSite"))}">
+        ${icons.open()}<span>${escapeHTML(text.t("shell.publicSite"))}</span>
+      </a>
       <nav aria-label="${escapeAttr(text.t("nav.panel"))}">
         ${group(
           text.t("shell.groupWork"),
@@ -2143,14 +2151,6 @@ export function adminShell(spec: ShellSpec, text: Text): string {
             : "",
         )}
       </nav>
-      <!--
-        The way out to what everybody else sees. There was none anywhere in the
-        panel: somebody administering this had no link to the pages they were
-        administering, and the only route was typing the address.
-      -->
-      <a class="side-item side-public" href="/">
-        ${icons.open()}<span>${escapeHTML(text.t("shell.publicSite"))}</span>
-      </a>
       </div>
       <div class="side-foot">
         <!-- Named on the button itself: on a phone only its icon shows. -->

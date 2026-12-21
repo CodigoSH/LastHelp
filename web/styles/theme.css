@@ -3590,19 +3590,28 @@ body.admin-view > main {
     gap: 0.4rem;
   }
 
-  /* In a strip, what separates the way out from the menu is a rule beside it,
-     not above it. Written through .side because the rule for the sidebar
-     comes later in the file and would otherwise keep its top border and its
-     margin here. */
+  /* In a strip the way out is the first thing in it, a button like on the wide screen. Written through .side
+     because the rule for the sidebar comes later in the file and would otherwise keep its bottom margin here. */
   .side .side-public {
     margin: 0;
-    margin-inline-start: 0.4rem;
-    padding-block: 0.5rem;
-    padding-inline-start: 0.9rem;
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--border);
-    border-radius: 0;
+    padding: 6px;
+    flex: none;
     white-space: nowrap;
+    /* The strip scrolls to the page you are on, so the way out stays at its edge with a solid ground
+       under its wash, and the places pass beneath it. */
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background-color: var(--sheet);
+  }
+
+  /* Only its icon fits in the strip without pushing the places out of sight; the words stay for a screen reader. */
+  .side .side-public span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   /* Sign out stays in this corner rather than riding the band with the
@@ -5394,16 +5403,41 @@ body > nav .brand {
   border-color: #b91c1c;
 }
 
-/* The way out to the public side, kept apart from the sections of the panel:
-   it is not one of them, it leaves. */
+/* The way out to the public side, first in the menu and drawn as a button in the accent: it is not one of the
+   sections of the panel, it leaves, and somebody administering a site should see the way to it at once. */
 .side-public {
-  margin-block-start: 1rem;
-  border-block-start: 1px solid var(--border);
-  padding-block-start: 0.9rem;
-  color: var(--text-dim);
+  margin-block-end: 1rem;
+  padding-block: 9px;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(var(--accent-rgb), 0.07));
+  box-shadow: 0 1px 6px rgba(var(--accent-rgb), 0.18);
+  color: var(--text-main);
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-.side-public:hover { color: var(--text-main); }
+/* The icon in its own small rounded square, in the accent at full strength: the one filled thing in the menu. */
+.side-public svg {
+  box-sizing: content-box;
+  flex: none;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.side-public:hover {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.3), rgba(var(--accent-rgb), 0.12));
+  border-color: rgba(var(--accent-rgb), 0.6);
+  box-shadow: 0 3px 12px rgba(var(--accent-rgb), 0.28);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-public:hover { transform: none; }
+}
+
+.side-public:focus-visible { outline: none; box-shadow: var(--ring); }
 
 /* ------------------------------------------------------------------ signing in */
 
