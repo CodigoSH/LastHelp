@@ -2894,7 +2894,6 @@ body > main:has(> .lpe) {
 }
 
 /* A box, not a field: inside a field every input is as wide as the column. */
-.lpe-panel-body .lpe-check input { inline-size: auto; flex: none; margin: 0; }
 
 .lpe-layouts {
   display: grid;
@@ -4160,13 +4159,6 @@ a.bento-card:hover {
   cursor: pointer;
 }
 
-.switch input {
-  inline-size: 1.05rem;
-  block-size: 1.05rem;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
 
 /* The roles somebody holds, one per row with the way to take it back. */
 .grants {
@@ -4727,6 +4719,38 @@ body > nav .brand {
 .timeline .status { font-size: 0.7rem; }
 .timeline .when { color: var(--text-dim); font-size: 0.78rem; }
 
+/* The tick box, for everything that is ticked. An outline while it is off; the accent inside a ring of the surface
+   it sits on while it is on. It is drawn with no tick mark, so it reads the same at any size. --tick is its size and
+   --tick-ring the surface under it. A switch, which turns something on at once, is not one of these. */
+input[type="checkbox"]:not([role="switch"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  flex: none;
+  inline-size: var(--tick, 16px);
+  block-size: var(--tick, 16px);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--text-dim);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  /* In a high-contrast mode its colours are all that tells on from off. */
+  forced-color-adjust: none;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+input[type="checkbox"]:not([role="switch"]):hover:not(:disabled) { border-color: var(--accent); }
+
+input[type="checkbox"]:not([role="switch"]):checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--tick-ring, var(--panel));
+}
+
+input[type="checkbox"]:not([role="switch"]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: default; }
+
 /* Checkboxes in a settings form. They were a row of pills reading "Bug" and
    "Idea", which is the vocabulary of a filter tab rather than of a setting —
    and they broke outright when the public form's cards took the class they
@@ -4751,15 +4775,10 @@ body > nav .brand {
 
 .check:hover { border-color: rgba(var(--accent-rgb), 0.55); }
 
-.check input {
-  inline-size: 1.05rem;
-  block-size: 1.05rem;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
+.check { --tick-ring: var(--canvas); }
 
 .check:has(input:checked) {
+  --tick-ring: color-mix(in srgb, var(--accent) 7%, var(--canvas));
   border-color: rgba(var(--accent-rgb), 0.55);
   background: rgba(var(--accent-rgb), 0.07);
 }
@@ -8925,8 +8944,6 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 .po-opt.is-blocked { opacity: 0.45; }
 .po-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .po .po-check { font-weight: 400; margin: 0; color: var(--text-main); }
-.po-check input { inline-size: 1rem; block-size: 1rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.po-check input:disabled { cursor: default; }
 
 .po-field { margin-block-start: 10px; }
 .po .po-field > label { display: block; margin-block-end: 6px; font-size: 12px; font-weight: 500; color: var(--text-dim); }
