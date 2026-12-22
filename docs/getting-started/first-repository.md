@@ -363,6 +363,11 @@ holds. The arrow keys move the same edge, the section's panel has a **Height**
 field for an exact number of pixels, and a double click on the edge goes back to
 the automatic height. On a phone the section keeps 60 % of the height set.
 
+A module has the same edge, and a **Height** field under **Style**. The height is
+given to its whole row, the modules level with it in the other columns, so they
+stay the same size; in a band of tabs it is given to every tab, and a tile of a
+mosaic is set by itself. It is a least as well: a module with more to show grows.
+
 The bar above the page previews it at the width of a desktop, a tablet or a
 phone. On a large screen the whole page is drawn larger, so it keeps the
 proportions it has on a laptop.

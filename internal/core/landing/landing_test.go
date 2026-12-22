@@ -90,7 +90,7 @@ func TestAPageSurvivesTheRoundTrip(t *testing.T) {
 		Bands: []Band{
 			{ID: "a", Columns: WideNarrow, Name: "News", Background: BackgroundAccent, Width: WidthFull, Spacing: SpacingCompact, Height: 480,
 				Cells: [][]Module{
-					{{ID: "t", Kind: Text, Body: "<p>Hello</p>", Tone: ToneNotice}},
+					{{ID: "t", Kind: Text, Body: "<p>Hello</p>", Tone: ToneNotice, Height: 240}},
 					{{ID: "l", Kind: Links, Name: "Elsewhere", Links: []Link{
 						{Label: "Docs", To: ToURL, URL: "https://docs.example.com"},
 						{Label: "Report", To: ToForm, Scope: "acme/atlas", Button: true},
@@ -159,6 +159,19 @@ func TestABandsChoicesAreShortClosedLists(t *testing.T) {
 	// Counted in characters: a name that fits in Japanese is not refused for
 	// its bytes.
 	mustAccept(t, "names a band at the bound in Japanese", band(func(b *Band) { b.Name = strings.Repeat("ぜ", maxLabel) }))
+}
+
+// TestAModulesHeightIsHeldToTheSameEnds.
+func TestAModulesHeightIsHeldToTheSameEnds(t *testing.T) {
+	tall := func(px int) Page {
+		return Page{Bands: []Band{{ID: "b", Columns: One, Cells: [][]Module{{{ID: "t", Kind: Text, Height: px}}}}}}
+	}
+	mustRefuse(t, "has a module shorter than a line", tall(minHeight-1))
+	mustRefuse(t, "has a module taller than the most", tall(maxHeight+1))
+	mustRefuse(t, "has a module with a height below nothing", tall(-8))
+	for _, px := range []int{0, minHeight, maxHeight} {
+		mustAccept(t, "has a module height the editor can set", tall(px))
+	}
 }
 
 // TestAPageHasBounds.

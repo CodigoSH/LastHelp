@@ -690,6 +690,7 @@
   "landing.height": "高度",
   "landing.heightAuto": "自动",
   "landing.resize": "拖动以更改分区高度",
+  "landing.resizeRow": "拖动以更改行高",
   "landing.spacing": "间距",
   "landing.style": "样式",
   "landing.styleCard": "卡片",

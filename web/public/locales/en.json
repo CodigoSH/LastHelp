@@ -688,6 +688,7 @@
   "landing.height": "Height",
   "landing.heightAuto": "Automatic",
   "landing.resize": "Drag to change the height of the section",
+  "landing.resizeRow": "Drag to change the height of the row",
   "landing.spacing": "Spacing",
   "landing.style": "Style",
   "landing.styleCard": "Card",

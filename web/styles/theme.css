@@ -1959,6 +1959,21 @@ body > main:has(> .lp) {
   .lp-band.set-height > .lp-inner { min-block-size: calc(var(--band) * 0.6); padding-block: 1.25rem; }
 }
 
+/* A row of modules as tall as the operator pulled it: a least, as a section's is. A module that scales its words
+   divides it back, so the row stays level. */
+@container lp (min-width: 45.01rem) { .lp-mod.sized { min-block-size: calc(var(--mod) / var(--own-zoom, 1)); } }
+.lp-mod.sized { box-sizing: border-box; }
+.lp-band.is-measuring .lp-mod { flex: 0 0 auto; align-self: start; min-block-size: 0; }
+.lp-band.is-measuring .lp-col::after { display: none; }
+/* Columns that share their lines take no least height from a module in them. A strut in the column asks for it, and
+   one line near the foot, which nothing fills, is the one that takes it. */
+.lined > .lp-col.sized::after { content: ""; grid-row: 1 / -2; grid-column: 1; block-size: var(--mod); visibility: hidden; }
+.lp-cols.lined:has(> .lp-col.sized) { grid-template-rows: repeat(25, auto) 1fr auto auto; }
+@container lp (max-width: 45rem) {
+  .lp-mod.sized { min-block-size: calc(var(--mod) * 0.6 / var(--own-zoom, 1)); }
+  .lined > .lp-col.sized::after { block-size: calc(var(--mod) * 0.6); }
+}
+
 /* A section's name: set in the flow above its columns, with a short bar of the accent before it and a hairline
    running out to the edge, so it reads as a heading and not as a label stuck to the page. */
 .lp-pill {
@@ -2038,8 +2053,8 @@ body > main:has(> .lp) {
 .lp.d-compact .lp-cols.lined { --under: 0.85rem; row-gap: 0; }
 .lp.d-airy .lp-cols.lined { --under: 1.9rem; row-gap: 0; }
 .lined > .lp-col { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: span 28; gap: 0; margin-block-end: var(--under); }
-.lined > .lp-col > .lp-mod { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: 1 / -2; }
-.lined > .lp-col > .lpe-add { grid-row: -2; margin-block-start: 1.25rem; }
+.lined > .lp-col > .lp-mod { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: 1 / -2; grid-column: 1; }
+.lined > .lp-col > .lpe-add { grid-column: 1; grid-row: -2; margin-block-start: 1.25rem; }
 .lined .lp-mod > .lp-head { grid-row: 1; }
 .lined .lp-mod > .lp-more { grid-row: -2; }
 .lined .lp-mod > .empty { grid-row: 2 / -1; }
@@ -2179,9 +2194,9 @@ body > main:has(> .lp) {
 .lp-mod.mp-compact { padding: 0.65rem 0.8rem; }
 .lp-mod.mp-roomy { padding: 2rem 2.2rem; }
 /* The words scale with the box, whatever size each part of them was given. */
-.lp-mod.mts-small { zoom: 0.88; }
-.lp-mod.mts-large { zoom: 1.12; }
-.lp-mod.mts-xlarge { zoom: 1.28; }
+.lp-mod.mts-small { --own-zoom: 0.88; zoom: 0.88; }
+.lp-mod.mts-large { --own-zoom: 1.12; zoom: 1.12; }
+.lp-mod.mts-xlarge { --own-zoom: 1.28; zoom: 1.28; }
 .lp-mod.mtw-medium, .lp-mod.mtw-medium :is(p, span, li, a, div) { font-weight: 500; }
 .lp-mod.mtw-bold, .lp-mod.mtw-bold :is(p, span, li, a, div) { font-weight: 700; }
 
@@ -3908,7 +3923,7 @@ body > main:has(> .lpe) {
   opacity: 0;
   transition: opacity 0.15s var(--ease);
 }
-.lpe-height:is(:hover, :focus-visible)::before, .is-pulled > .lpe-height::before { opacity: 1; }
+.lpe-height:is(:hover, :focus-visible)::before, :is(.is-pulled, .is-sizing) > .lpe-height::before { opacity: 1; }
 .lpe-height-grip {
   position: absolute;
   inset-inline-end: 1.25rem;
@@ -3926,16 +3941,19 @@ body > main:has(> .lpe) {
   font-variant-numeric: tabular-nums;
 }
 .lpe-height-grip output:empty { display: none; }
+.lpe-canvas .lp-mod { position: relative; }
+.lp-mod > .lpe-height { inset-inline: 1rem; }
+.lp-mod:is(:hover, .is-selected, .is-sizing) > .lpe-height > .lpe-height-grip,
 .lp-band:is(:hover, .is-selected, .is-pulled) > .lpe-height > .lpe-height-grip,
 .lpe-height:focus-visible > .lpe-height-grip { display: inline-flex; }
-.lpe-height:focus-visible > .lpe-height-grip, .is-pulled > .lpe-height > .lpe-height-grip { border-color: var(--accent); }
-.lpe-canvas:has(.is-pulled) { cursor: ns-resize; user-select: none; }
+.lpe-height:focus-visible > .lpe-height-grip, :is(.is-pulled, .is-sizing) > .lpe-height > .lpe-height-grip { border-color: var(--accent); }
+.lpe-canvas:has(.is-pulled, .is-sizing) { cursor: ns-resize; user-select: none; }
 /* The browser holds what is on screen still by scrolling the page; the edge would run ahead of the pointer. */
-:root:has(.is-pulled) { overflow-anchor: none; }
+:root:has(.is-pulled, .is-sizing) { overflow-anchor: none; }
 /* A phone keeps a share of the height set for a wide page, and a section held at the side fills the window: neither is
    where a height is set. */
 @container lp (max-width: 45rem) { .lpe-height { display: none; } }
-.lp-side .lpe-height { display: none; }
+.lp-side .lp-band > .lpe-height { display: none; }
 
 .lpe-insert {
   position: relative;

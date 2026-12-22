@@ -48,6 +48,8 @@ export interface LandingLink {
 }
 
 export interface LandingModule {
+  /** The least the module measures, in pixels, set by hand; a row is as tall as the tallest asked for in it. */
+  height?: number;
   id: string;
   kind: LandingKind;
   name?: string;
@@ -435,6 +437,33 @@ export function bandHeight(px: number | undefined): string {
   return `set-height tall-${px}`;
 }
 
+/**
+ * The modules that share their height with one: those level with it in the other columns. A band of tabs shows one
+ * at a time in the same place, so all of them; a tile of a mosaic is placed by itself.
+ */
+export function rowOf(b: LandingBand, id: string): LandingModule[] {
+  for (const cell of b.cells) {
+    const at = cell.findIndex((m) => m.id === id);
+    if (at < 0) continue;
+    if (b.columns === "tabs") return cell;
+    if (b.columns === "mosaic") return [cell[at]!];
+    return b.cells.flatMap((c) => (c[at] ? [c[at]] : []));
+  }
+  return [];
+}
+
+/** How tall a row was set: the tallest asked for in it, or nothing. */
+export function rowHeight(row: LandingModule[]): number {
+  return row.reduce((most, m) => Math.max(most, m.height ?? 0), 0);
+}
+
+/** The class that makes a module at least as tall as its row was set, with its rule in the adopted sheet. */
+export function moduleHeight(px: number): string {
+  if (!Number.isInteger(px) || px < BAND_HEIGHT.min || px > BAND_HEIGHT.max) return "";
+  setRule("module-height-" + px, `.lp-mod.sized-${px}, .lp-col.sized-${px} { --mod: ${px}px; }`);
+  return `sized sized-${px}`;
+}
+
 /** The designs of a list of reports that are one row under another, which can be told apart line by line. */
 const IN_LINES = new Set(["", "door", "ranked", "timeline", "headlines", "table"]);
 
@@ -471,6 +500,7 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
   // Every module in a band is as tall as the tallest in its row of columns:
   // two lists side by side end on one line rather than one short and one long.
   const selected = ctx.editing && ctx.selected === b.id;
+  const shared = lined(b);
   return `<section class="${classes}${selected ? " is-selected" : ""}" data-band="${escapeAttr(b.id)}"${
     ctx.editing ? ` tabindex="-1"` : ""
   }>
@@ -479,11 +509,11 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
       ${name ? `<h2 class="lp-pill"><span>${escapeHTML(name)}</span></h2>` : ""}
       ${line ? `<p class="lp-pill-line">${escapeHTML(line)}</p>` : ""}
       ${b.columns === "tabs" ? tabs(b, ctx, text) : ""}
-      <div class="lp-cols cols-${escapeAttr(b.columns)}${lined(b) ? " lined" : ""}">
+      <div class="lp-cols cols-${escapeAttr(b.columns)}${shared ? " lined" : ""}">
         ${b.cells
           .map(
-            (cell, i) => `<div class="lp-col" data-column="${i}">
-              ${cell.map((m) => module(m, ctx, text, b.columns === "tabs" && m.id !== shownTab(b, ctx))).join("")}
+            (cell, i) => `<div class="lp-col${shared ? ` ${moduleHeight(rowHeight(rowOf(b, cell[0]!.id)))}` : ""}" data-column="${i}">
+              ${cell.map((m) => module(m, ctx, text, b.columns === "tabs" && m.id !== shownTab(b, ctx), rowHeight(rowOf(b, m.id)))).join("")}
               ${ctx.editing ? addModule(b.id, i, cell.length === 0, text) : ""}
             </div>`,
           )
@@ -491,7 +521,7 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
         ${b.seal && b.columns === "1-1" ? `<span class="lp-seal" aria-hidden="true">${logo(ctx.instance.logo, "small")}</span>` : ""}
       </div>
     </div>
-    ${ctx.editing ? heightHandle(b, text) : ""}
+    ${ctx.editing ? heightHandle(b.height ?? 0, text, "landing.resize") : ""}
   </section>`;
 }
 
@@ -519,7 +549,7 @@ function tabs(b: LandingBand, ctx: LandingContext, text: Text): string {
  * would read as a page that failed to load, and would leave the operator
  * nothing to click to fix it.
  */
-export function module(m: LandingModule, ctx: LandingContext, text: Text, hidden = false): string {
+export function module(m: LandingModule, ctx: LandingContext, text: Text, hidden = false, height = 0): string {
   const inner = moduleBody(m, ctx, text);
   const named = NAMED.has(m.kind) && !m.hide_name && !NAMES_ITSELF.has(m.variant ?? "");
   const head = named
@@ -530,7 +560,7 @@ export function module(m: LandingModule, ctx: LandingContext, text: Text, hidden
     : "";
   const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}${m.variant ? ` var-${escapeAttr(m.variant)}` : ""}${
     m.span ? ` span-${escapeAttr(String(m.span))}` : ""
-  }${m.tall ? " tall" : ""}${m.figure ? " one-figure" : ""}${dressing(m)}`;
+  }${m.tall ? " tall" : ""}${m.figure ? " one-figure" : ""}${dressing(m)}${height ? ` ${moduleHeight(height)}` : ""}`;
   const away = hidden ? " hidden" : "";
   if (!ctx.editing) {
     return `<article class="${frame}" data-module="${escapeAttr(m.id)}"${away}>
@@ -542,6 +572,7 @@ export function module(m: LandingModule, ctx: LandingContext, text: Text, hidden
       data-module="${escapeAttr(m.id)}"${away} tabindex="0" aria-label="${escapeAttr(moduleLabel(m, text))}">
     ${moduleTools(m, text)}
     ${head}${inner}
+    ${heightHandle(height, text, "landing.resizeRow")}
   </article>`;
 }
 
@@ -615,15 +646,15 @@ function bandTools(text: Text): string {
 }
 
 /**
- * The lower edge of a section, which is taken and pulled to make it taller or shorter. A separator, so the arrow
- * keys move it as well.
+ * The lower edge of a section or of a module, which is taken and pulled to make it taller or shorter. A separator,
+ * so the arrow keys move it as well.
  */
-function heightHandle(b: LandingBand, text: Text): string {
-  const label = escapeAttr(text.t("landing.resize"));
+function heightHandle(height: number, text: Text, words: "landing.resize" | "landing.resizeRow"): string {
+  const label = escapeAttr(text.t(words));
   return `<div class="lpe-height" data-height role="separator" aria-orientation="horizontal" tabindex="0"
       aria-label="${label}" title="${label}" aria-valuemin="${BAND_HEIGHT.min}" aria-valuemax="${BAND_HEIGHT.max}"${
-        b.height ? ` aria-valuenow="${b.height}"` : ""
-      }><span class="lpe-height-grip">${icons.resize(13)}<output>${b.height ? escapeHTML(text.number(b.height)) : ""}</output></span></div>`;
+        height ? ` aria-valuenow="${height}"` : ""
+      }><span class="lpe-height-grip">${icons.resize(13)}<output>${height ? escapeHTML(text.number(height)) : ""}</output></span></div>`;
 }
 
 /**

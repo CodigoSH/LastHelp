@@ -690,6 +690,7 @@
   "landing.height": "高さ",
   "landing.heightAuto": "自動",
   "landing.resize": "ドラッグしてセクションの高さを変更",
+  "landing.resizeRow": "ドラッグして行の高さを変更",
   "landing.spacing": "余白",
   "landing.style": "スタイル",
   "landing.styleCard": "カード",

@@ -1,7 +1,7 @@
 // The shapes a page can have, and the designs that are more than the usual rows dressed otherwise.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { BAND_HEIGHT, headingWords, landingPage, module, type LandingContext, type LandingModule, type LandingPage, type LandingReport } from "./landing";
+import { BAND_HEIGHT, headingWords, landingPage, module, rowHeight, rowOf, type LandingContext, type LandingModule, type LandingPage, type LandingReport } from "./landing";
 
 const text = {
   t: (k: string, v?: Record<string, string>) => (v ? `[${k} ${Object.values(v).join(" ")}]` : `[${k}]`),
@@ -149,4 +149,14 @@ describe("the newer designs", () => {
 test("a theme's heading says its own words, and any other says the installation's name", () => {
   expect(headingWords({ id: "heading-deck" }, { name: "Acme" }, text).title).toContain("landing.sayDeck");
   expect(headingWords({ id: "heading" }, { name: "Acme" }, text)).toEqual({ title: "Acme", subtitle: "[app.tagline]" });
+});
+
+test("a module is as tall as the tallest asked for in its row", () => {
+  const cell = (...ids: Array<[string, number?]>) => ids.map(([id, height]) => ({ id, kind: "text" as const, height }));
+  const two = { id: "b", columns: "1-1" as const, cells: [cell(["a", 320], ["c"]), cell(["d"], ["e", 200])] };
+  expect(rowOf(two, "d").map((m) => m.id)).toEqual(["a", "d"]);
+  expect(rowHeight(rowOf(two, "d"))).toBe(320);
+  expect(rowHeight(rowOf(two, "c"))).toBe(200);
+  expect(rowOf({ ...two, columns: "mosaic", cells: [two.cells[0]!] }, "c").map((m) => m.id)).toEqual(["c"]);
+  expect(rowOf({ ...two, columns: "tabs", cells: [two.cells[0]!] }, "c").map((m) => m.id)).toEqual(["a", "c"]);
 });

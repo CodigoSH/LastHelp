@@ -126,7 +126,7 @@ export interface PanelContext {
 export function panel(
   chosen:
     | { band: LandingBand }
-    | { module: LandingModule; layout?: string }
+    | { module: LandingModule; layout?: string; height?: number }
     | { page: LandingSettings }
     | { footer: LandingSettings }
     | null,
@@ -142,7 +142,7 @@ export function panel(
   if ("page" in chosen) return pagePanel(chosen.page, ctx, text);
   if ("footer" in chosen) return footerPanel(chosen.footer, ctx, text);
   if ("band" in chosen) return bandPanel(chosen.band, ctx, text);
-  return modulePanel(chosen.module, chosen.layout ?? "", ctx, text);
+  return modulePanel(chosen.module, chosen.layout ?? "", chosen.height ?? 0, ctx, text);
 }
 
 /** The head of the panel, which stays in sight with its tabs while what is under them scrolls. */
@@ -541,12 +541,7 @@ function bandPanel(b: LandingBand, ctx: PanelContext, text: Text): string {
           ["airy", text.t("landing.spaceAiry")],
           ["screen", text.t("landing.spaceScreen")],
         ], text.t("landing.spacing")) +
-          row(
-            text.t("landing.height"),
-            `<input id="${fieldID("band.height")}" class="lpe-count" type="number" inputmode="numeric" min="${BAND_HEIGHT.min}" max="${BAND_HEIGHT.max}" step="${BAND_HEIGHT.step}"
-              data-bind="band.height" value="${b.height ?? ""}" placeholder="${escapeAttr(text.t("landing.heightAuto"))}" />`,
-            fieldID("band.height"),
-          ) +
+          heightRow("band.height", b.height ?? 0, text) +
           choice("band.width", b.width ?? "", [
             ["", text.t("landing.widthPage")],
             ["full", text.t("landing.widthFull")],
@@ -588,15 +583,25 @@ export function kindIcon(kind: LandingKind, size = 16): string {
   return KIND_ICONS[kind](size);
 }
 
+/** The field for a height set by hand, of a band or of a row of modules; empty is automatic. */
+function heightRow(bind: string, height: number, text: Text): string {
+  return row(
+    text.t("landing.height"),
+    `<input id="${fieldID(bind)}" class="lpe-count" type="number" inputmode="numeric" min="${BAND_HEIGHT.min}" max="${BAND_HEIGHT.max}" step="${BAND_HEIGHT.step}"
+      data-bind="${bind}" value="${height || ""}" placeholder="${escapeAttr(text.t("landing.heightAuto"))}" />`,
+    fieldID(bind),
+  );
+}
+
 // --- a module ---
 
 const NAMED = new Set<LandingKind>(["boards", "reports", "roadmap", "statistics", "links", "calendar"]);
 
-function modulePanel(m: LandingModule, layout: string, ctx: PanelContext, text: Text): string {
+function modulePanel(m: LandingModule, layout: string, height: number, ctx: PanelContext, text: Text): string {
   const fields: Partial<Record<PanelTab, string>> = {
     content: contentFields(m, ctx, text),
     design: designFields(m, ctx, text, layout),
-    style: styleFields(m, ctx, text),
+    style: styleFields(m, ctx, text) + box(ctx, "style-height", text.t("landing.height"), heightRow("height", height, text)),
   };
   const tabs = (
     [

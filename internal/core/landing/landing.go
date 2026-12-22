@@ -358,6 +358,10 @@ type Module struct {
 	// Figure is which one number a statistics module shows; empty is the usual three.
 	Figure string `json:"figure,omitempty"`
 
+	// Height is the least the module measures, in pixels, when the operator set it by hand: the same as a band's.
+	// The editor gives it to every module of a row, and the page draws a row as tall as the tallest asked for.
+	Height int `json:"height,omitempty"`
+
 	// Links is a links module's, and the buttons under a heading.
 	Links []Link `json:"links,omitempty"`
 
@@ -514,7 +518,7 @@ const (
 	// when it reads them.
 	maxRows = 20
 
-	// minHeight and maxHeight are how short and how tall a band can be set, in pixels: from a line of words to about
+	// minHeight and maxHeight are how short and how tall a band or a module can be set, in pixels: from a line of words to about
 	// two windows. The editor holds the same two.
 	minHeight = 40
 	maxHeight = 2000
@@ -774,6 +778,9 @@ func (m Module) validate() error {
 
 	if !oneOf(m.Style, "", StyleSoft, StylePlain, StyleSolid) {
 		return fmt.Errorf("module %q has the style %q", m.ID, m.Style)
+	}
+	if m.Height != 0 && (m.Height < minHeight || m.Height > maxHeight) {
+		return fmt.Errorf("module %q is %d pixels tall", m.ID, m.Height)
 	}
 	if (m.Name != "" || m.HideName || m.About != "") && !m.Kind.named() {
 		return fmt.Errorf("module %q is given a name it does not draw", m.ID)
