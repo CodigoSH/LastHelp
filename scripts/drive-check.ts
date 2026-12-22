@@ -3169,7 +3169,7 @@ async function main() {
   `);
   check(
     "the order's menu opens inside the window, whichever side it hangs from and whichever way the language is written, with every option in view",
-    ["ltr", "rtl"].every((d) => menuDeOrden[d].abierto === true && menuDeOrden[d].left >= 0 && menuDeOrden[d].right <= menuDeOrden.ancho && menuDeOrden[d].opciones === 3 && menuDeOrden[d].cortadas === 0),
+    ["ltr", "rtl"].every((d) => menuDeOrden[d].abierto === true && menuDeOrden[d].left >= 0 && menuDeOrden[d].right <= menuDeOrden.ancho && menuDeOrden[d].opciones === 4 && menuDeOrden[d].cortadas === 0),
     JSON.stringify(menuDeOrden),
   );
   await evaluate(`
