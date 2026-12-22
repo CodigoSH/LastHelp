@@ -197,3 +197,29 @@ func ruleBody(css string, line int) string {
 	body, _, _ := strings.Cut(rest, "}")
 	return body
 }
+
+// TestNothingToPressIsInMonospace: that face is for labels in capitals, for
+// figures and for what is copied as it is written, an address or a code. What is
+// read as words, and first of all what is pressed, wears the page's own.
+//
+// A button in capitals is a label, so it is let through.
+func TestNothingToPressIsInMonospace(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join(repoRoot(t), "web/styles/theme.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(source), "")
+	pressed := 0
+	for _, rule := range regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(css, -1) {
+		if !strings.Contains(rule[2], "cursor: pointer") {
+			continue
+		}
+		pressed++
+		if strings.Contains(rule[2], "--font-mono") && !strings.Contains(rule[2], "text-transform: uppercase") {
+			t.Errorf("%s is pressed and is set in monospace", strings.TrimSpace(rule[1]))
+		}
+	}
+	if pressed < 20 {
+		t.Fatalf("only %d rules to press were found; this test is reading the wrong thing", pressed)
+	}
+}
