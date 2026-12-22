@@ -7305,8 +7305,7 @@ form.merge { grid-template-columns: minmax(0, 1fr); }
 
 .ov-kpi-sub span { display: inline-flex; align-items: center; gap: 4px; }
 
-/* On a repository's card, and on the reports tile, the two counts sit together at the end of the line, not one at each edge. */
-.ov-unit .ov-kpi-sub,
+/* On the reports tile the two counts sit together at the end of the line, not one at each edge. */
 .ov-kpi[data-ov="reports"] .ov-kpi-sub { justify-content: flex-end; column-gap: 14px; }
 
 /* "See more" sits at the foot of its tile, at the end, beside the chevron it points with. */
@@ -7329,10 +7328,15 @@ button.ov-more { padding: 0; border: 0; background: none; cursor: pointer; }
 /* ---- the chart and the boxes */
 
 .ov-grid { display: grid; gap: 12px; margin-block-start: 12px; }
-.ov-main { grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); }
-.ov-two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: 4px; }
+.ov-main { grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); margin-block-start: 24px; }
+.ov-two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: 26px; }
 .ov-three { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-block-start: 4px; }
-.ov-four { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); margin-block-start: 4px; }
+/* How the reports are spread: three lists side by side on one sheet. */
+.ov-shares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block-end: 8px; }
+.ov-share { min-inline-size: 0; }
+.ov-share + .ov-share { border-inline-start: 1px solid var(--card-border); }
+.ov-share h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0; padding: 10px 16px 4px; font-size: 13px; line-height: 1.5; font-weight: 650; }
+.ov-share-n { font: 600 12px/1.5 var(--font-mono); color: var(--text-dim); }
 
 .ov-chart { padding: 14px 16px 10px; }
 .ov-chart-head {
@@ -7439,16 +7443,20 @@ button.ov-more { padding: 0; border: 0; background: none; cursor: pointer; }
 .chart-tip .tip-row b { margin-inline-start: auto; padding-inline-start: 12px; font-variant-numeric: tabular-nums; }
 .chart-tip .tip-row.total { margin-block-start: 3px; padding-block-start: 3px; border-block-start: 1px solid var(--card-border); }
 .chart-tip .ov-key { inline-size: 8px; block-size: 8px; margin: 0; border-radius: 50%; }
-/* The house box: its name is a pill sitting on the border. */
+/* The house box: one sheet, its name a pill sitting on its edge. What it holds is
+   lines on that sheet, never cards inside a frame. */
 .ov-box {
   position: relative;
-  margin-block-start: 22px;
-  padding: 22px 14px 14px;
+  min-inline-size: 0;
+  margin-block-start: 26px;
+  padding-block-start: 14px;
   border: 1px solid var(--card-border);
   border-radius: 8px;
+  background: var(--sheet);
+  box-shadow: var(--card-shadow);
 }
 
-.ov-main > .ov-box { margin-block-start: 22px; }
+.ov-grid > .ov-box { display: flex; flex-direction: column; margin-block-start: 0; }
 
 .ov-pill {
   position: absolute;
@@ -7491,7 +7499,8 @@ button.ov-more { padding: 0; border: 0; background: none; cursor: pointer; }
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
+  min-block-size: 52px;
+  padding: 8px 16px;
   border-block-start: 1px solid var(--card-border);
   color: inherit;
   text-decoration: none;
@@ -7512,7 +7521,9 @@ a.ov-row:hover { background: var(--surface-dim); }
 /* A meter is the colour of what it counts, flat and never the accent. */
 .ov-body .bar-track { block-size: 5px; }
 .ov-body .bar-fill { background: var(--hue, var(--hue-done)); min-inline-size: 5px; }
-.ov-row-main small { display: block; margin-block-start: 3px; }
+.ov-row-r .status { font-size: 11px; }
+.ov-when { min-inline-size: 28px; text-align: end; }
+.ov-share .ov-row { min-block-size: 40px; border: 0; }
 
 /* What needs somebody: one line each, the colour of how late it is, the whole line a way in. */
 .ov-needs { display: grid; gap: 6px; }
@@ -7533,6 +7544,13 @@ a.ov-row:hover { background: var(--surface-dim); }
 .ov-need.bad { border-color: rgba(var(--danger-rgb), 0.45); }
 .ov-need.warn { border-color: rgba(var(--warning-rgb), 0.45); }
 .ov-need:hover { border-color: rgba(var(--accent-rgb), 0.35); }
+/* On the overview they are lines of one sheet: only the mark says how pressing each one is. */
+.ov-box .ov-needs { gap: 0; }
+.ov-box .ov-need { padding: 14px 16px; border-width: 1px 0 0; border-color: var(--card-border); border-radius: 0; background: none; transition: background 0.12s; }
+.ov-box .ov-need:first-child { border-block-start: 0; }
+.ov-box .ov-need:hover { background: var(--surface-dim); }
+.ov-box .ov-need.bad .ov-need-mark { color: var(--danger-color); border-color: rgba(var(--danger-rgb), 0.4); background: rgba(var(--danger-rgb), 0.08); }
+.ov-box .ov-need.warn .ov-need-mark { color: var(--warning-color); border-color: rgba(var(--warning-rgb), 0.4); background: rgba(var(--warning-rgb), 0.08); }
 
 .ov-need-mark {
   display: grid;
@@ -7733,7 +7751,7 @@ a.ov-row:hover { background: var(--surface-dim); }
 }
 .ov-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
 .ov-sub { margin: 4px 0 -4px; font: 700 10px/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
-.ov-box-foot { display: flex; justify-content: flex-end; margin-block-start: 10px; }
+.ov-box-foot { display: flex; justify-content: flex-end; margin-block-start: auto; padding: 10px 16px; border-block-start: 1px solid var(--card-border); }
 
 /* A table of lines, drawn as one grid so that columns sized to their content line up from the head to the last line. A column of words somebody translated is as wide as its longest word in any language; only the title, which somebody wrote, gives way. */
 .ov-tbl { display: grid; grid-template-columns: var(--cols); overflow: hidden; border: 1px solid var(--card-border); border-radius: 8px; background: var(--sheet); }
@@ -7773,30 +7791,122 @@ a.ov-row:hover { background: var(--surface-dim); }
   color: var(--text-main);
 }
 
-/* ---- one tile per repository */
+/* ---- a project is a row, on the overview and on the pages of its organisation */
 
-.ov-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 320px)); gap: 10px; }
+.projects { container-type: inline-size; display: grid; margin: 0; padding: 0; list-style: none; }
+.projects > li { display: flex; align-items: center; min-inline-size: 0; }
+.projects > * { border-block-start: 1px solid var(--card-border); }
+.projects > :first-child { border-block-start: 0; }
 
-.ov-unit {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
+.project {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 64px minmax(118px, max-content) 16px;
+  align-items: center;
+  gap: 8px 12px;
+  flex: 1;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 58px;
+  padding: 9px 16px;
+  background: none;
   color: inherit;
+  font: inherit;
+  text-align: start;
   text-decoration: none;
-  transition: border-color 0.15s;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+button.project { border-width: 1px 0 0; border-radius: 0; }
+button.project:first-child { border-width: 0; }
+.project:hover { background: var(--surface-dim); }
+.project.marked { grid-template-columns: 28px minmax(0, 1fr) 64px 64px minmax(118px, max-content) 16px; }
+.project .si-mark { inline-size: 28px; block-size: 28px; }
+
+.project-name { min-inline-size: 0; }
+.project-name b, .org-sheet-name b { display: block; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+/* An address keeps its leading slash in front where the page reads right to left. */
+.project-name small, .org-sheet-name small, .panel-head-card .mono-tag { unicode-bidi: plaintext; }
+.project-name small, .org-sheet-name small { font: 500 11.5px/1.5 var(--font-mono); color: var(--text-dim); overflow-wrap: anywhere; }
+.project-name .mono-tag { margin-inline-start: 8px; }
+.project-n { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
+.project-n .icon { flex: none; color: var(--text-dim); }
+/* The number's name, where there is room to read it; its icon carries it everywhere else. */
+.project-w { display: none; font: 500 12px/1.2 var(--font); color: var(--text-dim); }
+.project-wait { display: flex; align-items: center; justify-self: end; }
+.project-calm { font-size: 12px; color: var(--text-dim); }
+.project-go { display: grid; color: var(--text-dim); }
+.project-go .icon { transform: scaleX(var(--rtl-flip)); }
+.project-acts { display: flex; flex: none; gap: 2px; padding-inline-end: 8px; }
+/* The row's buttons take the place of the chevron. */
+.projects > li:has(> .project-acts) > .project { grid-template-columns: minmax(0, 1fr) 64px 64px minmax(118px, max-content); padding-inline-end: 8px; }
+.projects > li:has(> .project-acts) > .project.marked { grid-template-columns: 28px minmax(0, 1fr) 64px 64px minmax(118px, max-content); }
+
+@container (min-width: 860px) {
+  .project { grid-template-columns: minmax(0, 1fr) 200px 200px minmax(130px, max-content) 16px; }
+  .project.marked { grid-template-columns: 28px minmax(0, 1fr) 200px 200px minmax(130px, max-content) 16px; }
+  .project-w { display: inline; }
+}
+/* Narrow, the name takes a line and its numbers the next. */
+@container (max-width: 480px) {
+  .project,
+  .project.marked,
+  .projects > li:has(> .project-acts) > .project,
+  .projects > li:has(> .project-acts) > .project.marked { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 14px; }
+  .project .si-mark { display: none; }
+  .project-name { grid-column: 1 / 4; }
+  .projects > li:has(> .project-acts) .project-name { grid-column: 1 / -1; }
+  .project-go { grid-column: 4; grid-row: 1; }
+  .project-wait { grid-column: 3 / 5; grid-row: 2; }
 }
 
-.ov-unit:hover { border-color: rgba(var(--accent-rgb), 0.3); }
-button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: pointer; }
-.ov-unit-head { display: flex; align-items: center; gap: 9px; min-inline-size: 0; }
-.ov-unit-head b { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
-.ov-unit-head .ov-chip { margin-inline-start: auto; }
-.ov-unit-org { font: 500 10.5px/1 var(--font-mono); color: var(--text-dim); }
+/* ---- the organisations, each a sheet with its projects */
+
+.organizations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); align-items: start; gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
+.org-sheet { min-inline-size: 0; border: 1px solid var(--card-border); border-radius: 8px; background: var(--sheet); box-shadow: var(--card-shadow); }
+.org-sheet-head { display: flex; align-items: center; gap: 12px; padding-block: 12px; padding-inline-start: 16px; border-block-end: 1px solid var(--card-border); }
+.org-sheet-mark { flex: none; inline-size: 36px; block-size: 36px; font-size: 15px; }
+.org-sheet-name { flex: 1; min-inline-size: 0; color: inherit; text-decoration: none; }
+.org-sheet-name b { font-size: 16px; font-weight: 650; }
+.org-sheet-name:hover b { color: var(--accent-alt); }
+.org-sheet-tags { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+@media (max-width: 560px) {
+  .org-sheet-head { flex-wrap: wrap; }
+  .org-sheet-tags { order: 3; inline-size: 100%; justify-content: flex-start; }
+  .ov-head > .button { margin-inline-start: auto; }
+}
+
+/* ---- one organisation: the work and its settings, with who is in it beside them */
+
+.settings.org-page { max-inline-size: 1240px; }
+.admin-main .org-page > .panel-head-card { padding: 0; border: 0; background: none; }
+.org-page .card-top { justify-content: flex-end; }
+.card-sum { margin-inline-end: auto; font-size: 13px; color: var(--text-dim); }
+.admin-main .org-page .settings-card:has(> .projects) { padding-inline: 0; padding-block-end: 0; }
+.org-page .settings-card:has(> .projects) > .card-top { margin: 0; padding: 0 20px 12px; }
+.org-page .projects > :first-child { border-block-start: 1px solid var(--card-border); }
+.org-page .project { padding-inline-start: 20px; }
+.org-page .project-acts { padding-inline-end: 12px; }
+.org-side { display: grid; align-content: start; min-inline-size: 0; }
+.org-side .settings-list { gap: 0; margin-inline: -20px; margin-block-end: -16px; }
+.org-side .settings-item { padding-inline: 20px; border-width: 1px 0 0; border-radius: 0; background: none; }
+.org-side .settings-item:hover { border-color: var(--border); }
+@media (min-width: 1181px) {
+  /* The last row takes what a long team needs, so it never opens gaps between the cards. */
+  .settings.org-page.has-team { grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: repeat(5, auto) 1fr; column-gap: 20px; }
+  .org-page.has-team > * { grid-column: 1; }
+  .org-page.has-team > .panel-head-card { grid-column: 1 / -1; }
+  .org-page.has-team > .org-side { grid-column: 2; grid-row: 2 / 7; }
+}
 
 @media (max-width: 1100px) {
   .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ov-main, .ov-two { grid-template-columns: minmax(0, 1fr); }
+  .ov-main, .ov-two { grid-template-columns: minmax(0, 1fr); row-gap: 26px; }
+}
+
+@media (max-width: 760px) {
+  .ov-shares { grid-template-columns: minmax(0, 1fr); }
+  .ov-share + .ov-share { margin-block-start: 8px; border-inline-start: 0; border-block-start: 1px solid var(--card-border); }
+  .ov-two .ov-row-main b { white-space: normal; overflow-wrap: anywhere; }
 }
 
 @media (max-width: 560px) {
@@ -9315,17 +9425,6 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .si-sub { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
 .si-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-start: auto; }
 .si-actions { display: flex; gap: 4px; flex: none; }
-/* The kinds a project takes, beside its address: part of what it is, not a count. */
-.si-sub-marks { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 10px; vertical-align: -2px; }
-/* A project's row: what waits as a small amber pill, and a hairline before the buttons, so the
-   state and the actions read as two groups. */
-.settings-list.repositories .state-mark.hold {
-  padding: 2px 9px;
-  border-radius: var(--radius-tag);
-  background: color-mix(in srgb, var(--hue-hold) 14%, transparent);
-}
-.settings-list.repositories .si-actions { padding-inline-start: 10px; margin-inline-start: 4px; border-inline-start: 1px solid var(--border); }
-
 /* A small monospaced tag: a role, a slug, a state. */
 .mono-tag {
   display: inline-block;

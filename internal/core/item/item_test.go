@@ -484,6 +484,46 @@ func TestListingSeveralBoardsStillHidesWhatIsWaiting(t *testing.T) {
 	}
 }
 
+// TestALoadIsWhatWaitsAndWhatIsStillOpen: the numbers beside a project in the
+// panel. What was finished or turned down is not work left, and what nobody has
+// reviewed is waiting, not open.
+func TestALoadIsWhatWaitsAndWhatIsStillOpen(t *testing.T) {
+	s := store(t)
+	report(t, s, Bug, "waiting", "")
+	add := func(kind Kind, title string, state Moderation, status Status) {
+		t.Helper()
+		it, _, err := s.Create(New{RepoID: 1, Kind: kind, Title: title}, state, epoch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status != StatusNew {
+			if err := s.SetStatus(it.ID, status, epoch); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	add(Bug, "seen", Published, StatusNew)
+	add(Bug, "taken on", Published, StatusConfirmed)
+	add(Bug, "fixed", Published, StatusClosed)
+	add(Idea, "planned", Published, StatusPlanned)
+	add(Idea, "shipped", Published, StatusDone)
+	add(Idea, "no", Published, StatusDeclined)
+
+	loads, err := s.Loads([]int64{1, 99})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Load{Pending: 1, Bugs: 2, Ideas: 1}); loads[1] != want {
+		t.Errorf("the load is %+v, want %+v", loads[1], want)
+	}
+	if loads[99] != (Load{}) {
+		t.Errorf("a repository with nothing in it has a load: %+v", loads[99])
+	}
+	if none, err := s.Loads(nil); err != nil || len(none) != 0 {
+		t.Errorf("no repositories gave %v, %v", none, err)
+	}
+}
+
 // TestCountsGroupWhatTheListingWouldShow.
 //
 // The numbers on the tabs come from here rather than from counting the rows on

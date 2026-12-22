@@ -55,17 +55,19 @@ Greenwich counts towards the next day.
 
 ## Projects and the rest
 
-- **Projects** — a tile for each, with what waits in it. Press it for its
-  figures, the forge of its organization and how many reports are linked to an
+- **Projects** — a row for each, with its problems, its ideas and what waits in
+  it. Press it for its figures, the forge of its organization and how many reports are linked to an
   issue, what its team is told through (the kind of channel, never its address
   or its token), and how far its ideas and its problems have got.
 - **Recent reports** and **Most voted** — the newest six, and the five most
   wanted ideas; the dialog of the second shows twenty.
-- **Ideas by status** and **Problems by status** — kept apart, because they do not
-  share a vocabulary: *fixed* is not what an idea becomes and *planned* is not
-  what a problem does. Each reads in the order the work moves.
-- **By moderation** and **This server** — the latter, organizations and users,
-  only for the administrator.
+- **Breakdown** — three lists on one sheet. **Ideas by status** and **Problems
+  by status** are kept apart, because they do not share a vocabulary: *fixed* is
+  not what an idea becomes and *planned* is not what a problem does. Each reads
+  in the order the work moves. **By moderation** is the third.
+
+How many organizations and users there are is at the head of the page, only for
+the administrator.
 
 ## Reports nobody answered
 

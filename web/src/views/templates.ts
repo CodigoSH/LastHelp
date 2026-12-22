@@ -2375,15 +2375,81 @@ function acceptsMarks(repo: { accepts_bugs: boolean; accepts_ideas: boolean }, t
   return (repo.accepts_bugs ? mark("bug") : "") + (repo.accepts_ideas ? mark("idea") : "");
 }
 
+/** How many of one kind a project has, and what that number is called. */
+interface ProjectCount {
+  label: string;
+  count: number;
+  attrs: string;
+}
+
 /**
- * What is waiting somewhere, as the review icon and its number — the mark the
- * bar already uses for the same thing — rather than a word and a number. Named
- * in full for whoever cannot see it.
+ * What a project's row says, wherever it is listed: its name over where it is,
+ * how much of each kind it has, and what waits for the team. A kind the project
+ * does not take and has nothing of is left out, with its place kept, so the
+ * columns still line up.
  */
-function waitingMark(count: number, text: Text): string {
-  const label = text.t("shell.waitingCount", { count: text.number(count) });
-  return `<span class="state-mark hold" role="img" data-pending="${count}"
-    title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}">${icons.queue(14)}<b>${escapeHTML(text.number(count))}</b></span>`;
+function projectCells(
+  p: { name: string; sub: string; mark?: string; tags?: string; pending: number; bugs: ProjectCount | null; ideas: ProjectCount | null },
+  text: Text,
+): string {
+  const count = (icon: string, c: ProjectCount | null) =>
+    c === null
+      ? `<span class="project-n"></span>`
+      : `<span class="project-n" role="img" ${c.attrs} title="${escapeAttr(c.label)}" aria-label="${escapeAttr(c.label)}: ${escapeAttr(text.number(c.count))}">${icon}<span class="project-w">${escapeHTML(c.label)}:</span> ${escapeHTML(text.number(c.count))}</span>`;
+  return `${p.mark ?? ""}<span class="project-name"><b>${escapeHTML(p.name)}</b><small>${escapeHTML(p.sub)}</small>${p.tags ?? ""}</span>
+    ${count(icons.bug(13), p.bugs)}${count(icons.idea(13), p.ideas)}
+    <span class="project-wait">${
+      p.pending > 0
+        ? `<span class="ov-chip warn" data-pending="${p.pending}">${escapeHTML(text.t("panel.queue"))}: ${escapeHTML(text.number(p.pending))}</span>`
+        : `<span class="project-calm">${escapeHTML(text.t("overview.nothingPending"))}</span>`
+    }</span>`;
+}
+
+/** A project as the panel's pages about organisations receive it. */
+export interface ProjectRow {
+  slug: string;
+  name: string;
+  accepts_bugs: boolean;
+  accepts_ideas: boolean;
+  icon?: string;
+  private?: boolean;
+  /** What waits for the team, and what is published and still open. */
+  pending: number;
+  open_bugs: number;
+  open_ideas: number;
+}
+
+/** The projects of one organisation as rows: each opens its page, and what can be done to it is beside it. */
+function projectRows(org: string, projects: ProjectRow[], text: Text, actions?: (p: ProjectRow) => string): string {
+  // One project with a picture gives every row its place for one, or the names would not line up.
+  const marked = projects.some((p) => p.icon);
+  const open = (takes: boolean, count: number, kind: string, key: string): ProjectCount | null =>
+    takes || count > 0 ? { label: text.t(key), count, attrs: takes ? `data-accepts="${kind}"` : "" } : null;
+  return projects
+    .map((p) => {
+      const cells = projectCells(
+        {
+          name: p.name,
+          sub: `/${org}/${p.slug}`,
+          mark: marked ? markOf(p.name, p.icon, "si-mark repo-si-mark") : "",
+          tags: p.private ? privateMark(text) : "",
+          pending: p.pending,
+          bugs: open(p.accepts_bugs, p.open_bugs, "bug", "org.openBugs"),
+          ideas: open(p.accepts_ideas, p.open_ideas, "idea", "org.openIdeas"),
+        },
+        text,
+      );
+      const cls = `project${marked ? " marked" : ""}`;
+      return `<li data-repo="${escapeAttr(p.slug)}"><a class="${cls}" href="/panel/${escapeAttr(org)}/repos/${escapeAttr(p.slug)}">${cells}${
+        actions ? "" : `<span class="project-go">${icons.chevron(14)}</span>`
+      }</a>${actions ? `<span class="project-acts">${actions(p)}</span>` : ""}</li>`;
+    })
+    .join("");
+}
+
+/** The way to a public page, as an icon. A link, so it can open in a tab of its own. */
+function publicLink(href: string, text: Text): string {
+  return `<a class="icon-button" href="${escapeAttr(href)}" title="${escapeAttr(text.t("shell.publicBoard"))}" aria-label="${escapeAttr(text.t("shell.publicBoard"))}">${icons.open(16)}</a>`;
 }
 
 /** The ranges the chart can go back, in days. The server answers these and no others. */
@@ -2591,8 +2657,8 @@ export function overviewScreen(
   const nothing = `<p class="ov-empty">${label("overview.nothingYet")}</p>`;
 
   /** A line in a list: a mark, a name, and what to say about it on the right. */
-  const row = (href: string | null, lead: string, title: string, small: string, right: string) => {
-    const inner = `${lead}<span class="ov-row-main"><b>${title}</b>${small ? `<small>${small}</small>` : ""}</span><span class="ov-row-r">${right}</span>`;
+  const row = (href: string | null, lead: string, title: string, right: string) => {
+    const inner = `${lead}<span class="ov-row-main"><b>${title}</b></span><span class="ov-row-r">${right}</span>`;
     const cls = lead ? "ov-row" : "ov-row bare";
     return href
       ? `<a class="${cls}" href="${escapeAttr(href)}">${inner}</a>`
@@ -2673,14 +2739,13 @@ export function overviewScreen(
     text.t("overview.recent"),
     (data.recent ?? []).length === 0
       ? nothing
-      : `<div class="ov-card ov-rows">${data.recent
+      : `<div class="ov-rows">${data.recent
           .map((b) =>
             row(
               `/i/${b.public_id}`,
               kindMark(b.kind),
               escapeHTML(b.title),
-              stateChip(b, text),
-              escapeHTML(text.age(Math.max(0, now - b.created_at))),
+              `${stateChip(b, text)}<span class="ov-when">${escapeHTML(text.age(Math.max(0, now - b.created_at)))}</span>`,
             ),
           )
           .join("")}</div>`,
@@ -2694,17 +2759,18 @@ export function overviewScreen(
     text.t("portal.boards"),
     (data.boards ?? []).length === 0
       ? nothing
-      : `<div class="ov-units">${data.boards
+      : `<div class="projects">${data.boards
           .map(
-            (b) => `<button type="button" class="ov-card ov-unit" data-ov-open="repo" data-board="${escapeAttr(`${b.org}/${b.repo}`)}">
-              <span class="ov-unit-head"><span class="ov-dot${b.pending > 0 ? " warn" : " ok"}"></span>
-                <b>${escapeHTML(b.name)}</b>
-                <span class="ov-chip${b.pending > 0 ? " warn" : ""}">${
-                  b.pending > 0 ? `${label("panel.queue")}: ${number(b.pending)}` : label("overview.nothingPending")
-                }</span></span>
-              <span class="ov-unit-org">${escapeHTML(b.organization)}</span>
-              <span class="ov-kpi-sub"><span data-ov-bugs title="${label("overview.bugs")}" aria-label="${label("overview.bugs")}: ${number(b.bugs)}">${icons.bug(12)} ${number(b.bugs)}</span><span data-ov-ideas title="${label("overview.ideas")}" aria-label="${label("overview.ideas")}: ${number(b.ideas)}">${icons.idea(12)} ${number(b.ideas)}</span></span>
-            </button>`,
+            (b) => `<button type="button" class="project" data-ov-open="repo" data-board="${escapeAttr(`${b.org}/${b.repo}`)}">${projectCells(
+              {
+                name: b.name,
+                sub: b.organization,
+                pending: b.pending,
+                bugs: { label: text.t("overview.bugs"), count: b.bugs, attrs: "data-ov-bugs" },
+                ideas: { label: text.t("overview.ideas"), count: b.ideas, attrs: "data-ov-ideas" },
+              },
+              text,
+            )}<span class="project-go">${icons.chevron(14)}</span></button>`,
           )
           .join("")}</div>`,
     number(data.repositories),
@@ -2715,13 +2781,12 @@ export function overviewScreen(
     text.t("board.sortVotes"),
     (data.top ?? []).length === 0
       ? nothing
-      : `<div class="ov-card ov-rows">${data.top
+      : `<div class="ov-rows">${data.top
           .map((b) =>
             row(
               `/i/${b.public_id}`,
               `<span class="ov-score">${number(b.votes)}</span>`,
               escapeHTML(b.title),
-              "",
               stateChip(b, text),
             ),
           )
@@ -2748,18 +2813,17 @@ export function overviewScreen(
     ]
       .filter(([, n]) => order.length > 0 || n > 0)
       .sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1]);
-    if (entries.length === 0) return box(id, title, nothing);
     const most = Math.max(1, ...entries.map(([, n]) => n));
-    return box(
-      id,
-      title,
-      `<div class="ov-card ov-rows">${entries
-        .map(([key, n]) =>
-          row(null, "", escapeHTML(name(key)), "", `<span class="ov-bar">${fill(n, most, key)}</span><b>${number(n)}</b>`),
-        )
-        .join("")}</div>`,
-      number(Object.values(counts).reduce((a, b) => a + b, 0)),
-    );
+    return `<section class="ov-share" data-ov="${id}">
+        <h2>${escapeHTML(title)}<span class="ov-share-n">${number(Object.values(counts).reduce((a, b) => a + b, 0))}</span></h2>
+        ${
+          entries.length === 0
+            ? nothing
+            : `<div class="ov-rows">${entries
+                .map(([key, n]) => row(null, "", escapeHTML(name(key)), `<span class="ov-bar">${fill(n, most, key)}</span><b>${number(n)}</b>`))
+                .join("")}</div>`
+        }
+      </section>`;
   };
 
   const byKind = data.statuses_by_kind ?? {};
@@ -2767,24 +2831,14 @@ export function overviewScreen(
   const bugStatuses = split("bug-statuses", text.t("overview.bugsByStatus"), byKind.bug ?? {}, (k) => text.t(`status.${k}`), flow.bug);
   const moderation = split("moderation", text.t("overview.byModeration"), data.moderation, (k) => text.t(`moderation.${k}`));
 
-  const server = team
-    ? ""
-    : box(
-        "server",
-        text.t("overview.server"),
-        `<div class="ov-card ov-rows">
-          ${row("/panel/organizations", "", label("shell.organizations"), "", `<b>${number(data.organizations)}</b>`)}
-          ${row("/panel/people", "", label("shell.people"), "", `<b>${number(data.people)}</b>`)}
-        </div>`,
-      );
-
   return `<header class="ov-head">
       <h1 class="ov-title">${icons.overview(18)}<span>${label("shell.overview")}</span></h1>
       <div class="ov-sum">
         <span><i class="ov-dot${data.pending > 0 ? " warn" : " ok"}"></i>${label("panel.queue")}: <b>${number(data.pending)}</b></span>
         <span><i class="ov-dot ok"></i>${label("overview.published")}: <b>${number(data.published)}</b></span>
         <span>${label("portal.boards")}: <b>${number(data.repositories)}</b></span>
-        ${team ? "" : `<span>${label("shell.organizations")}: <b>${number(data.organizations)}</b></span>`}
+        ${team ? "" : `<span>${label("shell.organizations")}: <b>${number(data.organizations)}</b></span>
+        <span>${label("shell.people")}: <b>${number(data.people)}</b></span>`}
       </div>
       <span class="ov-spacer"></span>
       <a class="ov-btn" href="/review?mode=pending">${icons.queue(15)}<span>${label("review.title")}</span></a>
@@ -2795,7 +2849,10 @@ export function overviewScreen(
       <div class="ov-grid ov-main">${activity}${needsBox}</div>
       ${boards}
       <div class="ov-grid ov-two">${recent}${top}</div>
-      <div class="ov-grid ov-four">${ideaStatuses}${bugStatuses}${moderation}${server}</div>
+      <div class="ov-box ov-shares">
+        <span class="ov-pill">${label("overview.breakdown")}</span>
+        ${ideaStatuses}${bugStatuses}${moderation}
+      </div>
     </div>
     ${overviewDialog(text)}`;
 }
@@ -3309,8 +3366,6 @@ function settingsItem(spec: {
   lead: string;
   name: string;
   sub?: string;
-  /** Marks drawn by these templates after the sub line: what the thing is, beside its address. */
-  subMarks?: string;
   /** What the thing is, in a tag right after its name rather than at the far end of the row. */
   nameMarks?: string;
   tags?: string;
@@ -3323,7 +3378,7 @@ function settingsItem(spec: {
       ? `<span class="si-name-line"><span class="si-name">${escapeHTML(spec.name)}</span>${spec.nameMarks}</span>`
       : `<span class="si-name">${escapeHTML(spec.name)}</span>`
   }${
-    spec.sub ? `<span class="si-sub">${escapeHTML(spec.sub)}${spec.subMarks ? `<span class="si-sub-marks">${spec.subMarks}</span>` : ""}</span>` : ""
+    spec.sub ? `<span class="si-sub">${escapeHTML(spec.sub)}</span>` : ""
   }</span>${spec.tags ? `<span class="si-tags">${spec.tags}</span>` : ""}`;
   return `<li class="settings-item" ${spec.attrs ?? ""}>
     ${spec.href ? `<a class="si-main" href="${escapeAttr(spec.href)}">${main}</a>` : `<div class="si-main">${main}</div>`}
@@ -4100,8 +4155,8 @@ export interface OrganizationRow {
   icon?: string;
   /** Hidden from everybody who is not on the team. */
   private?: boolean;
-  /** How many of its boards this reader works on. */
-  repositories: number;
+  /** The ones this reader works on, each with its work. */
+  projects: ProjectRow[];
   /** What is waiting in those. */
   pending: number;
   /** What the reader is there: owner, collaborator or administrator. */
@@ -4111,10 +4166,14 @@ export interface OrganizationRow {
   can_manage: boolean;
 }
 
+/** How many projects an organisation shows in the list before its own page has the rest. */
+const PROJECTS_SHOWN = 6;
+
 /**
- * The organisations the reader may open, each saying what they are there,
- * how many of its boards they work on, what is waiting in those, and whether
- * its forge is connected — so where the work is shows before opening anything.
+ * The organisations the reader may open, each a sheet with what they are
+ * there, whether its forge is connected, and its projects with the work in
+ * them — so where the work is shows, and is one press away, before opening
+ * anything. A project with something waiting comes first.
  */
 export function organizationsScreen(
   orgs: OrganizationRow[],
@@ -4123,50 +4182,63 @@ export function organizationsScreen(
 ): string {
   const forgeName = (forge: string) => forgeOptions(text).find(([value]) => value === forge)?.[1] ?? forge;
   const roleName = (role: string) => (role === "administrator" ? text.t("people.administrator") : text.t(`role.${role}`));
-  const rows = orgs
-    .map((o) =>
-      settingsItem({
-        attrs: `data-org="${escapeAttr(o.slug)}"`,
-        lead: o.icon ? markOf(o.name, o.icon, "si-mark repo-si-mark") : `<span class="si-mark">${icons.organization(16)}</span>`,
-        name: o.name,
-        sub: `/${o.slug} · ${text.t("org.repoCount", { count: text.number(o.repositories) })}`,
-        tags: [
-          o.pending > 0
-            ? waitingMark(o.pending, text)
-            : "",
-          o.forge && o.forge !== "none"
-            ? `<span class="mono-tag" data-forge="${escapeAttr(o.forge)}">${escapeHTML(forgeName(o.forge))}</span>`
-            : "",
-          o.private ? privateMark(text) : "",
-          o.connected === false
-            ? `<span class="state-mark hold" role="img" data-connected="false"
-                 title="${escapeAttr(text.t("org.notConnected"))}" aria-label="${escapeAttr(text.t("org.notConnected"))}">${icons.warning(15)}</span>`
-            : "",
-          o.role
-            ? `<span class="mono-tag${o.role === "owner" ? " accent" : ""}" data-role="${escapeAttr(o.role)}">${escapeHTML(roleName(o.role))}</span>`
-            : "",
-        ].join(""),
-        href: `/panel/${o.slug}`,
-        actions:
+  const total = (of: (o: OrganizationRow) => number) => orgs.reduce((sum, o) => sum + of(o), 0);
+  const sum = (key: string, n: number, dot = "") => `<span>${dot}${escapeHTML(text.t(key))}: <b>${escapeHTML(text.number(n))}</b></span>`;
+
+  const sheet = (o: OrganizationRow) => {
+    const tags = [
+      o.forge && o.forge !== "none" ? `<span class="mono-tag" data-forge="${escapeAttr(o.forge)}">${escapeHTML(forgeName(o.forge))}</span>` : "",
+      o.private ? privateMark(text) : "",
+      o.connected === false
+        ? `<span class="state-mark hold" role="img" data-connected="false"
+             title="${escapeAttr(text.t("org.notConnected"))}" aria-label="${escapeAttr(text.t("org.notConnected"))}">${icons.warning(15)}</span>`
+        : "",
+      o.role ? `<span class="mono-tag${o.role === "owner" ? " accent" : ""}" data-role="${escapeAttr(o.role)}">${escapeHTML(roleName(o.role))}</span>` : "",
+    ].join("");
+    const first = [...o.projects].sort((a, b) => b.pending - a.pending).slice(0, PROJECTS_SHOWN);
+    return `<li class="org-sheet" data-org="${escapeAttr(o.slug)}">
+      <div class="org-sheet-head">
+        ${markOf(o.name, o.icon, "card-mark org-sheet-mark")}
+        <a class="org-sheet-name" href="/panel/${escapeAttr(o.slug)}"><b>${escapeHTML(o.name)}</b><small>/${escapeHTML(o.slug)}</small></a>
+        <span class="org-sheet-tags">${tags}</span>
+        <span class="project-acts">${publicLink(`/${o.slug}`, text)}${
           o.can_manage && may.canDelete
             ? iconButton("remove", text.t("action.delete"), `class="icon-button danger" data-delete-org="${escapeAttr(o.slug)}" data-name="${escapeAttr(o.name)}"`)
-            : "",
-      }),
-    )
-    .join("");
+            : ""
+        }</span>
+      </div>
+      ${
+        o.projects.length === 0
+          ? `<p class="ov-empty">${escapeHTML(text.t("organizations.noRepositories"))}</p>`
+          : `<ul class="projects">${projectRows(o.slug, first, text)}</ul>`
+      }
+      ${
+        o.projects.length > first.length
+          ? `<div class="ov-box-foot"><a class="ov-more" href="/panel/${escapeAttr(o.slug)}">${escapeHTML(
+              text.t("org.repoCount", { count: text.number(o.projects.length) }),
+            )}${icons.chevron(12)}</a></div>`
+          : ""
+      }
+    </li>`;
+  };
 
-  return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.organizations"))}</h1>
-    <div class="settings">
-      ${settingsCard(
-        text.t("shell.organizations"),
+  const pending = total((o) => o.pending);
+  return `<header class="ov-head">
+      <h1 class="ov-title">${icons.organization(18)}<span>${escapeHTML(text.t("shell.organizations"))}</span></h1>
+      <div class="ov-sum">
+        ${sum("panel.queue", pending, `<i class="ov-dot${pending > 0 ? " warn" : " ok"}"></i>`)}
+        ${sum("shell.organizations", orgs.length)}
+        ${sum("portal.boards", total((o) => o.projects.length))}
+      </div>
+      <span class="ov-spacer"></span>
+      ${may.canAdd ? actionButton("add", text.t("panel.newOrganization"), 'data-add-org data-open-modal="org-modal"', "primary") : ""}
+    </header>
+    <div class="ov-body">
+      ${
         orgs.length === 0
-          ? emptyState(text.t("panel.firstStep"), icons.organization(28))
-          : `<ul class="settings-list organizations">${rows}</ul>`,
-        {
-          lead: text.t("organizations.lead"),
-          action: may.canAdd ? actionButton("add", text.t("panel.newOrganization"), 'data-add-org data-open-modal="org-modal"', "primary") : "",
-        },
-      )}
+          ? `<p class="ov-lead">${escapeHTML(text.t("organizations.lead"))}</p>${emptyState(text.t("panel.firstStep"), icons.organization(28))}`
+          : `<ul class="organizations">${orgs.map(sheet).join("")}</ul>`
+      }
     </div>`;
 }
 
@@ -4183,7 +4255,7 @@ export interface OrganizationPanel {
     webhook_path?: string;
   };
   /** The ones the reader may triage, each with what is waiting in it. */
-  repositories: { slug: string; name: string; accepts_bugs: boolean; accepts_ideas: boolean; pending: number; icon?: string; private?: boolean }[];
+  repositories: ProjectRow[];
   /** Whether a token and a webhook secret are stored; never what they are. */
   connection?: { token: boolean; secret: boolean };
   can_manage: boolean;
@@ -4227,38 +4299,34 @@ export function organizationScreen(
   });
   const crumb = panelCrumb([["/panel/organizations", text.t("shell.organizations")]], org.name);
 
-  const rows = data.repositories
-    .map((r) =>
-      settingsItem({
-        attrs: `data-repo="${escapeAttr(r.slug)}"`,
-        lead: r.icon ? markOf(r.name, r.icon, "si-mark repo-si-mark") : `<span class="si-mark">${icons.repository(16)}</span>`,
-        name: r.name,
-        sub: `/${org.slug}/${r.slug}`,
-        // What the project is — the kinds it takes — beside its address; on the right only what
-        // happens in it, so the kinds never read as two more counts.
-        subMarks: acceptsMarks(r, text, 13),
-        tags: (r.pending > 0 ? waitingMark(r.pending, text) : "") + (r.private ? privateMark(text) : ""),
-        href: `/panel/${org.slug}/repos/${r.slug}`,
-        actions: `${iconButton("open", text.t("shell.publicBoard"), `data-open="/${escapeAttr(org.slug)}/${escapeAttr(r.slug)}"`)}
-          ${data.can_delete_repos ? iconButton("remove", text.t("action.delete"), `class="icon-button danger" data-delete-repo="${escapeAttr(r.slug)}" data-name="${escapeAttr(r.name)}"`) : ""}`,
-      }),
-    )
-    .join("");
+  const waiting = data.repositories.reduce((sum, r) => sum + r.pending, 0);
+  const summed = `<span class="card-sum">${escapeHTML(
+    `${text.t("org.repoCount", { count: text.number(data.repositories.length) })} · ${text.t("panel.queue")}: ${text.number(waiting)}`,
+  )}</span>`;
   const repositories = settingsCard(
     text.t("portal.boards"),
     data.repositories.length === 0
       ? emptyState(text.t("organizations.noRepositories"), icons.repository(28))
-      : `<ul class="settings-list repositories">${rows}</ul>`,
+      : `<ul class="projects repositories">${projectRows(
+          org.slug,
+          data.repositories,
+          text,
+          (r) =>
+            publicLink(`/${org.slug}/${r.slug}`, text) +
+            (data.can_delete_repos
+              ? iconButton("remove", text.t("action.delete"), `class="icon-button danger" data-delete-repo="${escapeAttr(r.slug)}" data-name="${escapeAttr(r.name)}"`)
+              : ""),
+        )}</ul>`,
     {
-      action: data.can_manage
-        ? actionButton("add", text.t("panel.newRepository"), 'data-add-repo data-open-modal="repo-modal"', "primary")
-        : "",
+      action:
+        (data.repositories.length > 0 ? summed : "") +
+        (data.can_manage ? actionButton("add", text.t("panel.newRepository"), 'data-add-repo data-open-modal="repo-modal"', "primary") : ""),
     },
   );
 
   if (!data.can_manage) {
     return `${crumb}
-      <div class="settings">${summary}${repositories}</div>`;
+      <div class="settings org-page">${summary}${repositories}</div>`;
   }
 
   const forge = hasForge ? organizationForge(data, origin, text) : "";
@@ -4289,10 +4357,10 @@ export function organizationScreen(
     : "";
 
   return `${crumb}
-    <div class="settings">
+    <div class="settings org-page${team ? " has-team" : ""}">
       ${summary}
       ${repositories}
-      ${team ? organizationTeam(data, team, self, text) : ""}
+      ${team ? `<div class="org-side">${organizationTeam(data, team, self, text)}</div>` : ""}
       ${forge}
       ${settings}
       ${danger}

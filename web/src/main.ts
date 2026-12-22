@@ -5167,10 +5167,6 @@ async function showPanelOrganization(orgSlug: string): Promise<void> {
     }
   });
 
-  root?.querySelectorAll<HTMLButtonElement>("[data-open]").forEach((button) =>
-    button.addEventListener("click", () => go(button.dataset.open ?? "/")),
-  );
-
   onSubmit("form.repo-form", async (formData) => {
     await api.post(`${base}/repositories`, newProjectBody(formData));
     await render();

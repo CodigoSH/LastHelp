@@ -442,6 +442,51 @@ func placeholders(n int) string {
 // put a caller's string there.
 var countable = map[string]bool{"status": true, "kind": true, "moderation_state": true}
 
+// Load is the work in one repository: what is waiting for the team, and what is
+// published and still open, by kind.
+type Load struct{ Pending, Bugs, Ideas int }
+
+// Loads is the work in each of these repositories, in one query. A repository
+// with nothing in it is not in the map, which reads as zeros.
+func (s Store) Loads(repoIDs []int64) (map[int64]Load, error) {
+	out := map[int64]Load{}
+	if len(repoIDs) == 0 {
+		return out, nil
+	}
+	open := OpenStatuses()
+	args := make([]any, 0, 1+2*(len(open)+1)+len(repoIDs))
+	args = append(args, string(Pending))
+	for _, kind := range []Kind{Bug, Idea} {
+		args = append(args, string(Published), string(kind))
+		for _, status := range open {
+			args = append(args, string(status))
+		}
+	}
+	for _, id := range repoIDs {
+		args = append(args, id)
+	}
+	ofKind := `COALESCE(SUM(moderation_state = ? AND kind = ? AND status IN (` + placeholders(len(open)) + `)), 0)`
+	rows, err := s.DB.Query(
+		`SELECT repo_id, COALESCE(SUM(moderation_state = ?), 0), `+ofKind+`, `+ofKind+`
+		   FROM item
+		  WHERE merged_into IS NULL AND repo_id IN (`+placeholders(len(repoIDs))+`)
+		  GROUP BY repo_id`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("counting the work of each repository: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var id int64
+		var l Load
+		if err := rows.Scan(&id, &l.Pending, &l.Bugs, &l.Ideas); err != nil {
+			return nil, fmt.Errorf("counting the work of each repository: %w", err)
+		}
+		out[id] = l
+	}
+	return out, rows.Err()
+}
+
 // Counts groups the items of these boards by one column.
 //
 // It is what lets a listing say how many are waiting before anybody clicks the

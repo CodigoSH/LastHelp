@@ -359,8 +359,8 @@ async function main() {
     f.querySelector('[name=slug]').value = "codigosh";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
     await new Promise(r => setTimeout(r, 1100));
-    // A row per organisation.
-    return [...document.querySelectorAll(".settings-list .si-name")].map(e => e.textContent.trim());
+    // A sheet per organisation.
+    return [...document.querySelectorAll(".org-sheet-name b")].map(e => e.textContent.trim());
   `);
   check(
     "an organisation is added from a modal, not from a form left on the page",
@@ -377,7 +377,7 @@ async function main() {
     f.querySelector('[name=slug]').value = "lastboard";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
     await new Promise(r => setTimeout(r, 1100));
-    return [...document.querySelectorAll(".repositories .si-name")].map(e => e.textContent.trim());
+    return [...document.querySelectorAll(".repositories .project-name b")].map(e => e.textContent.trim());
   `);
   check(
     "a repository is added the same way",
@@ -2576,7 +2576,7 @@ async function main() {
         const antes = titulo.textContent;
         titulo.textContent = "A title long enough to push anything beside it out of the card ".repeat(3);
         const fuera = [...document.querySelectorAll('[data-ov="recent"] .ov-row')].filter(b => {
-          const card = b.closest(".ov-card")?.getBoundingClientRect();
+          const card = b.closest(".ov-box")?.getBoundingClientRect();
           const chip = (b.querySelector(".status") ?? b).getBoundingClientRect();
           return card && (chip.left < card.left - 1 || chip.right > card.right + 1);
         }).map(b => b.textContent.trim().slice(0, 30));
@@ -2587,7 +2587,7 @@ async function main() {
   `);
   check(
     "the overview is one screen, the same for everybody",
-    overview.cards === 13 && overview.draggable === 0 && overview.arrange === false,
+    overview.cards === 12 && overview.draggable === 0 && overview.arrange === false,
     JSON.stringify({ ...overview, desbordan: undefined }),
   );
   check(
@@ -2776,7 +2776,7 @@ async function main() {
     return true;
   `);
   const measureCut = `
-    const mine = '[data-ov="recent"] .ov-row-main, [data-ov="top"] .ov-row-main, .ov-unit-head b, .ov-td.name, .ov-td.user';
+    const mine = '[data-ov="recent"] .ov-row-main, [data-ov="top"] .ov-row-main, .project-name b, .ov-td.name, .ov-td.user';
     const cut = [];
     for (const root of [document.querySelector(".ov-body"), document.querySelector("#ov-modal[open]")].filter(Boolean)) {
       const frame = root.matches(".ov-body") ? null : root.getBoundingClientRect();
@@ -3494,8 +3494,8 @@ async function main() {
     return {
       groups: [...document.querySelectorAll(".side-label")].map(e => e.textContent.trim()),
       items: [...document.querySelectorAll(".side-item")].map(e => e.textContent.trim()),
-      equipo: !!document.querySelector(".ov-head") && !document.querySelector('[data-ov="server"]'),
-      personas: !!document.querySelector('[data-ov="server"], a[href="/panel/people"]'),
+      equipo: !!document.querySelector(".ov-head"),
+      personas: !!document.querySelector('a[href="/panel/people"]') || document.querySelectorAll(".ov-sum > span").length !== 3,
       pendientes: value("pending"),
       servidor: (me.pending?.reports ?? 0) + (me.pending?.messages ?? 0),
       tableros: [...document.querySelectorAll('[data-ov="boards"] [data-board]')].map(a => a.getAttribute("data-board")),
@@ -3632,7 +3632,7 @@ async function main() {
   const suOrg = await evaluate(`
     return {
       tarjetas: document.querySelectorAll(".admin-main .settings-card").length,
-      filas: [...document.querySelectorAll(".repositories .settings-item")].map(li => li.dataset.repo),
+      filas: [...document.querySelectorAll(".repositories > li")].map(li => li.dataset.repo),
       formularios: document.querySelectorAll(".admin-main form").length,
       equipo: !!document.querySelector(".settings-list.team"),
     };
@@ -3648,12 +3648,12 @@ async function main() {
   //        may open, with what they are there, and no dialog they could not
   //        send. The public list named every organisation, and a collaborator
   //        was offered pages that refuse them.
-  await goTo("/panel/organizations", ".admin-main .settings");
+  await goTo("/panel/organizations", ".organizations");
   const suLista = await evaluate(`
     return {
-      filas: [...document.querySelectorAll(".organizations .settings-item")].map(li => li.dataset.org),
+      filas: [...document.querySelectorAll(".organizations > li")].map(li => li.dataset.org),
       rol: document.querySelector('[data-org="codigosh"] [data-role]')?.dataset.role ?? "",
-      acciones: document.querySelectorAll(".organizations .si-actions button").length,
+      acciones: document.querySelectorAll(".organizations .project-acts button").length,
       dialogos: document.querySelectorAll(".admin-main dialog, dialog form").length,
     };
   `);
@@ -3681,9 +3681,8 @@ async function main() {
   const lista = await evaluate(`
     const review = await fetch("/api/reports?moderation=pending&limit=200").then(r => r.json());
     const enRevision = (review.items ?? []).filter(r => r.board?.org === "codigosh").length;
-    const tag = document.querySelector('[data-org="codigosh"] [data-pending]');
     return {
-      pendientes: tag ? Number(tag.dataset.pending) : 0,
+      pendientes: [...document.querySelectorAll('[data-org="codigosh"] [data-pending]')].reduce((n, e) => n + Number(e.dataset.pending), 0),
       enRevision,
       rol: document.querySelector('[data-org="codigosh"] [data-role]')?.dataset.role ?? "",
       forja: document.querySelector('[data-org="withforge"] [data-forge]')?.dataset.forge ?? "",
@@ -3770,7 +3769,7 @@ async function main() {
   // What a repository takes, as the marks of its kinds and not as words; each
   // named, because the picture is all a screen reader would otherwise get.
   const marcas = await evaluate(`
-    const fila = [...document.querySelectorAll(".repositories .settings-item")]
+    const fila = [...document.querySelectorAll(".repositories > li")]
       .find(li => li.textContent.includes("Lastboard"));
     return {
       marcas: [...(fila?.querySelectorAll("[data-accepts]") ?? [])].map(m => m.dataset.accepts + ":" + (m.getAttribute("aria-label") ? "named" : "unnamed")),
@@ -3783,7 +3782,7 @@ async function main() {
     JSON.stringify(marcas.marcas) === '["bug:named","idea:named"]' && marcas.conIcono && marcas.palabras === 0,
     JSON.stringify(marcas),
   );
-  await evaluate(`[...document.querySelectorAll(".repositories .si-main")]
+  await evaluate(`[...document.querySelectorAll(".repositories .project")]
     .find(a => a.textContent.includes("Lastboard"))?.click()`);
   await waitFor(".admin-main form.repo-settings");
   const pagina = await evaluate(`

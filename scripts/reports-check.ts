@@ -701,7 +701,7 @@ async function main() {
   await goTo("/panel/organizations", "[data-org]");
   if (SHOTS) await sleep(900);
   await shoot("org-icon-panel-list");
-  const orgRow = await evaluate(`return !!document.querySelector('[data-org="acme"] .repo-si-mark img')`);
+  const orgRow = await evaluate(`return !!document.querySelector('[data-org="acme"] .org-sheet-mark img')`);
   check(
     "and it is beside its name on its public page and in the panel's list",
     orgHead.img === true && orgHead.w > 40 && orgRow === true,

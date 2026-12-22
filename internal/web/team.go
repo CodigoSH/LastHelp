@@ -99,6 +99,43 @@ func channelDetails(stored string) map[string]any {
 	}
 }
 
+// projectRows is the projects of one organisation this person may triage, each
+// with its work, and what waits in all of them. The list of organisations and
+// the page of one say the same thing about a project because both read it here.
+func (s *Server) projectRows(actor authz.Actor, orgID int64, repos []org.Repository) ([]map[string]any, int, error) {
+	ids := make([]int64, 0, len(repos))
+	theirs := make([]org.Repository, 0, len(repos))
+	for _, repo := range repos {
+		if actor.Can(authz.Triage, authz.Repository(repo.ID, orgID)) {
+			ids = append(ids, repo.ID)
+			theirs = append(theirs, repo)
+		}
+	}
+	loads, err := s.items().Loads(ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows := make([]map[string]any, 0, len(theirs))
+	pending := 0
+	for _, repo := range theirs {
+		load := loads[repo.ID]
+		pending += load.Pending
+		rows = append(rows, map[string]any{
+			"slug":           repo.Slug,
+			"name":           repo.Name,
+			"accepts_bugs":   repo.AcceptsBugs,
+			"accepts_ideas":  repo.AcceptsIdeas,
+			"accepts_images": repo.AcceptsImages,
+			"private":        repo.Private,
+			"icon":           repo.Icon,
+			"pending":        load.Pending,
+			"open_bugs":      load.Bugs,
+			"open_ideas":     load.Ideas,
+		})
+	}
+	return rows, pending, nil
+}
+
 // handleOrganizationPanel is everything the panel's page for one organisation
 // shows: its repositories with what is waiting in each, its forge and whether
 // it is connected, and what the reader may change.
@@ -120,27 +157,11 @@ func (s *Server) handleOrganizationPanel(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
-	rows := make([]map[string]any, 0, len(repos))
-	for _, repo := range repos {
-		if !actor.Can(authz.Triage, authz.Repository(repo.ID, organisation.ID)) {
-			continue
-		}
-		counts, err := s.items().Counts([]int64{repo.ID}, "moderation_state")
-		if err != nil {
-			slog.Error("counting a repository's queue", "error", err)
-			writeError(w, http.StatusInternalServerError, "error.internal")
-			return
-		}
-		rows = append(rows, map[string]any{
-			"slug":           repo.Slug,
-			"name":           repo.Name,
-			"accepts_bugs":   repo.AcceptsBugs,
-			"accepts_ideas":  repo.AcceptsIdeas,
-			"accepts_images": repo.AcceptsImages,
-			"private":        repo.Private,
-			"icon":           repo.Icon,
-			"pending":        counts[string(item.Pending)],
-		})
+	rows, _, err := s.projectRows(actor, organisation.ID, repos)
+	if err != nil {
+		slog.Error("counting an organisation's work", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
 	}
 	if !manage && len(rows) == 0 {
 		writeError(w, http.StatusForbidden, "error.forbidden")
@@ -210,24 +231,14 @@ func (s *Server) handleOrganizationsPanel(w http.ResponseWriter, r *http.Request
 			writeError(w, http.StatusInternalServerError, "error.internal")
 			return
 		}
-		ids := make([]int64, 0, len(repos))
-		for _, repo := range repos {
-			if actor.Can(authz.Triage, authz.Repository(repo.ID, o.ID)) {
-				ids = append(ids, repo.ID)
-			}
+		projects, pending, err := s.projectRows(actor, o.ID, repos)
+		if err != nil {
+			slog.Error("counting an organisation's work", "error", err)
+			writeError(w, http.StatusInternalServerError, "error.internal")
+			return
 		}
-		if !manage && len(ids) == 0 {
+		if !manage && len(projects) == 0 {
 			continue
-		}
-		pending := 0
-		if len(ids) > 0 {
-			counts, err := s.items().Counts(ids, "moderation_state")
-			if err != nil {
-				slog.Error("counting an organisation's queue", "error", err)
-				writeError(w, http.StatusInternalServerError, "error.internal")
-				return
-			}
-			pending = counts[string(item.Pending)]
 		}
 
 		row := map[string]any{
@@ -236,7 +247,8 @@ func (s *Server) handleOrganizationsPanel(w http.ResponseWriter, r *http.Request
 			"forge":        string(o.Forge),
 			"icon":         o.Icon,
 			"private":      o.Private,
-			"repositories": len(ids),
+			"repositories": len(projects),
+			"projects":     projects,
 			"pending":      pending,
 			"role":         actor.StandingIn(o.ID),
 			"can_manage":   manage,

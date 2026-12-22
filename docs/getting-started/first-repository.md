@@ -18,7 +18,9 @@ in, and should not have to.
 
 From the panel: **Organizations** in the sidebar, then **Add an organization** —
 a name, an address, and which forge it connects to, or none. Open it and press
-**Add a project**.
+**Add a project**. The list shows each organization with its projects, what is
+open in each one and what waits in it, up to six of them and those with
+something waiting first; the organization's own page has them all.
 
 ![The organizations screen](../images/organizations.png)
 

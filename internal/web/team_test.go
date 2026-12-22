@@ -293,6 +293,22 @@ func TestTheOrganisationsListIsWhatTheReaderMayOpen(t *testing.T) {
 		t.Errorf("a collaborator's row says the wrong thing: %v", got)
 	}
 
+	// The projects come with it, the ones they work on and no other, each with
+	// its work; a report still waiting is not an open one.
+	work := func(row map[string]any) map[string]map[string]any {
+		out := map[string]map[string]any{}
+		list, _ := row["projects"].([]any)
+		for _, p := range list {
+			m, _ := p.(map[string]any)
+			out[m["slug"].(string)] = m
+		}
+		return out
+	}
+	mine := work(theirs["acme"])
+	if len(mine) != 1 || mine["atlas"]["pending"] != float64(1) || mine["atlas"]["open_bugs"] != float64(0) {
+		t.Errorf("a collaborator should be given atlas alone, with one waiting and none open: %v", mine)
+	}
+
 	owned := rows(owner)
 	if len(owned) != 1 || owned["acme"]["role"] != "owner" || owned["acme"]["can_manage"] != true {
 		t.Errorf("an owner should be listed their organisation as its owner: %v", owned)

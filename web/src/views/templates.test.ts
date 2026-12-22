@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { accountRole, avatar, board, boardDialog, boardDialogList, roadmapDialog, commentEditForm, monthGroups, roadmap, roadmapDialogList, type RoadmapLane, itemTeamView, itemView, reviewList, reviewScreen, type ReportsData, type ReviewView, overviewNeeds, overviewScreen, type OverviewData, reportForm, rewriteForm, similarItems, statusTimeline, type Text, updateZone } from "./templates";
+import { organizationsScreen, type OrganizationRow, type ProjectRow } from "./templates";
 import type { ItemDetail } from "../api";
 import { projectForm, projectSummary } from "./templates";
 import { applyPreset, defaultOptions } from "../services/projectOptions";
@@ -630,9 +631,8 @@ describe("the overview", () => {
 
   test("a team member does not see the server's numbers", () => {
     const html = overviewScreen(overview({ server: false }), text, 4600);
-    expect(html).not.toContain('data-ov="server"');
-    expect(html).not.toContain("/panel/people");
-    expect(overviewScreen(overview(), text, 4600)).toContain("/panel/people");
+    expect(html).not.toContain("[shell.people]");
+    expect(overviewScreen(overview(), text, 4600)).toContain("[shell.people]");
   });
 
   test("a bar is as wide as its share of the largest, in twentieths", () => {
@@ -715,8 +715,8 @@ describe("the overview", () => {
       text,
       4600,
     );
-    expect(html).toMatch(/data-ov-ideas title="\[overview\.ideas\]" aria-label="\[overview\.ideas\]: 7"><svg[^]*?<\/svg> 7</);
-    expect(html).toMatch(/data-ov-bugs title="\[overview\.bugs\]" aria-label="\[overview\.bugs\]: 4"><svg[^]*?<\/svg> 4</);
+    expect(html).toMatch(/data-ov-ideas title="\[overview\.ideas\]" aria-label="\[overview\.ideas\]: 7"><svg[^]*?<\/svg><span class="project-w">\[overview\.ideas\]:<\/span> 7</);
+    expect(html).toMatch(/data-ov-bugs title="\[overview\.bugs\]" aria-label="\[overview\.bugs\]: 4"><svg[^]*?<\/svg><span class="project-w">\[overview\.bugs\]:<\/span> 4</);
     const card = html.slice(html.indexOf("ov-kpi-sub"), html.indexOf("</button>", html.indexOf("ov-kpi-sub")));
     expect(html.indexOf("data-ov-bugs")).toBeLessThan(html.indexOf("data-ov-ideas")); // bugs first, then ideas
     // and the same on the reports tile: bugs, then ideas, each an icon and its number, the name only for the pointer and a screen reader
@@ -1251,5 +1251,50 @@ describe("the counts of the queue", () => {
 
   test("an emptied queue keeps no heading", () => {
     expect(reviewList({ ...data, items: [] }, { ...view, more: false }, text)).not.toContain("rev-group");
+  });
+});
+
+describe("the organisations", () => {
+  const project = (over: Partial<ProjectRow> = {}): ProjectRow => ({
+    slug: "atlas", name: "Atlas", accepts_bugs: true, accepts_ideas: true, pending: 0, open_bugs: 0, open_ideas: 0, ...over,
+  });
+  const row = (over: Partial<OrganizationRow> = {}): OrganizationRow => ({
+    slug: "acme", name: "Acme", forge: "none", projects: [project()], pending: 0, role: "administrator", can_manage: true, ...over,
+  });
+  const all = { canAdd: true, canDelete: true };
+
+  test("each lists its projects, with what is open and what waits, and a way into each", () => {
+    const html = organizationsScreen([row({ pending: 3, projects: [project({ pending: 3, open_bugs: 17, open_ideas: 10 })] })], all, text);
+    expect(html).toContain('href="/panel/acme/repos/atlas"');
+    expect(html).toContain('aria-label="[org.openBugs]: 17"');
+    expect(html).toContain('aria-label="[org.openIdeas]: 10"');
+    expect(html).toContain('data-pending="3"');
+  });
+
+  test("what waits comes first, and past six the rest is on its own page", () => {
+    const many = Array.from({ length: 8 }, (_, i) => project({ slug: `p${i}`, name: `P${i}`, pending: i === 7 ? 2 : 0 }));
+    const html = organizationsScreen([row({ projects: many })], all, text);
+    const shown = [...html.matchAll(/data-repo="(\w+)"/g)].map((m) => m[1]);
+    expect(shown).toEqual(["p7", "p0", "p1", "p2", "p3", "p4"]);
+    expect(html).toMatch(/class="ov-more" href="\/panel\/acme">\[org\.repoCount \{&quot;count&quot;:&quot;8&quot;\}\]/);
+    expect(organizationsScreen([row({ projects: many.slice(0, 6) })], all, text)).not.toContain("ov-more");
+  });
+
+  test("a kind a project does not take is left out, unless it still has something open", () => {
+    const only = (over: Partial<ProjectRow>) => organizationsScreen([row({ projects: [project(over)] })], all, text);
+    expect(only({ accepts_ideas: false })).not.toContain("[org.openIdeas]");
+    expect(only({ accepts_ideas: false, open_ideas: 2 })).toContain('aria-label="[org.openIdeas]: 2"');
+  });
+
+  test("only whoever may add or delete is offered it", () => {
+    const html = organizationsScreen([row({ role: "collaborator", can_manage: false })], { canAdd: false, canDelete: false }, text);
+    expect(html).not.toContain("data-add-org");
+    expect(html).not.toContain("data-delete-org");
+  });
+
+  test("a name somebody wrote is escaped", () => {
+    const html = organizationsScreen([row({ name: "<b>A</b>", projects: [project({ name: "<i>x</i>" })] })], all, text);
+    expect(html).not.toContain("<i>x</i>");
+    expect(html).not.toContain("<b>A</b>");
   });
 });
