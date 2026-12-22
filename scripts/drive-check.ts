@@ -1133,7 +1133,9 @@ async function main() {
   await goTo("/panel/appearance", "#appearance-language");
   const franja = await evaluate(`
     const side = document.querySelector(".side");
-    const fila = [...side.querySelectorAll(".side-item, .side-foot .link")];
+    const fila = [...side.querySelectorAll(".side-item, .side-foot .link")]
+      // "Public site" is for the wide menu; hidden here, it has no place on the line.
+      .filter(e => e.getBoundingClientRect().width > 0);
     const tops = fila.map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
     const salir = side.querySelector(".side-foot .link")?.getBoundingClientRect();
     return {
@@ -1156,7 +1158,7 @@ async function main() {
 
   // 11d. The panel wears the settings recipe on every screen, measured
   //      on the page rather than read from the stylesheet: the button that
-  //      commits is outlined, not filled; a card's name is 13px capitals; and
+  //      commits is outlined, not filled; a card's name is a small label in capitals on its top border; and
   //      no card carries an icon of its own. A panel restyled in pieces of its
   //      own read as a different product, and nothing but a screenshot said so.
   const receta: string[] = [];
@@ -1181,7 +1183,10 @@ async function main() {
       for (const t of document.querySelectorAll(".admin-main .card-top h3, .admin-main .bento-card .card-head h3")) {
         n++;
         const c = getComputedStyle(t);
-        if (c.fontSize !== "13px" || c.textTransform !== "uppercase") fallos.push("title " + t.textContent.trim().slice(0, 20) + ": " + c.fontSize);
+        const cardTop = t.offsetParent.getBoundingClientRect().top;
+        const own = t.getBoundingClientRect();
+        const onBorder = own.top < cardTop && own.bottom > cardTop;
+        if (c.fontSize !== "10.4px" || c.textTransform !== "uppercase" || !onBorder) fallos.push("title " + t.textContent.trim().slice(0, 20) + ": " + c.fontSize + (onBorder ? "" : ", off the border"));
       }
       for (const i of document.querySelectorAll(".admin-main .bento-card .card-head > .icon")) {
         if (i.getBoundingClientRect().width > 0) fallos.push("card icon shown");
@@ -1215,7 +1220,7 @@ async function main() {
     for (const f of r.fallos) receta.push(`${ruta}: ${f}`);
   }
   check(
-    "every panel screen wears the settings recipe: its sheet, outlined buttons, quiet 13px titles, no card icons, flags beside languages",
+    "every panel screen wears the settings recipe: its sheet, outlined buttons, small titles on the border, no card icons, flags beside languages",
     piezas > 15 && receta.length === 0,
     JSON.stringify({ piezas, receta: receta.slice(0, 6) }),
   );
@@ -1444,7 +1449,7 @@ async function main() {
   // real pointer through the protocol, because a synthetic mouseover does not
   // set :hover. It was a neutral grey here.
   const fila = await evaluate(`
-    const it = [...document.querySelectorAll(".side-item")].find(a => !a.hasAttribute("aria-current"));
+    const it = [...document.querySelectorAll(".side-item")].find(a => !a.matches("[aria-current], .side-public"));
     const r = it.getBoundingClientRect();
     window.__fila = it;
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
