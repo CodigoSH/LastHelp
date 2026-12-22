@@ -820,7 +820,7 @@
   "panel.address": "Adres",
   "notifications.lead": "Kanał, który każdy projekt może wybrać we własnych ustawieniach. Projekt utworzony po jego ustawieniu zaczyna od niego; istniejące nie są nim objęte.",
   "notifications.off": "Brak kanału serwera",
-  "antiabuse.lead": "Słowa, które odrzucają zgłoszenie, zanim trafi do Twojej kolejki. Jedna lista dla całego serwera, w dowolnym języku.",
+  "antiabuse.lead": "Słowa, które odrzucają zgłoszenie lub komentarz, zanim trafi do Twojej kolejki. Jedna lista dla całego serwera, w dowolnym języku.",
   "antiabuse.wordsTitle": "Lista słów",
   "antiabuse.addLabel": "Dodaj słowo lub frazę",
   "antiabuse.add": "Dodaj",

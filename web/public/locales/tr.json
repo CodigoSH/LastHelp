@@ -820,7 +820,7 @@
   "panel.address": "Adres",
   "notifications.lead": "Her projenin kendi ayarlarında seçebileceği bir kanal. Ayarlandıktan sonra oluşturulan proje onunla başlar; mevcut projeler etkilenmez.",
   "notifications.off": "Sunucu kanalı yok",
-  "antiabuse.lead": "Bir raporu sıranıza ulaşmadan reddeden sözcükler. Tüm sunucu için tek liste, her dilde.",
+  "antiabuse.lead": "Bir raporu veya yorumu sıranıza ulaşmadan reddeden sözcükler. Tüm sunucu için tek liste, her dilde.",
   "antiabuse.wordsTitle": "Sözcük listesi",
   "antiabuse.addLabel": "Bir sözcük veya ifade ekle",
   "antiabuse.add": "Ekle",

@@ -2853,6 +2853,8 @@ async function showItem(publicID: string): Promise<void> {
           await finish(i18n.t("panel.saved"));
         } catch (err) {
           report(err);
+          // Refused for what it says: the form stays, with their words in it to change.
+          if (err instanceof ApiError && err.status === 400) return;
           await showItem(publicID).catch(report);
         }
       }),

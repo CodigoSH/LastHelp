@@ -820,7 +820,7 @@
   "panel.address": "地址",
   "notifications.lead": "每个项目都可以在自己的设置中选择的通道。设置之后新建的项目会以它开始；已有的项目不受影响。",
   "notifications.off": "无服务器通道",
-  "antiabuse.lead": "在反馈进入你的队列之前就将其拒绝的词。整个服务器共用一份列表，不分语言。",
+  "antiabuse.lead": "在反馈或评论进入你的队列之前就将其拒绝的词。整个服务器共用一份列表，不分语言。",
   "antiabuse.wordsTitle": "词语列表",
   "antiabuse.addLabel": "添加词语或短语",
   "antiabuse.add": "添加",

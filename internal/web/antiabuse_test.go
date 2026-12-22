@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -148,5 +149,61 @@ func TestARejectedReportCanAddItsGiveawayWordForTheAdministratorOnly(t *testing.
 	moderate(admin, id2, map[string]any{"state": "rejected", "add_word": "viagra"})
 	if words, _ := wordsOf(t, admin); len(words) != 1 {
 		t.Errorf("a word on the list twice: %v", words)
+	}
+}
+
+// TestAStrangersMessageIsReadLikeAReport: a comment, and the rewrite of one, go
+// through the links and the word list, and what is refused is counted. The team's
+// own replies do not.
+func TestAStrangersMessageIsReadLikeAReport(t *testing.T) {
+	team, public, id, token := pictureSetup(t)
+	team.do(http.MethodPut, "/api/antiabuse/words", map[string]any{"words": []string{"casino"}}).Body.Close()
+	links := strings.Repeat("http://example.com/a ", 5)
+	path := "/api/items/" + id + "/comments"
+
+	refusedWith := func(name string, resp *http.Response, want string) {
+		t.Helper()
+		got := decode(t, resp)
+		if resp.StatusCode != http.StatusBadRequest || got["error"] != want {
+			t.Errorf("%s answered %d %v, want 400 %s", name, resp.StatusCode, got, want)
+		}
+	}
+	for who, proof := range map[string]string{"a visitor": "", "the reporter": token} {
+		refusedWith(who+"'s listed word",
+			public.do(http.MethodPost, path, map[string]string{"body": "best CASIÑO in town", "token": proof}), "error.invalid_comment")
+		refusedWith(who+"'s links",
+			public.do(http.MethodPost, path, map[string]string{"body": links, "token": proof}), "error.too_many_links")
+	}
+
+	// Two people may say the same thing.
+	for range 2 {
+		if got := status(t, public.do(http.MethodPost, path, map[string]string{"body": "same here"})); got != http.StatusAccepted {
+			t.Fatalf("an ordinary message was refused: %d", got)
+		}
+	}
+	sent := decode(t, public.do(http.MethodPost, path, map[string]string{"body": "it happens on the phone too", "token": token}))
+	own := "/api/comments/" + strconv.Itoa(int(sent["id"].(float64))) + "/mine"
+	refusedWith("a rewrite with a listed word",
+		public.asReporter(http.MethodPatch, own, map[string]string{"body": "casino, casino"}, token), "error.invalid_comment")
+	refusedWith("a rewrite full of links",
+		public.asReporter(http.MethodPatch, own, map[string]string{"body": links}, token), "error.too_many_links")
+	if got := status(t, public.asReporter(http.MethodPatch, own, map[string]string{"body": "on the tablet as well"}, token)); got != http.StatusNoContent {
+		t.Errorf("an ordinary rewrite was refused: %d", got)
+	}
+
+	if got := status(t, team.do(http.MethodPost, "/api/items/"+id+"/reply", map[string]string{"body": "that casino message was removed"})); got >= 300 {
+		t.Errorf("the team's own reply was refused: %d", got)
+	}
+
+	words, layers := wordsOf(t, team)
+	if words[0]["count"] != float64(3) {
+		t.Errorf("the word counts %v refusals, want 3", words[0]["count"])
+	}
+	counts := map[any]any{}
+	for _, l := range layers {
+		counts[l["layer"]] = l["count"]
+	}
+	if counts["stoplist"] != float64(3) || counts["links"] != float64(3) {
+		t.Errorf("the refusals by layer are %v, want 3 and 3", counts)
 	}
 }

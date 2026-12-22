@@ -820,7 +820,7 @@
   "panel.address": "Adres",
   "notifications.lead": "Een kanaal dat elk project in zijn eigen instellingen kan kiezen. Een project dat na het instellen wordt gemaakt, begint ermee; bestaande merken er niets van.",
   "notifications.off": "Geen serverkanaal",
-  "antiabuse.lead": "Woorden die een melding weigeren voordat die je wachtrij bereikt. Eén lijst voor de hele server, in elke taal.",
+  "antiabuse.lead": "Woorden die een melding of reactie weigeren voordat die je wachtrij bereikt. Eén lijst voor de hele server, in elke taal.",
   "antiabuse.wordsTitle": "Woordenlijst",
   "antiabuse.addLabel": "Voeg een woord of zinsdeel toe",
   "antiabuse.add": "Toevoegen",

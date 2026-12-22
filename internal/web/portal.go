@@ -853,6 +853,10 @@ func (s *Server) handleComment(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if !s.commentAccepted(w, it.RepoID, in.Body) {
+		return
+	}
+
 	c, err := s.items().Comment(it.ID, author, "", in.Body, s.now())
 	if err != nil {
 		writeCommentError(w, err)
@@ -865,6 +869,21 @@ func (s *Server) handleComment(w http.ResponseWriter, r *http.Request) {
 
 	// The id lets the reporter's page hang their pictures on this message.
 	writeJSON(w, http.StatusAccepted, map[string]any{"id": c.ID, "moderation": string(item.Pending)})
+}
+
+// commentAccepted runs a stranger's message through the content checks, and
+// answers and counts the refusal when it does not pass. Sending a message and
+// rewriting it both come here: checked only on the way in, a clean one could be
+// sent and changed a moment later.
+func (s *Server) commentAccepted(w http.ResponseWriter, repoID int64, body string) bool {
+	verdict := guard.InspectComment(body, s.stoplist())
+	if verdict.OK {
+		return true
+	}
+	s.refused(repoID, verdict.Layer)
+	s.refusedWord(verdict.Word)
+	writeError(w, http.StatusBadRequest, verdict.Reason)
+	return false
 }
 
 // plausibleAddress is whether what was typed is one bare mailbox. The relay is

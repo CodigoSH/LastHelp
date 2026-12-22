@@ -818,7 +818,7 @@
   "panel.address": "Address",
   "notifications.lead": "A channel every project can choose in its own settings. A project made after it is set starts on it; the ones that already exist are not affected.",
   "notifications.off": "No server channel",
-  "antiabuse.lead": "Words that turn a report down before it reaches your queue. One list for the whole server, in any language.",
+  "antiabuse.lead": "Words that turn a report or a comment down before it reaches your queue. One list for the whole server, in any language.",
   "antiabuse.wordsTitle": "Word list",
   "antiabuse.addLabel": "Add a word or phrase",
   "antiabuse.add": "Add",

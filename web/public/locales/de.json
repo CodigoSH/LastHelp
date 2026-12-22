@@ -820,7 +820,7 @@
   "panel.address": "Adresse",
   "notifications.lead": "Ein Kanal, den jedes Projekt in seinen eigenen Einstellungen wählen kann. Ein Projekt, das nach dem Einrichten angelegt wird, startet damit; bestehende bleiben unberührt.",
   "notifications.off": "Kein Serverkanal",
-  "antiabuse.lead": "Wörter, die eine Meldung abweisen, bevor sie Ihre Warteschlange erreicht. Eine Liste für den ganzen Server, in jeder Sprache.",
+  "antiabuse.lead": "Wörter, die eine Meldung oder einen Kommentar abweisen, bevor sie Ihre Warteschlange erreichen. Eine Liste für den ganzen Server, in jeder Sprache.",
   "antiabuse.wordsTitle": "Wortliste",
   "antiabuse.addLabel": "Wort oder Wendung hinzufügen",
   "antiabuse.add": "Hinzufügen",

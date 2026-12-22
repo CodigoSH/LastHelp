@@ -820,7 +820,7 @@
   "panel.address": "Adresse",
   "notifications.lead": "Un canal que chaque projet peut choisir dans ses propres réglages. Un projet créé après sa définition commence avec lui ; ceux qui existent déjà ne sont pas concernés.",
   "notifications.off": "Aucun canal du serveur",
-  "antiabuse.lead": "Des mots qui refusent un signalement avant qu’il n’atteigne votre file. Une seule liste pour tout le serveur, dans n’importe quelle langue.",
+  "antiabuse.lead": "Des mots qui refusent un signalement ou un commentaire avant qu’il n’atteigne votre file. Une seule liste pour tout le serveur, dans n’importe quelle langue.",
   "antiabuse.wordsTitle": "Liste de mots",
   "antiabuse.addLabel": "Ajouter un mot ou une expression",
   "antiabuse.add": "Ajouter",

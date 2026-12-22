@@ -185,6 +185,59 @@ async function main() {
   const notif = await widthOf("/panel/notifications", "form.channel");
   check("the anti-abuse and notifications cards are as wide as the rest of the panel's", anti === reference && notif === reference, JSON.stringify({ reference, anti, notif }));
 
+  // A message is read for the same words, sent or rewritten; and a rewrite that is
+  // refused leaves its form open with what was typed, to change and send again.
+  // Signed out, because the team sees its own controls there and not the reporter's.
+  await evaluate(`
+    const csrf = document.cookie.split(";").map(c => c.trim()).find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
+    await fetch("/api/session", { method: "DELETE", headers: { "X-CSRF-Token": csrf } });
+  `);
+  const mine = await evaluate(`
+    const base = "/api/orgs/acme/repos/atlas";
+    const csrf = document.cookie.split("; ").find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1] ?? "";
+    const post = (path, body) => fetch(path, { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
+    const form = await fetch(base + "/form").then(r => r.json());
+    await new Promise(r => setTimeout(r, 2800));
+    const sent = await post(base + "/items", { kind: "idea", token: form.token, website: "", email: "",
+      title: "a report to talk about", body: "with a message under it" }).then(r => r.json());
+    const messages = "/api/items/" + sent.public_id + "/comments";
+    const refused = (await post(messages, { body: "a casino for you", token: sent.follow_token })).status;
+    const taken = (await post(messages, { body: "one more detail", token: sent.follow_token })).status;
+    return { path: "/i/" + sent.public_id + "?k=" + sent.follow_token, refused, taken };
+  `);
+  await page.send("Page.navigate", { url: BASE + mine.path });
+  await waitFor("[data-edit-own-comment]");
+  const rewrite = await evaluate(`
+    const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
+    const save = (words) => {
+      const f = document.querySelector("form.comment-edit");
+      f.querySelector("textarea").value = words;
+      f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    };
+    document.querySelector("[data-edit-own-comment]").click();
+    save("one more CASINO detail");
+    await new Promise(r => setTimeout(r, 1200));
+    const kept = document.querySelector("form.comment-edit textarea")?.value ?? "";
+    if (kept) save("one more detail, corrected");
+    const saved = await wait(() => !document.querySelector("form.comment-edit") && document.querySelector(".comment .what")?.textContent);
+    return { kept, saved };
+  `);
+  check(
+    "a message with a listed word is refused, and a refused rewrite keeps what was typed until it is put right",
+    mine.refused === 400 && mine.taken === 202 && rewrite.kept === "one more CASINO detail" &&
+      rewrite.saved === "one more detail, corrected",
+    JSON.stringify({ refused: mine.refused, taken: mine.taken, rewrite }),
+  );
+
+  await evaluate(`
+    const csrf = document.cookie.split(";").map(c => c.trim()).find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
+    const r = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ username: "alex", password: ${JSON.stringify(PASSWORD)} }) });
+    if (!r.ok) throw new Error("sign-in refused: " + r.status);
+  `);
+  await page.send("Page.navigate", { url: BASE + "/panel/antiabuse" });
+  await waitFor("form.word-add");
   await evaluate(`
     const csrf = document.cookie.split(";").map(c => c.trim()).find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
     await fetch("/api/antiabuse/words", { method: "PUT",

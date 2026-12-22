@@ -820,7 +820,7 @@
   "panel.address": "Alamat",
   "notifications.lead": "Saluran yang dapat dipilih setiap proyek di pengaturannya sendiri. Proyek yang dibuat setelah saluran ini ditetapkan dimulai dengannya; yang sudah ada tidak terpengaruh.",
   "notifications.off": "Tanpa saluran peladen",
-  "antiabuse.lead": "Kata-kata yang menolak laporan sebelum sampai ke antrean Anda. Satu daftar untuk seluruh peladen, dalam bahasa apa pun.",
+  "antiabuse.lead": "Kata-kata yang menolak laporan atau komentar sebelum sampai ke antrean Anda. Satu daftar untuk seluruh peladen, dalam bahasa apa pun.",
   "antiabuse.wordsTitle": "Daftar kata",
   "antiabuse.addLabel": "Tambahkan kata atau frasa",
   "antiabuse.add": "Tambah",

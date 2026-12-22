@@ -75,17 +75,27 @@ func (g Guard) inspect(except int64, title, body, answers string, stoplist []str
 	// The duplicate hash above deliberately does not include them. It is stored
 	// on the row and compared against every earlier one, so widening it would
 	// mean nothing older could ever match again.
-	written := title + " " + body + " " + answers
+	return read(title+" "+body+" "+answers, stoplist, "error.rejected"), nil
+}
 
+// InspectComment is what a stranger's message on a report goes through: the
+// links and the listed words. Not the duplicate check, which is about reports —
+// two people answering "same here" are two people, not a flood.
+func InspectComment(body string, stoplist []string) Verdict {
+	return read(body, stoplist, "error.invalid_comment")
+}
+
+// read holds the checks that need nothing but the words. listed is what the
+// sender is told when one of them is on the operator's list, which depends on
+// what they were sending.
+func read(written string, stoplist []string, listed string) Verdict {
 	if links := len(linkPattern.FindAllString(written, -1)); links > MaxLinks {
-		return Verdict{Reason: "error.too_many_links", Layer: "links"}, nil
+		return Verdict{Reason: "error.too_many_links", Layer: "links"}
 	}
-
 	if word, found := FindWord(stoplist, written); found {
-		return Verdict{Reason: "error.rejected", Layer: "stoplist", Word: word}, nil
+		return Verdict{Reason: listed, Layer: "stoplist", Word: word}
 	}
-
-	return accepted, nil
+	return accepted
 }
 
 // Honeypot is a field a person never sees and never fills in.

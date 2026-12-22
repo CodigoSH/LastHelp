@@ -24,7 +24,8 @@ model — what people write in your portal reaches your database and nowhere els
 5. **Content heuristics**: the same text again (a flood is one paragraph over
    and over), too many links, and a word list you control — a word that means
    nothing on your project is somebody else's daily traffic. It is edited on
-   the **Anti-abuse** screen (see below).
+   the **Anti-abuse** screen (see below). Comments are read for links and
+   listed words too.
 6. **A circuit breaker.** Past sixty submissions in an hour a project stops taking
    them for a while. Refusing for an hour beats handing you a queue you will not
    open.
@@ -81,12 +82,14 @@ language, because the language something arrives in is not yours to choose.
 - A word is matched **whole**: listing `ass` does not refuse `class`. Chinese,
   Japanese, Korean and Thai have no spaces to bound a word, so a word written in
   them is matched anywhere in a sentence.
-- It applies to what a stranger writes in a report: the title, the description
-  and the answers to the form. Comments are not checked against it.
-- Beside each word is how many reports it has refused. A word that stays at zero
+- It applies to what a stranger writes: the title, the description and the
+  answers of a report, and the comments of visitors and of whoever reported,
+  when they are sent and when they are changed. What the team writes is not
+  checked against it.
+- Beside each word is how many reports and comments it has refused. A word that stays at zero
   is one to take off; take it off and its count goes with it, and a word added
   again later starts from nothing.
-- It takes effect on the next report, without a restart. Up to 500 words of 60
+- It takes effect on the next report or comment, without a restart. Up to 500 words of 60
   characters, and no commas.
 
 A word that gets a report through to your queue can be added from there: the

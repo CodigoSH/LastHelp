@@ -820,7 +820,7 @@
   "panel.address": "アドレス",
   "notifications.lead": "各プロジェクトが自分の設定で選べるチャンネルです。設定した後に作成したプロジェクトはこのチャンネルで始まり、既存のプロジェクトには影響しません。",
   "notifications.off": "サーバーのチャンネルなし",
-  "antiabuse.lead": "報告がキューに届く前に断る単語です。サーバー全体で1つのリストで、言語は問いません。",
+  "antiabuse.lead": "報告やコメントがキューに届く前に断る単語です。サーバー全体で1つのリストで、言語は問いません。",
   "antiabuse.wordsTitle": "単語リスト",
   "antiabuse.addLabel": "単語またはフレーズを追加",
   "antiabuse.add": "追加",

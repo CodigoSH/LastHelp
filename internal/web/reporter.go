@@ -205,6 +205,9 @@ func (s *Server) handleEditOwnComment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "error.bad_request")
 		return
 	}
+	if !s.commentAccepted(w, it.RepoID, in.Body) {
+		return
+	}
 	switch err := s.items().ReporterEditComment(c.ID, in.Body); {
 	case errors.Is(err, item.ErrLocked):
 		writeError(w, http.StatusConflict, "error.comment_locked")
