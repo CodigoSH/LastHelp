@@ -107,6 +107,36 @@ func (s Store) write(itemID int64, author Author, authorRef string, authorID int
 	}, nil
 }
 
+// CommentCounts is how many published messages each of these reports has: what
+// anybody reading its page would count there. One waiting for the team is not
+// among them, and a note never is, because it is not a comment. A report with
+// none is not in the map, which reads as zero.
+func (s Store) CommentCounts(itemIDs []int64) (map[int64]int, error) {
+	out := map[int64]int{}
+	if len(itemIDs) == 0 {
+		return out, nil
+	}
+	args := []any{string(Published)}
+	for _, id := range itemIDs {
+		args = append(args, id)
+	}
+	rows, err := s.DB.Query(`SELECT item_id, count(*) FROM comment
+		WHERE moderation_state = ? AND item_id IN (`+placeholders(len(itemIDs))+`) GROUP BY item_id`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("counting the comments: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, fmt.Errorf("counting the comments: %w", err)
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
 // Comments returns the thread. Published only unless the caller asks for the
 // queue, so the public listing cannot accidentally show something waiting.
 func (s Store) Comments(itemID int64, moderation Moderation) ([]Comment, error) {

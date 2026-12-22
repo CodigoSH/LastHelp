@@ -283,6 +283,8 @@ export interface LandingReport {
   kind: string;
   status?: string;
   votes: number;
+  /** How many published messages it has. */
+  comment_count?: number;
   board: string;
   closed_at?: number;
   /** The day it got where it is: when its state last changed, or when it was reported. */

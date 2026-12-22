@@ -9,6 +9,7 @@
 import { escapeAttr, escapeHTML } from "../escape";
 import { choiceMenu, filterChips, filterMenu, segmented, sortMenu, type FilterGroup } from "./filterBar";
 import { icons } from "./icons";
+import { rowLead, talkMark, votesLead } from "./rowLead";
 import { boards as boardsView, kindName, type LandingBoard, type LandingModule, type LandingReport } from "./landing";
 import { emptyState, markOf, type Text } from "./templates";
 
@@ -70,14 +71,11 @@ export function listStatuses(show: string): string[] {
  * there, as on a project's own page.
  */
 export function listRow(r: LandingReport, text: Text): string {
-  const lead =
-    r.kind === "idea"
-      ? `<span class="score"><span class="count">${escapeHTML(text.number(r.votes))}</span><span class="label">${escapeHTML(text.t("item.votesLabel"))}</span></span>`
-      : `<span class="score mark kind-bug" aria-hidden="true">${icons.bug(20)}</span>`;
+  const lead = rowLead(r, text);
   const day = r.changed_at ?? r.closed_at;
   return `<a class="bd-row" href="/i/${escapeAttr(r.public_id)}">${lead}
     <span class="bd-text"><span class="bd-title">${escapeHTML(r.title)}</span>
-      <span class="bd-meta">${r.status ? `<span class="status status-${escapeAttr(r.status)}">${escapeHTML(text.t(`status.${r.status}`))}</span>` : ""}${day ? `<span>${escapeHTML(text.date(day))}</span>` : ""}</span></span>
+      <span class="bd-meta">${r.status ? `<span class="status status-${escapeAttr(r.status)}">${escapeHTML(text.t(`status.${r.status}`))}</span>` : ""}${day ? `<span>${escapeHTML(text.date(day))}</span>` : ""}${votesLead(r) ? talkMark(r, text) : ""}</span></span>
   </a>`;
 }
 

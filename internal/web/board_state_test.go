@@ -93,3 +93,69 @@ func TestThePublicListSplitsOpenFromClosedAndSaysHowMany(t *testing.T) {
 		t.Errorf("an unknown state answered %d", got)
 	}
 }
+
+// TestAListSaysHowMuchAReportWasTalkedAbout: the number on its row is what
+// anybody would count on its page. What still waits for the team is not in it,
+// and neither is what the team wrote for itself, or the difference would tell
+// a stranger that there is something they are not shown.
+func TestAListSaysHowMuchAReportWasTalkedAbout(t *testing.T) {
+	team, _, id, _ := pictureSetup(t)
+	team.publish(id)
+	stranger := team.anonymous()
+
+	var find func(v any) []any
+	find = func(v any) []any {
+		var out []any
+		switch v := v.(type) {
+		case map[string]any:
+			if v["public_id"] == id {
+				out = append(out, v["comment_count"])
+			}
+			for _, inner := range v {
+				out = append(out, find(inner)...)
+			}
+		case []any:
+			for _, inner := range v {
+				out = append(out, find(inner)...)
+			}
+		}
+		return out
+	}
+	says := func(path string, want float64) {
+		t.Helper()
+		got := find(any(decode(t, stranger.do(http.MethodGet, path, nil))))
+		if len(got) == 0 {
+			t.Errorf("%s does not list the report; this test is reading the wrong thing", path)
+		}
+		for _, n := range got {
+			if n != want {
+				t.Errorf("%s says %v comments, want %v", path, n, want)
+			}
+		}
+	}
+	const board = "/api/orgs/codigosh/repos/lastboard"
+
+	team.note(t, id, "between us")
+	if got := status(t, stranger.do(http.MethodPost, "/api/items/"+id+"/comments", map[string]string{"body": "me too"})); got >= 300 {
+		t.Fatalf("the comment answered %d", got)
+	}
+	says(board+"/items", 0)
+
+	if got := status(t, team.do(http.MethodPost, "/api/items/"+id+"/reply", map[string]string{"body": "looking at it"})); got >= 300 {
+		t.Fatalf("the reply answered %d", got)
+	}
+	says(board+"/items", 1)
+	composed := map[string]any{"bands": []map[string]any{{"id": "b", "columns": "1", "cells": [][]map[string]any{{
+		{"id": "newest", "kind": "reports", "show": "latest"},
+	}}}}}
+	if got := status(t, team.do(http.MethodPut, "/api/landing", composed)); got != http.StatusOK {
+		t.Fatalf("saving the page: %d", got)
+	}
+	says("/api/landing/lists/newest", 1)
+
+	if got := status(t, team.do(http.MethodPost, "/api/items/"+id+"/status", map[string]string{"status": "confirmed"})); got >= 300 {
+		t.Fatalf("the status answered %d", got)
+	}
+	says(board+"/roadmap", 1)
+	says(board+"/roadmap/planned", 1)
+}

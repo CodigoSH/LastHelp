@@ -815,9 +815,11 @@ describe("the roadmap page", () => {
   });
 
   test("a bug is not offered a vote and an idea shows its count", () => {
-    const html = roadmap(org as never, repo as never, [lane("planned", [item("i", "idea", { votes: 42 }), item("b", "bug", { votes: 0 })])], 1_800_000_000, text);
+    const html = roadmap(org as never, repo as never, [lane("planned", [item("i", "idea", { votes: 42 }), item("b", "bug", { votes: 9, comment_count: 3 })])], 1_800_000_000, text);
     expect(html).toContain("<b>42</b>");
-    expect(html.match(/class="rm-vote bug"/g)?.length).toBe(1);
+    expect(html).not.toContain("<b>9</b>");
+    expect(html).toContain('aria-label="[item.comments]: 3"><b>3</b>');
+    expect(html.match(/class="rm-vote talk"/g)?.length).toBe(1);
   });
 
   test("a board with nothing on it says what the page is for instead of four empty lanes", () => {
@@ -1041,15 +1043,30 @@ describe("the board page", () => {
 
   test("a bug is not given a vote count, and an idea is", () => {
     const page = html();
-    expect(page.match(/class="score mark kind-bug"/g)?.length).toBe(1);
+    expect(page.match(/class="score talk none"/g)?.length).toBe(1);
     expect(page).toContain('<span class="count">4</span>');
+  });
+
+  test("a bug leads with how much it was talked about, and an idea says it after its date, when there is any", () => {
+    const page = (n: number) => html({}, [
+      { key: "idea", total: 1, items: [item("i", "idea", { votes: 4, comment_count: n })] },
+      { key: "bug", total: 1, items: [item("b", "bug", { votes: 0, comment_count: n })] },
+    ]);
+    expect(page(3)).toMatch(/class="score talk" role="img" title="\[item\.comments\]: 3" aria-label="\[item\.comments\]: 3"><span class="count">3<\/span>/);
+    expect(page(3).match(/class="talk-mark"/g)?.length).toBe(1);
+    expect(page(0)).toContain('class="score talk none"');
+    expect(page(0)).not.toContain("talk-mark");
+    // The same in the dialog that has them all.
+    const all = boardDialogList([item("b", "bug", { comment_count: 5 }), item("i", "idea", { votes: 1, comment_count: 2 })], 2, text);
+    expect(all).toContain('aria-label="[item.comments]: 5"');
+    expect(all.match(/class="talk-mark"/g)?.length).toBe(1);
   });
 
   test("a project that takes no votes offers no way to rank by them and draws no count", () => {
     const off = board(org as never, { ...repo, votes: false } as never, lanes as never, filters, tiles, null, "idea", text);
     expect(off).not.toContain("board.sortVotes");
     expect(off).not.toContain('<span class="count">4</span>');
-    expect(off).toContain('class="score mark kind-idea"');
+    expect(off).toContain('class="score talk none"');
     // And a project that does (the default, and what an older project is) keeps both.
     const on = html();
     expect(on).toContain("board.sortVotes");

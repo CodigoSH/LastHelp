@@ -9,6 +9,7 @@
 import { escapeAttr, escapeHTML } from "../escape";
 import type { ItemSummary } from "../api";
 import { icons } from "./icons";
+import { talkName, votesLead } from "./rowLead";
 import type { Text } from "./templates";
 import { filterChipsHost, segmented, sortMenu, type FilterGroup } from "./filterBar";
 
@@ -31,12 +32,14 @@ export function roadmapKind(text: Text, kind: string): string {
   return `<span class="kind kind-${escapeAttr(kind)}">${kind === "bug" ? icons.bug(13) : icons.idea(13)}<span class="kind-name">${escapeHTML(text.t(`kind.${kind}`))}</span></span>`;
 }
 
-/** An idea's votes in a tile; a bug, which is not voted on, its icon — and an idea too, on a project without votes. */
+/** An idea's votes in a tile; for a bug, which is not voted on, how much it has been talked about — and for an idea too, on a project without votes. */
 export function voteTile(text: Text, item: ItemSummary, votes = true): string {
-  if (item.kind === "idea" && !votes) return `<span class="rm-vote bug" aria-hidden="true">${icons.idea(18)}</span>`;
-  return item.kind === "idea"
-    ? `<span class="rm-vote"><b>${escapeHTML(text.number(item.votes))}</b><small>${escapeHTML(text.t("roadmap.votes"))}</small></span>`
-    : `<span class="rm-vote bug" aria-hidden="true">${icons.bug(18)}</span>`;
+  if (votesLead(item, votes)) {
+    return `<span class="rm-vote"><b>${escapeHTML(text.number(item.votes))}</b><small>${escapeHTML(text.t("roadmap.votes"))}</small></span>`;
+  }
+  const n = item.comment_count ?? 0;
+  const name = escapeAttr(talkName(item, text));
+  return `<span class="rm-vote talk${n === 0 ? " none" : ""}" role="img" title="${name}" aria-label="${name}"><b>${escapeHTML(text.number(n))}</b>${icons.comment(12)}</span>`;
 }
 
 /** What marks a finished row: a tick for what was delivered, a dashed ring for what was declined. */

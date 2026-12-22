@@ -729,6 +729,21 @@ async function main() {
     const c = (await fetch("/api/orgs/acme/repos/atlas/items?limit=1&state=open").then(r => r.json())).counts;
     return { open: c.open, closed: c.closed, ideas: c.open_idea, bugs: c.open_bug };
   `);
+  // A problem starts with how much it has been talked about: the number its own page counts.
+  const talk = await evaluate(`
+    // One report, one request: this journey already asks close to all a visitor may in a minute.
+    const r = document.querySelector('[data-bd-lane="bug"] .bd-row');
+    return {
+      row: Number(r.querySelector(".score.talk .count")?.textContent.replace(/\\D/g, "") || -1),
+      page: (await fetch("/api/items/" + r.getAttribute("href").slice(3)).then((x) => x.json())).comments.length,
+      named: !!r.querySelector(".score.talk")?.getAttribute("aria-label"),
+    };
+  `);
+  check(
+    "a problem on the board starts with its comments, as many as its page has",
+    talk.page > 0 && talk.row === talk.page && talk.named,
+    JSON.stringify(talk),
+  );
   const wait = `const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };`;
   const closedWords = await evaluate(`
     const words = await fetch("/locales/" + document.documentElement.lang + ".json").then(r => r.json());
@@ -914,7 +929,7 @@ async function main() {
   // The review pane's walk above spends most of the server's per-address allowance, so
   // this waits for some of it back: a page that is refused reads as a failure of what
   // it shows, which it is not.
-  await sleep(15000);
+  await sleep(45_000);
   await goTo("/acme/atlas?state=closed", ".bd-row, .bd-quiet, .bd-empty, .rev-row");
   const cerrados = await evaluate(`
     const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };

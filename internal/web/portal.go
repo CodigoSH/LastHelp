@@ -203,8 +203,11 @@ func (s *Server) handleListItems(w http.ResponseWriter, r *http.Request) {
 
 	voter := s.voterID(w, r)
 	out := make([]map[string]any, 0, len(list))
+	talk := s.commentCounts(list)
 	for _, it := range list {
-		out = append(out, s.describeItem(it, voter))
+		entry := s.describeItem(it, voter)
+		entry["comment_count"] = talk[it.ID]
+		out = append(out, entry)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out, "total": total, "counts": counts})
 }
@@ -233,8 +236,10 @@ func (s *Server) handleRoadmap(w http.ResponseWriter, r *http.Request) {
 	byLane := map[item.Lane][]map[string]any{}
 	for _, view := range views {
 		entries := make([]map[string]any, 0, len(view.Items))
+		talk := s.commentCounts(view.Items)
 		for _, it := range view.Items {
 			entry := s.describeItem(it, voter)
+			entry["comment_count"] = talk[it.ID]
 			// When it ended, for the lanes that read as a history. Not sent for an
 			// item that is still open: there is no such moment yet.
 			if view.Lane.Finished() && !it.ClosedAt.IsZero() {
@@ -305,8 +310,10 @@ func (s *Server) handleRoadmapLane(w http.ResponseWriter, r *http.Request) {
 	}
 	voter := s.voterID(w, r)
 	entries := make([]map[string]any, 0, len(items))
+	talk := s.commentCounts(items)
 	for _, it := range items {
 		entry := s.describeItem(it, voter)
+		entry["comment_count"] = talk[it.ID]
 		if lane.Finished() && !it.ClosedAt.IsZero() {
 			entry["closed_at"] = it.ClosedAt.Unix()
 		}
@@ -984,6 +991,20 @@ func describeFields(fields []item.Field) []map[string]any {
 		out = append(out, map[string]any{"key": f.Key, "label": f.Label, "value": f.Value})
 	}
 	return out
+}
+
+// commentCounts is how many published messages each of these reports has. A list
+// is still worth sending without them, so a failure is logged and reads as none.
+func (s *Server) commentCounts(list []item.Item) map[int64]int {
+	ids := make([]int64, 0, len(list))
+	for _, it := range list {
+		ids = append(ids, it.ID)
+	}
+	counts, err := s.items().CommentCounts(ids)
+	if err != nil {
+		slog.Error("counting the comments of a list", "error", err)
+	}
+	return counts
 }
 
 func (s *Server) describeItem(it item.Item, voter string) map[string]any {

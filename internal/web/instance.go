@@ -815,6 +815,7 @@ func (s *Server) reportRows(boards []org.Board, ask item.Filter, want rowsWanted
 		}
 	}
 
+	talk := s.commentCounts(items)
 	out := make([]map[string]any, 0, len(items))
 	for _, it := range items {
 		row := map[string]any{
@@ -824,6 +825,8 @@ func (s *Server) reportRows(boards []org.Board, ask item.Filter, want rowsWanted
 			"status":    string(it.Status),
 			"votes":     it.VoteCount,
 			"board":     byID[it.RepoID].Name,
+
+			"comment_count": talk[it.ID],
 		}
 		if !it.ClosedAt.IsZero() {
 			row["closed_at"] = it.ClosedAt.Unix()

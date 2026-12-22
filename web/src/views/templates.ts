@@ -20,6 +20,7 @@ import { escapeAttr, escapeHTML } from "../escape";
 import { trendChart } from "./charts";
 import { overviewDialog } from "./overviewDetail";
 import { monthGroups, roadmapDialog, roadmapKind, voteTile } from "./roadmapModal";
+import { rowLead, talkMark, votesLead } from "./rowLead";
 import { laneCap, type LaneKey, type Tiles } from "../services/boardState";
 import { icons } from "./icons";
 import { choiceMenu, chosenValues, filterChips, filterChipsHost, filterMenu, segmented, sortMenu, type FilterGroup, type FilterOption } from "./filterBar";
@@ -423,15 +424,10 @@ export function board(
 
 /** A report in a lane. The kind is the lane's, so the line under the title is its state and the day it got there: the day it was reported until the team moves it. */
 export function boardLaneRow(item: ItemSummary, text: Text, votes = true): string {
-  const lead =
-    item.kind === "idea" && votes
-      ? `<span class="score${item.voted ? " voted" : ""}"><span class="count">${escapeHTML(text.number(item.votes))}</span><span class="label">${escapeHTML(text.t("item.votesLabel"))}</span></span>`
-      : item.kind === "idea"
-      ? `<span class="score mark kind-idea" aria-hidden="true">${icons.idea(20)}</span>`
-      : `<span class="score mark kind-bug" aria-hidden="true">${icons.bug(20)}</span>`;
+  const lead = rowLead(item, text, votes);
   return `<a class="bd-row" href="/i/${escapeAttr(item.public_id)}">${lead}
     <span class="bd-text"><span class="bd-title">${escapeHTML(item.title)}</span>
-      <span class="bd-meta"><span class="status status-${escapeAttr(item.status)}">${escapeHTML(text.t(`status.${item.status}`))}</span><span>${escapeHTML(text.date(item.status_changed_at ?? item.created_at))}</span></span></span>
+      <span class="bd-meta"><span class="status status-${escapeAttr(item.status)}">${escapeHTML(text.t(`status.${item.status}`))}</span><span>${escapeHTML(text.date(item.status_changed_at ?? item.created_at))}</span>${votesLead(item, votes) ? talkMark(item, text) : ""}</span></span>
   </a>`;
 }
 
@@ -492,21 +488,13 @@ export function boardDialogList(items: ItemSummary[], total: number, text: Text,
  * a number nobody can name, which is why every counter in this house is written
  * as a label and a value.
  *
- * A bug gets the same tile with its mark in it rather than nothing, so that
- * every title on a mixed board starts on the same vertical line. Two hundred
- * people agreeing that something crashes does not make it crash harder, so a
- * bug is not given a count.
+ * A bug gets the same tile with how much it has been talked about, so that every
+ * title on a mixed board starts on the same vertical line. Two hundred people
+ * agreeing that something crashes does not make it crash harder, so it is never
+ * given a count of votes.
  */
 export function itemRow(item: ItemSummary, text: Text, votes = true): string {
-  const lead =
-    item.kind === "idea" && votes
-      ? `<span class="score${item.voted ? " voted" : ""}">
-           <span class="count">${escapeHTML(text.number(item.votes))}</span>
-           <span class="label">${escapeHTML(text.t("item.votesLabel"))}</span>
-         </span>`
-      : item.kind === "idea"
-      ? `<span class="score mark kind-idea" aria-hidden="true">${icons.idea(20)}</span>`
-      : `<span class="score mark kind-bug" aria-hidden="true">${icons.bug(20)}</span>`;
+  const lead = rowLead(item, text, votes);
 
   return `<li><a class="item" href="/i/${escapeAttr(item.public_id)}">
     ${lead}
@@ -517,7 +505,7 @@ export function itemRow(item: ItemSummary, text: Text, votes = true): string {
           ${item.kind === "bug" ? icons.bug(13) : icons.idea(13)}
           <span class="kind-name">${escapeHTML(text.t(`kind.${item.kind}`))}</span>
         </span>
-        <span class="when">${escapeHTML(text.date(item.status_changed_at ?? item.created_at))}</span>
+        <span class="when">${escapeHTML(text.date(item.status_changed_at ?? item.created_at))}</span>${votesLead(item, votes) ? talkMark(item, text) : ""}
       </span>
     </span>
     <span class="status status-${escapeAttr(item.status)}">${escapeHTML(text.t(`status.${item.status}`))}</span>

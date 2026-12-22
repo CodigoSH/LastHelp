@@ -193,6 +193,8 @@ export interface ItemSummary {
   status: string;
   votes: number;
   voted: boolean;
+  /** How many published messages it has. Only on the public lists. */
+  comment_count?: number;
   /** False once the team has answered an idea: the count stays, the button goes.
    *  Absent means votable, which is what the team's own views carry. */
   votable?: boolean;
