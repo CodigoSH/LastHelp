@@ -427,6 +427,7 @@ func (s *Server) routes() {
 // here, and why nothing behind a session is served by this handler.
 func (s *Server) static() http.Handler {
 	files := http.FileServerFS(s.assets)
+	built := newAssetServer(s.assets, s.shell)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			http.NotFound(w, r)
@@ -439,6 +440,11 @@ func (s *Server) static() http.Handler {
 		clean := path.Clean(r.URL.Path)
 		if clean == "/" || path.Ext(clean) == "" {
 			s.serveShell(w, r)
+			return
+		}
+		// The bare index has no language in it: the file server sends whoever
+		// asks for it by name to the page, and answers what is not there.
+		if clean != "/index.html" && built.serve(w, r, strings.TrimPrefix(clean, "/")) {
 			return
 		}
 		files.ServeHTTP(w, r)
