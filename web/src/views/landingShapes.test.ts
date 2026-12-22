@@ -1,7 +1,9 @@
 // The shapes a page can have, and the designs that are more than the usual rows dressed otherwise.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { BAND_HEIGHT, headingWords, landingPage, module, rowHeight, rowOf, type LandingContext, type LandingModule, type LandingPage, type LandingReport } from "./landing";
+import {
+  BAND_HEIGHT, MIN_SPLIT, TWELFTHS, addColumn, dropColumn, hasMiddle, headingWords, landingPage, module, moveColumn, moveSplit, rowHeight, rowOf, setSplit, splitOf,
+  type LandingBand, type LandingContext, type LandingModule, type LandingPage, type LandingReport } from "./landing";
 
 const text = {
   t: (k: string, v?: Record<string, string>) => (v ? `[${k} ${Object.values(v).join(" ")}]` : `[${k}]`),
@@ -159,4 +161,73 @@ test("a module is as tall as the tallest asked for in its row", () => {
   expect(rowHeight(rowOf(two, "c"))).toBe(200);
   expect(rowOf({ ...two, columns: "mosaic", cells: [two.cells[0]!] }, "c").map((m) => m.id)).toEqual(["c"]);
   expect(rowOf({ ...two, columns: "tabs", cells: [two.cells[0]!] }, "c").map((m) => m.id)).toEqual(["a", "c"]);
+});
+
+describe("the columns of a band", () => {
+  const band = (columns: LandingBand["columns"], n: number, split?: number[]): LandingBand => ({
+    id: "b",
+    columns,
+    cells: Array.from({ length: n }, (_, i) => [{ id: `m${i}`, kind: "text" as const }]),
+    ...(split ? { split } : {}),
+  });
+  const ids = (b: LandingBand) => b.cells.map((c) => c.map((m) => m.id).join());
+
+  test("a split a layout has is that layout, and another is written down", () => {
+    const b = band("1-1", 2);
+    setSplit(b, [5, 7]);
+    expect([b.columns, b.split]).toEqual(["1-1", [5, 7]]);
+    setSplit(b, [8, 4]);
+    expect([b.columns, b.split]).toEqual(["2-1", undefined]);
+    // The mark between two columns stays when the line lands on a layout of its own.
+    expect(hasMiddle(b)).toBe(true);
+    expect(hasMiddle(band("1-1-1", 3))).toBe(false);
+    expect(splitOf(b)).toEqual([8, 4]);
+    expect(splitOf(band("mosaic", 1))).toEqual([]);
+  });
+
+  test("the line stops at the least a column takes, and only its neighbours move", () => {
+    expect(moveSplit([4, 4, 4], 0, 6)).toEqual([5, 3, 4]);
+    expect(moveSplit([4, 4, 4], 1, 11)).toEqual([4, 5, 3]);
+    expect(moveSplit([4, 4, 4], 1, -3)).toEqual([4, 3, 5]);
+  });
+
+  test("equal columns stay equal when one comes or goes, and others only touch the one beside", () => {
+    const even = band("1-1", 2);
+    addColumn(even, 0, true).push({ id: "new", kind: "text" });
+    expect([ids(even), splitOf(even)]).toEqual([["m0", "new", "m1"], [4, 4, 4]]);
+    dropColumn(even, 1);
+    expect([even.columns, ids(even)]).toEqual(["1-1", ["m0", "m1"]]);
+
+    const uneven = band("1-1", 2, [5, 7]);
+    addColumn(uneven, 1, false).push({ id: "new", kind: "text" });
+    expect([ids(uneven), splitOf(uneven)]).toEqual([["m0", "new", "m1"], [5, 3, 4]]);
+    dropColumn(uneven, 0);
+    expect(splitOf(uneven)).toEqual([8, 4]);
+  });
+
+  test("every split adds up to the width", () => {
+    for (const parts of [[3, 9], [9, 3], [3, 3, 6], [5, 4, 3]])
+      for (let at = 0; at < parts.length; at++)
+        for (const after of [true, false]) {
+          const b = band(Array(parts.length).fill("1").join("-") as LandingBand["columns"], parts.length, parts);
+          addColumn(b, at, after);
+          expect(splitOf(b).reduce((a, w) => a + w)).toBe(12);
+          expect(Math.min(...splitOf(b))).toBeGreaterThanOrEqual(3);
+          expect(splitOf(b).length).toBe(b.cells.length);
+        }
+  });
+
+  test("a column that moves takes its width along", () => {
+    const b = band("1-1-1", 3, [5, 4, 3]);
+    moveColumn(b, 0, 2, true);
+    expect([ids(b), splitOf(b)]).toEqual([["m1", "m2", "m0"], [4, 3, 5]]);
+    moveColumn(b, 2, 0, false);
+    expect([ids(b), splitOf(b)]).toEqual([["m0", "m1", "m2"], [5, 4, 3]]);
+  });
+
+  test("the server holds the same ends", () => {
+    const go = readFileSync(new URL("../../../internal/core/landing/landing.go", import.meta.url), "utf8");
+    expect(go).toContain(`twelfths = ${TWELFTHS}\n`);
+    expect(go).toContain(`minSplit = ${MIN_SPLIT}\n`);
+  });
 });

@@ -159,7 +159,10 @@ const (
 	BackgroundSheet = "sheet"
 	BackgroundSolid = "solid"
 
-	WidthFull = "full"
+	// A band is as wide as the page unless it says otherwise: narrower, wider, or from edge to edge.
+	WidthNarrow = "narrow"
+	WidthWide   = "wide"
+	WidthFull   = "full"
 
 	SpacingCompact = "compact"
 	SpacingAiry    = "airy"
@@ -381,6 +384,10 @@ type Band struct {
 	Columns Columns    `json:"columns"`
 	Cells   [][]Module `json:"cells"`
 
+	// Split is how many twelfths each column takes, when the operator moved the line between two of them to a place no
+	// layout has. Empty is the layout's own.
+	Split []int `json:"split,omitempty"`
+
 	// Name is drawn as a pill on the band, and empty draws none — except on
 	// the bands of the default page, whose names come from the visitor's
 	// language. HideName is how one of those loses its pill: an empty name
@@ -522,6 +529,10 @@ const (
 	// two windows. The editor holds the same two.
 	minHeight = 40
 	maxHeight = 2000
+
+	// A band's width is counted in twelfths, and minSplit is the least a column takes. The editor holds the same two.
+	twelfths = 12
+	minSplit = 3
 )
 
 // ErrUnknownKind means a module nothing here can draw.
@@ -751,10 +762,13 @@ func (b Band) validate() error {
 	if len(b.Cells) != n {
 		return fmt.Errorf("band %q has %d columns and %d cells", b.ID, n, len(b.Cells))
 	}
+	if err := b.validateSplit(); err != nil {
+		return err
+	}
 	if !oneOf(b.Background, "", BackgroundSoft, BackgroundAccent, BackgroundSheet, BackgroundSolid) {
 		return fmt.Errorf("band %q has the background %q", b.ID, b.Background)
 	}
-	if !oneOf(b.Width, "", WidthFull) {
+	if !oneOf(b.Width, "", WidthNarrow, WidthWide, WidthFull) {
 		return fmt.Errorf("band %q has the width %q", b.ID, b.Width)
 	}
 	if !oneOf(b.Spacing, "", SpacingCompact, SpacingAiry, SpacingScreen) {
@@ -765,6 +779,27 @@ func (b Band) validate() error {
 	}
 	if runes(b.Name) > maxLabel || runes(b.About) > maxDesc {
 		return fmt.Errorf("band %q has a name or a line that is too long", b.ID)
+	}
+	return nil
+}
+
+// validateSplit holds a split to one part for each column, none too narrow to read, and the twelve between them.
+func (b Band) validateSplit() error {
+	if len(b.Split) == 0 {
+		return nil
+	}
+	if b.Columns.count() < 2 || len(b.Split) != b.Columns.count() {
+		return fmt.Errorf("band %q splits %d columns in %d", b.ID, b.Columns.count(), len(b.Split))
+	}
+	sum := 0
+	for _, w := range b.Split {
+		if w < minSplit || w > twelfths {
+			return fmt.Errorf("band %q has a column of %d twelfths", b.ID, w)
+		}
+		sum += w
+	}
+	if sum != twelfths {
+		return fmt.Errorf("band %q splits its width in %d twelfths", b.ID, sum)
 	}
 	return nil
 }

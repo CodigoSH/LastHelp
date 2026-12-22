@@ -35,6 +35,88 @@ export function columnCount(c: LandingColumns): number {
   return c.split("-").length;
 }
 
+/** A band's width is counted in twelfths, and this is the least a column takes. The server holds the same two. */
+export const TWELFTHS = 12;
+export const MIN_SPLIT = 3;
+/** The most columns a band has side by side. */
+export const MAX_COLUMNS = 4;
+
+/** What each layout divides its width into; the two that are not columns divide nothing. */
+const LAYOUT_SPLIT: Partial<Record<LandingColumns, number[]>> = {
+  "1": [12],
+  "1-1": [6, 6],
+  "2-1": [8, 4],
+  "1-2": [4, 8],
+  "1-1-1": [4, 4, 4],
+  "1-1-1-1": [3, 3, 3, 3],
+};
+
+/** Two columns meet in one place, which is where the mark goes, however wide each of them is. */
+export function hasMiddle(b: LandingBand): boolean {
+  return b.columns === "1-1" || b.columns === "2-1" || b.columns === "1-2";
+}
+
+/** How many twelfths each column of a band takes, or nothing for a mosaic and for tabs. */
+export function splitOf(b: LandingBand): number[] {
+  return [...(b.split ?? LAYOUT_SPLIT[b.columns] ?? [])];
+}
+
+/** Divides a band again: with the layout that has those parts, or with the parts written down when none has. */
+export function setSplit(b: LandingBand, parts: number[]): void {
+  const ready = (Object.keys(LAYOUT_SPLIT) as LandingColumns[]).find((l) => LAYOUT_SPLIT[l]!.join() === parts.join());
+  b.columns = ready ?? (Array(parts.length).fill("1").join("-") as LandingColumns);
+  if (ready) delete b.split;
+  else b.split = parts;
+}
+
+/** The parts with the line after one of them moved, which only its two neighbours feel. */
+export function moveSplit(parts: number[], at: number, to: number): number[] {
+  const both = parts[at]! + parts[at + 1]!;
+  const next = [...parts];
+  next[at] = Math.min(both - MIN_SPLIT, Math.max(MIN_SPLIT, to));
+  next[at + 1] = both - next[at]!;
+  return next;
+}
+
+const evenly = (n: number): number[] => Array(n).fill(TWELFTHS / n) as number[];
+const isEven = (parts: number[]): boolean => parts.every((w) => w === parts[0]);
+
+/** An empty column before or after another. Equal columns stay equal; otherwise the one beside it gives up half. */
+export function addColumn(b: LandingBand, beside: number, after: boolean): LandingModule[] {
+  const parts = splitOf(b);
+  const cell: LandingModule[] = [];
+  const at = after ? beside + 1 : beside;
+  b.cells.splice(at, 0, cell);
+  const half = Math.floor(parts[beside]! / 2);
+  if (isEven(parts) || half < MIN_SPLIT) return setSplit(b, evenly(b.cells.length)), cell;
+  parts[beside]! -= half;
+  parts.splice(at, 0, half);
+  setSplit(b, parts);
+  return cell;
+}
+
+/** Moves a column beside another, as wide as it was. */
+export function moveColumn(b: LandingBand, from: number, beside: number, after: boolean): void {
+  const parts = splitOf(b);
+  const [cell] = b.cells.splice(from, 1);
+  const [width] = parts.splice(from, 1);
+  const at = beside - (from < beside ? 1 : 0) + (after ? 1 : 0);
+  b.cells.splice(at, 0, cell!);
+  parts.splice(at, 0, width!);
+  setSplit(b, parts);
+}
+
+/** Takes a column away. Equal columns stay equal; otherwise the one before it has its room. */
+export function dropColumn(b: LandingBand, at: number): void {
+  const parts = splitOf(b);
+  const even = isEven(parts);
+  const [gone] = parts.splice(at, 1);
+  b.cells.splice(at, 1);
+  if (even) return setSplit(b, evenly(b.cells.length));
+  parts[Math.max(0, at - 1)]! += gone!;
+  setSplit(b, parts);
+}
+
 export interface LandingLink {
   label: string;
   /** "bug" and "idea" are where something is reported from, whichever projects there are; "section" is a place on this page. */
@@ -111,10 +193,17 @@ export interface LandingModule {
   caption?: string;
 }
 
+export type LandingWidth = "" | "narrow" | "wide" | "full";
+
+/** How wide a band can be, from the narrowest. */
+export const BAND_WIDTHS: LandingWidth[] = ["narrow", "", "wide", "full"];
+
 export interface LandingBand {
   id: string;
   columns: LandingColumns;
   cells: LandingModule[][];
+  /** How many twelfths each column takes, when no layout has them. */
+  split?: number[];
   name?: string;
   hide_name?: boolean;
   /** The line under the band's name. */
@@ -122,7 +211,7 @@ export interface LandingBand {
   /** The installation's mark where its two columns meet. */
   seal?: boolean;
   background?: "" | "soft" | "accent" | "sheet" | "solid";
-  width?: "" | "full";
+  width?: LandingWidth;
   spacing?: "" | "compact" | "airy" | "screen";
   /** The least it measures from edge to edge, in pixels, when the operator set it by hand; over the spacing. */
   height?: number;
@@ -464,6 +553,20 @@ export function moduleHeight(px: number): string {
   return `sized sized-${px}`;
 }
 
+/** The grid of columns that takes some parts, for a rule. A column is never too narrow for a word, whatever its part. */
+export function splitTemplate(parts: number[]): string {
+  const least = `min(15rem, 100% / ${parts.length} - var(--gap))`;
+  return parts.map((w) => `minmax(${least}, ${w}fr)`).join(" ");
+}
+
+/** The classes of a band whose columns take parts of their own, with their rule in the adopted sheet. */
+function splitClass(b: LandingBand): string {
+  if (!b.split?.length || !b.split.every((w) => Number.isInteger(w) && w > 0 && w < TWELFTHS)) return "";
+  const name = `split-${b.split.join("-")}`;
+  setRule(name, `.lp-cols.${name} { --split: ${splitTemplate(b.split)}; --first: ${b.split[0]}; }`);
+  return ` split ${name}`;
+}
+
 /** The designs of a list of reports that are one row under another, which can be told apart line by line. */
 const IN_LINES = new Set(["", "door", "ranked", "timeline", "headlines", "table"]);
 
@@ -491,7 +594,7 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
   const classes = [
     "lp-band",
     b.background ? `bg-${b.background}` : "",
-    b.width === "full" ? "full" : "",
+    b.width === "full" ? "full" : b.width ? `width-${b.width}` : "",
     bandHeight(b.height) || `space-${b.spacing || "normal"}`,
     b.overlap ? "overlap" : "",
   ]
@@ -506,19 +609,21 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
   }>
     ${ctx.editing ? bandTools(text) : ""}
     <div class="lp-inner">
+      ${ctx.editing ? widthHandles(b, text) : ""}
       ${name ? `<h2 class="lp-pill"><span>${escapeHTML(name)}</span></h2>` : ""}
       ${line ? `<p class="lp-pill-line">${escapeHTML(line)}</p>` : ""}
       ${b.columns === "tabs" ? tabs(b, ctx, text) : ""}
-      <div class="lp-cols cols-${escapeAttr(b.columns)}${shared ? " lined" : ""}">
+      <div class="lp-cols cols-${escapeAttr(b.columns)}${splitClass(b)}${shared ? " lined" : ""}">
         ${b.cells
           .map(
-            (cell, i) => `<div class="lp-col${shared ? ` ${moduleHeight(rowHeight(rowOf(b, cell[0]!.id)))}` : ""}" data-column="${i}">
+            (cell, i) => `<div class="lp-col${(splitOf(b)[i] ?? TWELFTHS) < TWELFTHS / 2 ? " slim" : ""}${shared ? ` ${moduleHeight(rowHeight(rowOf(b, cell[0]!.id)))}` : ""}" data-column="${i}">
+              ${ctx.editing && i < b.cells.length - 1 ? splitHandle(splitOf(b), i, text) : ""}
               ${cell.map((m) => module(m, ctx, text, b.columns === "tabs" && m.id !== shownTab(b, ctx), rowHeight(rowOf(b, m.id)))).join("")}
               ${ctx.editing ? addModule(b.id, i, cell.length === 0, text) : ""}
             </div>`,
           )
           .join("")}
-        ${b.seal && b.columns === "1-1" ? `<span class="lp-seal" aria-hidden="true">${logo(ctx.instance.logo, "small")}</span>` : ""}
+        ${b.seal && hasMiddle(b) ? `<span class="lp-seal" aria-hidden="true">${logo(ctx.instance.logo, "small")}</span>` : ""}
       </div>
     </div>
     ${ctx.editing ? heightHandle(b.height ?? 0, text, "landing.resize") : ""}
@@ -655,6 +760,32 @@ function heightHandle(height: number, text: Text, words: "landing.resize" | "lan
       aria-label="${label}" title="${label}" aria-valuemin="${BAND_HEIGHT.min}" aria-valuemax="${BAND_HEIGHT.max}"${
         height ? ` aria-valuenow="${height}"` : ""
       }><span class="lpe-height-grip">${icons.resize(13)}<output>${height ? escapeHTML(text.number(height)) : ""}</output></span></div>`;
+}
+
+/** The line between two columns, which is pulled to give one what the other loses. */
+function splitHandle(parts: number[], at: number, text: Text): string {
+  if (parts.length < 2) return "";
+  const label = escapeAttr(text.t("landing.resizeColumns"));
+  return `<div class="lpe-split" data-split="${at}" role="separator" aria-orientation="vertical" tabindex="0" aria-label="${label}" title="${label}"
+      aria-valuemin="${MIN_SPLIT}" aria-valuemax="${parts[at]! + parts[at + 1]! - MIN_SPLIT}" aria-valuenow="${parts[at]}"><output></output></div>`;
+}
+
+/** What each width of a section is called. */
+export function widthName(w: LandingWidth, text: Text): string {
+  const names = { "": "landing.widthPage", narrow: "landing.widthNarrow", wide: "landing.widthWide", full: "landing.widthFull" };
+  return text.t(names[w]);
+}
+
+/** The two sides of a section, which are pulled to make it narrower or wider. */
+function widthHandles(b: LandingBand, text: Text): string {
+  const label = escapeAttr(text.t("landing.resizeWidth"));
+  const w = b.width ?? "";
+  return ["start", "end"]
+    .map(
+      (side) => `<div class="lpe-side is-${side}" data-side="${side}" role="slider" tabindex="0" aria-label="${label}" title="${label}"
+        aria-valuemin="0" aria-valuemax="${BAND_WIDTHS.length - 1}" aria-valuenow="${BAND_WIDTHS.indexOf(w)}" aria-valuetext="${escapeAttr(widthName(w, text))}"></div>`,
+    )
+    .join("");
 }
 
 /**

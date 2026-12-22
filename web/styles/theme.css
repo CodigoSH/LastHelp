@@ -1936,10 +1936,15 @@ body > main:has(> .lp) {
 @container lp-page (min-width: 136rem) { .lp-inner { --grown: 1.35; } }
 @container lp-page (min-width: 156rem) { .lp-inner { --grown: 1.5; } }
 
+/* Never narrower than the page: what it keeps from the window is the page's own margin until there is more to give. */
+.lp-band.full { --edge: clamp(1.25rem, (100cqi - var(--page)) / 2, 2rem); }
 .lp-band.full > .lp-inner {
   max-inline-size: none;
-  padding-inline: clamp(1rem, 2.5vw, 2rem);
+  padding-inline: var(--edge);
 }
+
+.lp-band.width-narrow > .lp-inner { max-inline-size: calc(var(--page) * 0.66); }
+.lp-band.width-wide > .lp-inner { max-inline-size: calc(var(--page) * 1.2); }
 
 .lp-band.space-compact > .lp-inner { padding-block: 1.25rem; }
 .lp-band.space-normal > .lp-inner { padding-block: clamp(1.75rem, 4cqi, 2.75rem); }
@@ -1961,18 +1966,16 @@ body > main:has(> .lp) {
 
 /* A row of modules as tall as the operator pulled it: a least, as a section's is. A module that scales its words
    divides it back, so the row stays level. */
-@container lp (min-width: 45.01rem) { .lp-mod.sized { min-block-size: calc(var(--mod) / var(--own-zoom, 1)); } }
-.lp-mod.sized { box-sizing: border-box; }
-.lp-band.is-measuring .lp-mod { flex: 0 0 auto; align-self: start; min-block-size: 0; }
+.lp-mod.sized { box-sizing: border-box; min-block-size: calc(var(--mod) * var(--share, 1) / var(--own-zoom, 1)); }
+/* Said three times, to win over the rule that has the last module of a column take what is left. */
+.lp-band.is-measuring.is-measuring.is-measuring .lp-mod { flex: 0 0 auto; align-self: start; min-block-size: 0; }
 .lp-band.is-measuring .lp-col::after { display: none; }
 /* Columns that share their lines take no least height from a module in them. A strut in the column asks for it, and
    one line near the foot, which nothing fills, is the one that takes it. */
-.lined > .lp-col.sized::after { content: ""; grid-row: 1 / -2; grid-column: 1; block-size: var(--mod); visibility: hidden; }
+.lined > .lp-col.sized::after { content: ""; grid-row: 1 / -2; grid-column: 1; block-size: calc(var(--mod) * var(--share, 1)); visibility: hidden; }
 .lp-cols.lined:has(> .lp-col.sized) { grid-template-rows: repeat(25, auto) 1fr auto auto; }
-@container lp (max-width: 45rem) {
-  .lp-mod.sized { min-block-size: calc(var(--mod) * 0.6 / var(--own-zoom, 1)); }
-  .lined > .lp-col.sized::after { block-size: calc(var(--mod) * 0.6); }
-}
+/* On a phone it keeps a share, as a section does. Said on the columns, for a narrow one answers as a phone itself. */
+@container lp (max-width: 45rem) { .lp-cols { --share: 0.6; } }
 
 /* A section's name: set in the flow above its columns, with a short bar of the accent before it and a hairline
    running out to the edge, so it reads as a heading and not as a label stuck to the page. */
@@ -2004,7 +2007,8 @@ body > main:has(> .lp) {
 
 .lp-cols {
   display: grid;
-  gap: 1.25rem;
+  --gap: 1.25rem;
+  gap: var(--gap);
   /* Every column as tall as the tallest: two lists side by side end on one
      line rather than one short and one long. */
   align-items: stretch;
@@ -2017,12 +2021,19 @@ body > main:has(> .lp) {
 .lp-cols.cols-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .lp-cols.cols-1-1-1-1 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
+.lp-cols.split { grid-template-columns: var(--split); }
+
 .lp-col {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
   min-inline-size: 0;
 }
+
+/* A column of less than half is about as wide as a phone, and what is in it is laid out as on one: it stands for the
+   page in every rule that asks how wide that is. Not where columns share their lines, which a container of its own
+   would cut; the lists that do are readable at this width as they are. */
+.lp-cols:not(.lined) > .lp-col.slim { container: lp / inline-size; }
 
 /* The last module of a column takes what is left, which is what lines the
    bottoms up across the band. */
@@ -2109,11 +2120,11 @@ body > main:has(> .lp) {
 /* Air: the space inside every section, and between columns. */
 .lp.d-compact .lp-band.space-normal > .lp-inner { padding-block: 1.5rem; }
 .lp.d-compact .lp-band.space-airy > .lp-inner { padding-block: 2.5rem; }
-.lp.d-compact .lp-cols { gap: 0.85rem; }
+.lp.d-compact .lp-cols { --gap: 0.85rem; }
 .lp.d-compact .lp-mod.style-card, .lp.d-compact .lp-mod.style-soft { padding: 0.85rem 0.95rem; }
 .lp.d-airy .lp-band.space-normal > .lp-inner { padding-block: clamp(3rem, 7cqi, 4.5rem); }
 .lp.d-airy .lp-band.space-compact > .lp-inner { padding-block: 2.25rem; }
-.lp.d-airy .lp-cols { gap: 1.9rem; }
+.lp.d-airy .lp-cols { --gap: 1.9rem; }
 .lp.d-airy .lp-mod.style-card, .lp.d-airy .lp-mod.style-soft { padding: 1.5rem 1.6rem; }
 
 /* How a card is drawn. The default is the house card; these change its box and nothing inside it. */
@@ -2971,6 +2982,13 @@ body > main:has(> .lp) {
   .lp-prog-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.7rem; }
   .lp-prog-bar { grid-column: 1 / -1; grid-row: 2; }
 }
+/* Three twelfths of a page: the share goes under the name, which is what the row is found by. */
+@container lp (max-width: 21rem) {
+  .lp-prog-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 0.2rem; }
+  .lp-prog-row > :first-child { grid-row: 1 / span 2; }
+  .lp-prog-share { grid-column: 2; grid-row: 2; text-align: start; font-size: 0.875rem; }
+  .lp-prog-bar { grid-row: 3; margin-block-start: 0.5rem; }
+}
 
 /* One number, as large as its tile. */
 .lp-frame ~ .lp-footer > .lp-inner { max-inline-size: none; }
@@ -3175,6 +3193,10 @@ body > main:has(> .lp) {
 .lp-cols:has(> .lp-seal) { position: relative; }
 .lp-seal { position: absolute; z-index: 2; inset-inline-start: 50%; inset-block-start: 5.6rem; translate: calc(-50% * var(--rtl-flip)) -50%; display: grid; place-items: center; inline-size: 6rem; block-size: 6rem; border-radius: 50%; background: var(--canvas); pointer-events: none; }
 .lp-seal .lp-logo { margin: 0; }
+/* Where the columns meet moves with the line between them. */
+.lp-cols:is(.cols-2-1, .cols-1-2):not(.split) { --first: 4; }
+.lp-cols.cols-2-1:not(.split) { --first: 8; }
+.lp-cols:is(.split, .cols-2-1, .cols-1-2, .is-splitting) > .lp-seal { inset-inline-start: calc((100% - var(--gap)) * var(--first) / 12 + var(--gap) / 2); }
 /* One door over the other has no middle to mark. */
 @container lp (max-width: 45rem) { .lp-seal { display: none; } }
 .var-door:has(.door-bug) { --k: var(--accent); }
@@ -3186,7 +3208,11 @@ body > main:has(> .lp) {
 .lp-door > p { margin: 0 0 0.6rem; max-inline-size: 32ch; color: var(--text-dim); text-wrap: balance; }
 .lp-door ul { inline-size: 100%; margin-block-start: 1.4rem; text-align: start; }
 .lp-door li { border-block-start: 1px solid var(--border); }
-.lp-door li a { display: flex; align-items: center; justify-content: space-between; gap: 0.9rem; padding-block: 0.8rem; font-weight: 600; line-height: 1.3; }
+.lp-door li a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 0.9rem; padding-block: 0.8rem; font-weight: 600; line-height: 1.3; }
+/* In a narrow column the state goes under the title instead of taking its room, and does so in every row alike. */
+.lp-door li { container: lp-door-line / inline-size; }
+.lp-door-title { flex: 1; }
+@container lp-door-line (max-width: 17rem) { .lp-door-title { flex-basis: 100%; } }
 .lp-door li a:hover .lp-door-title { text-decoration: underline; text-underline-offset: 0.15em; }
 /* Two doors side by side share their lines: the mark, the name, the words, the button and each report. */
 .lined .lp-door { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: 1 / -2; row-gap: 0; align-items: start; justify-items: center; }
@@ -3346,6 +3372,11 @@ body > main:has(> .lp) {
   .lp-note a { min-block-size: 12rem; padding: 1.5rem 0.9rem 0.9rem; }
   .lp-note b { font-size: 0.95rem; }
 }
+@container lp (max-width: 21rem) {
+  .lp-notes { grid-template-columns: minmax(0, 1fr); }
+  .lp-notes .lp-note[class] { --drop: 0px; }
+  .lp-note a { min-block-size: 9rem; }
+}
 
 /* The road every report takes. */
 .lp-path { position: relative; }
@@ -3466,7 +3497,7 @@ body > main:has(> .lp) {
 .lp-pulse span.is-in { --c: var(--in); }
 .lp-pulse span.is-out { --c: var(--out); }
 .lp-pulse-plot { position: relative; padding-block-end: 1.9rem; overflow-x: clip; }
-.lp-band.full .lp-pulse-plot { margin-inline: calc(-1 * clamp(1rem, 2.5vw, 2rem)); }
+.lp-band.full .lp-pulse-plot { margin-inline: calc(-1 * var(--edge)); }
 .lp-pulse-plot svg { display: block; inline-size: 100%; block-size: 330px; transform: scaleX(var(--rtl-flip)); }
 .lp-pulse-plot path { stroke-width: 2.5; }
 .lp-pulse-plot path.is-in { stroke: var(--in); }
@@ -3519,6 +3550,13 @@ body > main:has(> .lp) {
   .lp-ring-round { order: -1; grid-column: 1 / -1; inline-size: min(100%, 25rem); margin-inline: auto; }
   .lp-ring-side { gap: 0.75rem; }
   .lp-ring-round .lp-num { font-size: 4rem; }
+}
+@container ring (max-width: 16rem) {
+  .lp-pick { padding: 0.8rem 0.7rem; }
+  .lp-ring-list { padding: 0.9rem 0.6rem; }
+  .lp-ring-list .brief { flex-wrap: wrap; row-gap: 0; }
+  .lp-ring-list .brief-text { flex: 1 1 calc(100% - 3.5rem); }
+  .lp-ring-list .when { padding-inline-start: 3rem; }
 }
 
 /* A month. */
@@ -3952,8 +3990,74 @@ body > main:has(> .lpe) {
 :root:has(.is-pulled, .is-sizing) { overflow-anchor: none; }
 /* A phone keeps a share of the height set for a wide page, and a section held at the side fills the window: neither is
    where a height is set. */
-@container lp (max-width: 45rem) { .lpe-height { display: none; } }
+@container lp (max-width: 45rem) {
+  .lp-band > .lpe-height { display: none; }
+  .lp-cols { --pull: none; }
+}
+.lp-mod > .lpe-height { display: var(--pull, block); }
 .lp-side .lp-band > .lpe-height { display: none; }
+
+/* A new column goes beside the one pointed at, so its mark stands between the two. */
+.lpe-canvas :is(.lp-inner, .lp-cols, .lp-col) { position: relative; }
+.lpe-drop.is-beside { position: absolute; z-index: 7; inset-block: 0; inline-size: 4px; block-size: auto; }
+.lpe-drop.is-before { inset-inline-start: calc(var(--gap) / -2 - 2px); }
+.lpe-drop.is-after { inset-inline-end: calc(var(--gap) / -2 - 2px); }
+
+/* The line between two columns, and the two sides of a section. */
+.lpe-split, .lpe-side { position: absolute; z-index: 5; inset-block: 0; display: none; inline-size: 18px; touch-action: none; }
+.lpe-split { display: var(--line, none); inset-inline-end: calc(var(--gap) / -2 - 9px); cursor: col-resize; }
+.lpe-side { cursor: ew-resize; }
+.lpe-side.is-start { inset-inline-start: 0; }
+.lpe-side.is-end { inset-inline-end: 0; }
+:is(.lpe-split, .lpe-side):focus-visible { outline: 0; }
+:is(.lpe-split, .lpe-side)::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 6px;
+  inline-size: 6px;
+  block-size: min(2.75rem, 60%);
+  translate: 0 -50%;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s var(--ease);
+}
+.lpe-side::before { background: var(--text-dim); }
+.lp-band:is(:hover, .is-selected) :is(.lpe-split, .lpe-side)::before { opacity: 0.55; }
+.lp-band :is(.lpe-split, .lpe-side):is(:hover, :focus-visible)::before, .is-splitting .lpe-split::before, .is-widening .lpe-side::before { background: var(--accent); opacity: 1; }
+.lpe-split > output, .lp-band.is-widening::after {
+  position: absolute;
+  z-index: 8;
+  inset-inline-start: 50%;
+  translate: calc(-50% * var(--rtl-flip)) 0;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-tag);
+  background: var(--panel);
+  color: var(--accent-alt);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lpe-split > output { inset-block-start: 0.5rem; }
+.lpe-split > output:empty { display: none; }
+.lp-band.is-widening::after { content: attr(data-said); inset-block-start: 0.5rem; }
+.lpe-twelfths { position: absolute; z-index: 4; inset: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); pointer-events: none; }
+.lpe-twelfths > i { border-inline: 1px dashed var(--accent-line); background: rgba(var(--accent-rgb), 0.07); }
+.lpe-canvas:has(.is-splitting) { cursor: col-resize; user-select: none; }
+.lpe-canvas:has(.is-widening) { cursor: ew-resize; user-select: none; }
+/* The panel takes a part of the window from the page. What is arranged is the page of a desktop, so its columns stay
+   beside one another here for longer than they would for a visitor with a window that narrow. */
+@container lp (min-width: 45.01rem) {
+  .lpe:not(.tablet, .phone) .lpe-side { display: block; }
+  .lpe:not(.tablet, .phone) .lp-cols { --line: block; }
+  .lpe:not(.tablet, .phone) .lp-cols.cols-1-1-1:not(.split) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lpe:not(.tablet, .phone) .lp-cols.cols-1-1-1-1:not(.split) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lpe:not(.tablet, .phone) .lp-cols.split { grid-template-columns: var(--split); }
+  .lpe:not(.tablet, .phone) .lp-cols.cols-1-1-1 > .lp-col { grid-column: auto; }
+  .lpe:not(.tablet, .phone) .lp-side .lpe-side { display: none; }
+}
 
 .lpe-insert {
   position: relative;

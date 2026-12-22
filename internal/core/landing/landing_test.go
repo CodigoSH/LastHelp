@@ -88,7 +88,7 @@ func TestAPageInTheGridFormatComesBackAsTheDefault(t *testing.T) {
 func TestAPageSurvivesTheRoundTrip(t *testing.T) {
 	in := Page{
 		Bands: []Band{
-			{ID: "a", Columns: WideNarrow, Name: "News", Background: BackgroundAccent, Width: WidthFull, Spacing: SpacingCompact, Height: 480,
+			{ID: "a", Columns: WideNarrow, Split: []int{7, 5}, Name: "News", Background: BackgroundAccent, Width: WidthFull, Spacing: SpacingCompact, Height: 480,
 				Cells: [][]Module{
 					{{ID: "t", Kind: Text, Body: "<p>Hello</p>", Tone: ToneNotice, Height: 240}},
 					{{ID: "l", Kind: Links, Name: "Elsewhere", Links: []Link{
@@ -159,6 +159,26 @@ func TestABandsChoicesAreShortClosedLists(t *testing.T) {
 	// Counted in characters: a name that fits in Japanese is not refused for
 	// its bytes.
 	mustAccept(t, "names a band at the bound in Japanese", band(func(b *Band) { b.Name = strings.Repeat("ぜ", maxLabel) }))
+}
+
+// TestASplitIsTwelveTwelfthsBetweenTheColumnsThereAre.
+func TestASplitIsTwelveTwelfthsBetweenTheColumnsThereAre(t *testing.T) {
+	split := func(c Columns, parts ...int) Page {
+		return Page{Bands: []Band{{ID: "b", Columns: c, Cells: make([][]Module, c.count()), Split: parts}}}
+	}
+	mustAccept(t, "is split five and seven", split(Halves, 5, 7))
+	mustAccept(t, "is split at the least", split(Thirds, 3, 3, 6))
+	mustRefuse(t, "has a part for a column it lacks", split(Halves, 4, 4, 4))
+	mustRefuse(t, "leaves a column without its part", split(Thirds, 6, 6))
+	mustRefuse(t, "adds up to less than the width", split(Halves, 5, 6))
+	mustRefuse(t, "adds up to more than the width", split(Halves, 6, 7))
+	mustRefuse(t, "has a column too narrow to read", split(Halves, 2, 10))
+	mustRefuse(t, "has a column below nothing", split(Thirds, 10, 4, -2))
+	mustRefuse(t, "splits its only column", split(One, 12))
+	mustRefuse(t, "splits a mosaic", split(Mosaic, 12))
+	for _, w := range []string{"", WidthNarrow, WidthWide, WidthFull} {
+		mustAccept(t, "has one of the four widths", Page{Bands: []Band{{ID: "b", Columns: One, Cells: make([][]Module, 1), Width: w}}})
+	}
 }
 
 // TestAModulesHeightIsHeldToTheSameEnds.

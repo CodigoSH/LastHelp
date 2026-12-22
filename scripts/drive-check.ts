@@ -2037,7 +2037,7 @@ async function main() {
   // The lower edge of a section is pulled with the mouse: the section follows, the page keeps it, and undo takes it back.
   const borde = () =>
     evaluate(`
-      const b = document.querySelector('[data-band="activity"]'), e = b.querySelector("[data-height]");
+      const b = document.querySelector('[data-band="activity"]'), e = b.querySelector(":scope > [data-height]");
       e.scrollIntoView({ block: "center", behavior: "instant" });
       const r = e.getBoundingClientRect();
       return { x: r.left + r.width / 4, y: r.top + r.height / 2, alto: b.querySelector(":scope > .lp-inner").getBoundingClientRect().height };
@@ -2057,6 +2057,46 @@ async function main() {
   await sleep(200);
   const trasDeshacer = await borde();
   check("and one undo puts it back", Math.abs(trasDeshacer.alto - antes.alto) < 1.5, JSON.stringify(trasDeshacer));
+
+  // The edge of a module, in a row where another is stretched to fill its column: what stretches it is not counted as
+  // its content, so the row follows the mouse instead of jumping to the height of the neighbour.
+  const bordeDeFila = () =>
+    evaluate(`
+      const e = document.querySelector('[data-module="most-voted"] > [data-height]');
+      e.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = e.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, alto: e.parentElement.getBoundingClientRect().height };
+    `);
+  const corta = await bordeDeFila();
+  const tirar = (type: string, y: number, buttons: number) =>
+    page.send("Input.dispatchMouseEvent", { type, x: corta.x, y, button: "left", buttons, clickCount: 1 });
+  await tirar("mouseMoved", corta.y, 0);
+  await tirar("mousePressed", corta.y, 1);
+  for (const paso of [20, 60, 120]) await tirar("mouseMoved", corta.y + paso, 1);
+  await tirar("mouseReleased", corta.y + 120, 0);
+  await sleep(200);
+  const larga = await bordeDeFila();
+  check("a row of modules follows its lower edge", Math.abs(larga.alto - corta.alto - 120) <= 5, JSON.stringify({ corta, larga }));
+  await evaluate(`document.querySelector('[data-bar="undo"]').click()`);
+  await sleep(200);
+
+  // The line between two columns goes by twelfths, with the arrow keys as well.
+  const linea = await evaluate(`
+    const cols = () => getComputedStyle(document.querySelector('[data-band="activity"] .lp-cols')).gridTemplateColumns.split(" ").map(parseFloat);
+    const antes = cols();
+    const s = document.querySelector('[data-band="activity"] [data-split="0"]');
+    s.focus();
+    s.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    await new Promise(r => setTimeout(r, 200));
+    return { antes, despues: cols(), foco: document.activeElement?.dataset.split ?? "" };
+  `);
+  check(
+    "the line between two columns gives one what the other loses, and keeps the focus",
+    linea.despues[0] > linea.antes[0] + 20 && linea.despues[1] < linea.antes[1] - 20 && linea.foco === "0",
+    JSON.stringify(linea),
+  );
+  await evaluate(`document.querySelector('[data-bar="undo"]').click()`);
+  await sleep(200);
 
   // Leaving: what was arranged is what a visitor is shown, the foot of the page
   // included. The ✓ only leaves, and there is nothing to

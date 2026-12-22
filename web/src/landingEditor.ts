@@ -23,6 +23,7 @@ import type {
   LandingBand,
   LandingBoard,
   LandingColumns,
+  LandingWidth,
   LandingContent,
   LandingKind,
   LandingLink,
@@ -92,6 +93,13 @@ function dataSignature(page: LandingPage): string {
           );
   return out.join("|");
 }
+
+/** Where a dragged module would land, and where on the page that is marked. */
+type DropPlace = { into: HTMLElement; before: Element | null } & (
+  | { kind: "in"; band: string; column: number; index: number }
+  | { kind: "beside"; band: string; column: number; after: boolean }
+  | { kind: "section"; index: number }
+);
 
 export class LandingEditor {
   private page: LandingPage = { bands: [], settings: {} };
@@ -462,6 +470,7 @@ export class LandingEditor {
     const canvas = this.el<HTMLElement>(".lpe-canvas");
     if (!canvas) return;
     this.wireHeights(canvas);
+    this.wireWidths(canvas);
     let dragging = "";
     const marker = document.createElement("div");
     marker.className = "lpe-drop";
@@ -477,42 +486,233 @@ export class LandingEditor {
         requestAnimationFrame(() => card.classList.add("dragging"));
       }
     });
-    const place = (e: DragEvent): { band: string; column: number; index: number } | null => {
-      const col = (e.target as HTMLElement).closest<HTMLElement>(".lp-col");
-      const band = col?.closest<HTMLElement>("[data-band]");
-      if (!col || !band) return null;
-      const cards = [...col.querySelectorAll<HTMLElement>(":scope > .lp-mod")].filter((c) => c.dataset.module !== dragging);
-      let index = cards.length;
-      for (let i = 0; i < cards.length; i++) {
-        const box = cards[i]!.getBoundingClientRect();
-        if (e.clientY < box.top + box.height / 2) {
-          index = i;
-          break;
-        }
-      }
-      const before = cards[index] ?? col.querySelector(":scope > .lpe-add");
-      if (before) col.insertBefore(marker, before);
-      else col.append(marker);
-      return { band: band.dataset.band ?? "", column: Number(col.dataset.column ?? 0), index };
-    };
     canvas.addEventListener("dragover", (e) => {
       if (!dragging) return;
-      if (place(e)) e.preventDefault();
+      const at = this.dropPlace(e, dragging);
+      if (at) {
+        e.preventDefault();
+        marker.className = `lpe-drop${at.kind === "beside" ? ` is-beside ${at.after ? "is-after" : "is-before"}` : ""}`;
+        // Putting it where it already is would restart the drag's own layout on every move.
+        if (marker.parentElement !== at.into || marker.nextElementSibling !== at.before) at.into.insertBefore(marker, at.before);
+      } else marker.remove();
     });
     canvas.addEventListener("drop", (e) => {
       if (!dragging) return;
       e.preventDefault();
-      const at = place(e);
+      const at = this.dropPlace(e, dragging);
       marker.remove();
       const id = dragging;
       dragging = "";
-      if (at) this.moveModule(id, at.band, at.column, at.index);
+      if (at?.kind === "in") this.moveModule(id, at.band, at.column, at.index, true);
+      else if (at?.kind === "beside") this.moveBeside(id, at.band, at.column, at.after);
+      else if (at) this.moveToSection(id, at.index);
     });
     canvas.addEventListener("dragend", () => {
       dragging = "";
       marker.remove();
       canvas.querySelectorAll(".dragging").forEach((n) => n.classList.remove("dragging"));
     });
+  }
+
+  /**
+   * Where a module that is being dragged would land: among those of a column, in a column of its own beside one, or in
+   * a section of its own between two. With it, the place on the page that is marked.
+   */
+  private dropPlace(e: DragEvent, id: string): DropPlace | null {
+    const target = e.target as HTMLElement;
+    const gap = target.closest<HTMLElement>(".lpe-insert");
+    if (gap) {
+      const index = Number(gap.querySelector<HTMLElement>("[data-add-band]")?.dataset.addBand ?? 0);
+      return { kind: "section", index, into: gap, before: gap.firstElementChild };
+    }
+    const bandEl = target.closest<HTMLElement>("[data-band]");
+    const grid = bandEl?.querySelector<HTMLElement>(":scope > .lp-inner > .lp-cols");
+    const from = this.find(id);
+    const found = bandEl && this.find(bandEl.dataset.band ?? "");
+    if (!grid || !from?.module || !found || found.module) return null;
+    const { band } = found;
+    const columns = [...grid.querySelectorAll<HTMLElement>(":scope > .lp-col")];
+    const boxes = columns.map((c) => c.getBoundingClientRect());
+    const away = (b: DOMRect) => Math.max(b.left - e.clientX, e.clientX - b.right, 0) + Math.max(b.top - e.clientY, e.clientY - b.bottom, 0);
+    const column = boxes.reduce((best, b, i) => (away(b) < away(boxes[best]!) ? i : best), 0);
+    const col = columns[column];
+    const box = boxes[column];
+    if (!col || !box) return null;
+
+    // The rim of a column is where a new one goes, while the columns are side by side and there is room for another.
+    const alone = from.band.cells[from.ci]!.length === 1;
+    const here = from.band === band && from.ci === column && alone;
+    const sideBySide = this.size === "desktop" && grid.clientWidth >= 680 && boxes.every((b) => Math.abs(b.top - boxes[0]!.top) < 2);
+    const after = band.cells.length - (from.band === band && alone ? 1 : 0) + 1;
+    const rim = Math.min(80, box.width * 0.25);
+    const side = e.clientX < box.left + rim ? "left" : e.clientX > box.right - rim ? "right" : "";
+    if (side && !here && sideBySide && after <= landingViews.MAX_COLUMNS && landingViews.splitOf(band).length) {
+      const rtl = document.documentElement.dir === "rtl";
+      return { kind: "beside", band: band.id, column, after: (side === "right") !== rtl, into: col, before: col.firstElementChild };
+    }
+
+    const cards = [...col.querySelectorAll<HTMLElement>(":scope > .lp-mod")].filter((c) => c.dataset.module !== id);
+    let index = cards.findIndex((c) => {
+      const b = c.getBoundingClientRect();
+      return e.clientY < b.top + b.height / 2;
+    });
+    if (index < 0) index = cards.length;
+    return { kind: "in", band: band.id, column, index, into: col, before: cards[index] ?? col.querySelector(":scope > .lpe-add") };
+  }
+
+  /** Pulling the line between two columns, which moves by twelfths, and the sides of a section, which has four widths. */
+  private wireWidths(canvas: HTMLElement): void {
+    const line = (n: EventTarget | null) => (n as HTMLElement).closest<HTMLElement>("[data-split]");
+    const side = (n: EventTarget | null) => (n as HTMLElement).closest<HTMLElement>("[data-side]");
+    const bandOf = (n: HTMLElement) => {
+      const el = n.closest<HTMLElement>("[data-band]");
+      const found = el && this.find(el.dataset.band ?? "");
+      return el && found && !found.module ? { el, band: found.band } : null;
+    };
+    const rtl = () => document.documentElement.dir === "rtl";
+    /** Follows a pointer from the press until it is let go. */
+    const follow = (e: PointerEvent, handle: HTMLElement, move: (x: number) => void, done: (kept: boolean) => void) => {
+      e.preventDefault();
+      let moved = false;
+      const at = (to: PointerEvent) => {
+        if (!moved && Math.abs(to.clientX - e.clientX) < 3) return;
+        moved = true;
+        move(to.clientX);
+      };
+      const end = (to: PointerEvent) => {
+        for (const kind of ["pointerup", "pointercancel"] as const) handle.removeEventListener(kind, end);
+        handle.removeEventListener("pointermove", at);
+        if (moved) done(to.type === "pointerup");
+      };
+      handle.setPointerCapture(e.pointerId);
+      handle.addEventListener("pointermove", at);
+      handle.addEventListener("pointerup", end);
+      handle.addEventListener("pointercancel", end);
+    };
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const split = line(e.target);
+      const edge = side(e.target);
+      const of = bandOf(split ?? edge ?? canvas);
+      if (!of) return;
+      if (split) {
+        const at = Number(split.dataset.split);
+        const grid = split.closest<HTMLElement>(".lp-cols")!;
+        const [one, two] = [grid.querySelector(`:scope > [data-column="${at}"]`)!, grid.querySelector(`:scope > [data-column="${at + 1}"]`)!].map((c) =>
+          c.getBoundingClientRect(),
+        ) as [DOMRect, DOMRect];
+        const start = rtl() ? one.right : one.left;
+        const gap = rtl() ? one.left - two.right : two.left - one.right;
+        const room = one.width + two.width;
+        const before = landingViews.splitOf(of.band);
+        const both = before[at]! + before[at + 1]!;
+        let parts = before;
+        const guide = document.createElement("div");
+        guide.className = "lpe-twelfths";
+        guide.append(...Array.from({ length: landingViews.TWELFTHS }, () => document.createElement("i")));
+        follow(
+          e,
+          split,
+          (x) => {
+            if (!guide.parentElement) {
+              grid.append(guide);
+              grid.classList.add("is-splitting");
+            }
+            parts = landingViews.moveSplit(before, at, Math.round((((rtl() ? start - x : x - start) - gap / 2) / room) * both));
+            setRule("split-live", `.lp-cols.is-splitting.is-splitting { grid-template-columns: ${landingViews.splitTemplate(parts)}; --first: ${parts[0]}; }`);
+            split.querySelector("output")!.textContent = `${this.text.number(parts[at]!)} / ${this.text.number(parts[at + 1]!)}`;
+          },
+          (kept) => {
+            setRule("split-live");
+            if (kept && parts.join() !== before.join()) this.setSplit(of.band.id, parts);
+            else this.drawPage();
+          },
+        );
+      } else if (edge) {
+        const inner = of.el.querySelector<HTMLElement>(":scope > .lp-inner")!;
+        const widths = landingViews.BAND_WIDTHS;
+        const was = widths.indexOf(of.band.width ?? "");
+        const dress = (w: number) => {
+          of.el.classList.remove("full", "width-narrow", "width-wide");
+          const name = widths[w]!;
+          if (name) of.el.classList.add(name === "full" ? "full" : `width-${name}`);
+        };
+        // Where each width has its side, from the middle. In a small window several of them are the whole of it: they
+        // are kept a little apart, so each can still be reached.
+        const reach = widths.map((_, w) => {
+          dress(w);
+          return inner.getBoundingClientRect().width / 2;
+        });
+        dress(was);
+        for (let w = reach.length - 2; w >= 0; w--) reach[w] = Math.min(reach[w]!, reach[w + 1]! - 40);
+        const outwards = (edge.dataset.side === "end") !== rtl() ? 1 : -1;
+        let now = was;
+        follow(
+          e,
+          edge,
+          (x) => {
+            const wanted = reach[was]! + (x - e.clientX) * outwards;
+            now = reach.reduce((best, r, w) => (Math.abs(r - wanted) < Math.abs(reach[best]! - wanted) ? w : best), 0);
+            dress(now);
+            of.el.classList.add("is-widening");
+            of.el.dataset.said = landingViews.widthName(widths[now]!, this.text);
+          },
+          (kept) => {
+            if (kept && now !== was) this.setWidth(of.band.id, widths[now]!);
+            else this.drawPage();
+          },
+        );
+      }
+    });
+
+    canvas.addEventListener("keydown", (e) => {
+      const split = line(e.target);
+      const edge = side(e.target);
+      const of = bandOf(split ?? edge ?? canvas);
+      if (!of || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      // The same keys move a module when it is the one with the focus.
+      e.preventDefault();
+      e.stopPropagation();
+      const on = (e.key === "ArrowRight") !== rtl() ? 1 : -1;
+      const { id } = of.band;
+      if (split) {
+        const at = Number(split.dataset.split);
+        const parts = landingViews.splitOf(of.band);
+        this.setSplit(id, landingViews.moveSplit(parts, at, parts[at]! + on), `split:${id}`);
+        this.el<HTMLElement>(`.lpe-canvas [data-band="${CSS.escape(id)}"] [data-split="${at}"]`)?.focus({ preventScroll: true });
+      } else if (edge) {
+        const widths = landingViews.BAND_WIDTHS;
+        const next = widths.indexOf(of.band.width ?? "") + (edge.dataset.side === "end" ? on : -on);
+        this.setWidth(id, widths[Math.min(widths.length - 1, Math.max(0, next))]!, `width:${id}`);
+        this.el<HTMLElement>(`.lpe-canvas [data-band="${CSS.escape(id)}"] [data-side="${edge.dataset.side}"]`)?.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  /** Changes a section by one of its own edges, and leaves it chosen. */
+  private changeBand(id: string, mutate: (band: LandingBand) => void, key?: string): void {
+    const found = this.find(id);
+    if (!found || found.module) return;
+    this.choose(id);
+    this.change(() => mutate(found.band), { key, redraw: "page" });
+    this.drawPage();
+    this.drawPanel();
+  }
+
+  private setSplit(id: string, parts: number[], key?: string): void {
+    this.changeBand(id, (band) => landingViews.setSplit(band, parts), key);
+  }
+
+  private setWidth(id: string, width: LandingWidth, key?: string): void {
+    this.changeBand(
+      id,
+      (band) => {
+        if (width) band.width = width;
+        else delete band.width;
+      },
+      key,
+    );
   }
 
   /**
@@ -906,15 +1106,48 @@ export class LandingEditor {
     }
   }
 
-  private moveModule(id: string, bandID: string, column: number, index: number): void {
-    const found = this.find(id);
+  private moveModule(id: string, bandID: string, column: number, index: number, tidy = false): void {
     const to = this.find(bandID);
-    if (!found || !(found.module) || !to || to.module) return;
+    if (!to || to.module) return;
+    const cell = to.band.cells[column] ?? to.band.cells[0]!;
+    this.relocate(id, tidy, (moving) => cell.splice(Math.min(index, cell.length), 0, moving));
+  }
+
+  /** Moves a module to a column of its own, before or after another. */
+  private moveBeside(id: string, bandID: string, column: number, after: boolean): void {
+    const to = this.find(bandID);
+    if (!to || to.module) return;
+    const cell = to.band.cells[column]!;
+    const from = this.find(id);
+    if (from?.module && from.band === to.band && to.band.cells[from.ci]!.length === 1) {
+      this.change(() => landingViews.moveColumn(to.band, from.ci, column, after));
+      this.selected = id;
+      this.drawPanel();
+      return this.focusSelected();
+    }
+    this.relocate(id, true, (moving) => landingViews.addColumn(to.band, to.band.cells.indexOf(cell), after).push(moving));
+  }
+
+  /** Moves a module to a section of its own, before the one that is there. */
+  private moveToSection(id: string, at: number): void {
+    if (this.page.bands.length >= MAX_BANDS) return this.host.toastError(this.text.t("landing.tooManySections"));
+    this.relocate(id, true, (moving) => this.page.bands.splice(at, 0, { id: freshID("section"), columns: "1", cells: [[moving]] }));
+  }
+
+  /**
+   * Takes a module from where it is and puts it somewhere else, as one step. A column it leaves with nothing goes with
+   * it when it was dragged; the arrow keys pass through columns one at a time and leave them as they were.
+   */
+  private relocate(id: string, tidy: boolean, put: (moving: LandingModule) => void): void {
+    const found = this.find(id);
+    if (!found || !found.module) return;
     this.change(() => {
-      const [moving] = found.band.cells[found.ci]!.splice(found.mi, 1);
+      const left = found.band.cells[found.ci]!;
+      const [moving] = left.splice(found.mi, 1);
       if (!moving) return;
-      const cell = to.band.cells[column] ?? to.band.cells[0]!;
-      cell.splice(Math.min(index, cell.length), 0, moving);
+      put(moving);
+      const at = found.band.cells.indexOf(left);
+      if (tidy && !left.length && found.band.cells.length > 1) landingViews.dropColumn(found.band, at);
     });
     this.selected = id;
     this.drawPanel();
@@ -1071,7 +1304,7 @@ export class LandingEditor {
 
   /** A new layout keeps every module: columns that go hand theirs to the last one kept. */
   private relayout(band: LandingBand, columns: LandingColumns): void {
-    if (band.columns === columns) return;
+    if (band.columns === columns && !band.split) return;
     const n = landingViews.columnCount(columns);
     this.change(() => {
       const cells = band.cells.slice(0, n);
@@ -1080,6 +1313,7 @@ export class LandingEditor {
       cells[n - 1] = [...cells[n - 1]!, ...spill];
       band.cells = cells;
       band.columns = columns;
+      delete band.split;
     });
   }
 

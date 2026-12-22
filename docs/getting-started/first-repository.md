@@ -368,6 +368,17 @@ given to its whole row, the modules level with it in the other columns, so they
 stay the same size; in a band of tabs it is given to every tab, and a tile of a
 mosaic is set by itself. It is a least as well: a module with more to show grows.
 
+The line between two columns is pulled to give one what the other loses, in
+twelfths of the width and down to three of them. The arrow keys move it as well. A
+module dropped by the edge of another gets a column of its own beside it, up to
+four in a section, and one dropped between two sections gets a section of its
+own. A column goes when its last module is dragged out of it.
+
+The sides of a section are pulled too, between four widths: narrow, page, wide
+and full. They are also in the section's panel. In a small window the last ones
+look alike, because there is no more room to take. On a tablet and a phone the
+columns are laid out for that screen, whatever their widths.
+
 The bar above the page previews it at the width of a desktop, a tablet or a
 phone. On a large screen the whole page is drawn larger, so it keeps the
 proportions it has on a laptop.

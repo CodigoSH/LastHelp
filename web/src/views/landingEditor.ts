@@ -10,6 +10,9 @@ import { escapeAttr, escapeHTML } from "../escape";
 import { icons } from "./icons";
 import {
   BAND_HEIGHT,
+  BAND_WIDTHS,
+  widthName,
+  hasMiddle,
   headingWords,
   KIND_NAMES,
   LANDING_LAYOUTS,
@@ -505,13 +508,13 @@ function bandPanel(b: LandingBand, ctx: PanelContext, text: Text): string {
         text.t("landing.layout"),
         `<div class="lpe-layouts" role="radiogroup" aria-label="${escapeAttr(text.t("landing.layout"))}">
           ${LANDING_LAYOUTS.map(
-            (l) => `<button type="button" class="lpe-layout${l === b.columns ? " on" : ""}" role="radio"
-              aria-checked="${l === b.columns}" data-set="band.columns" data-value="${l}"
+            (l) => `<button type="button" class="lpe-layout${l === b.columns && !b.split ? " on" : ""}" role="radio"
+              aria-checked="${l === b.columns && !b.split}" data-set="band.columns" data-value="${l}"
               title="${escapeAttr(layoutName(l, text))}" aria-label="${escapeAttr(layoutName(l, text))}">${layoutDiagram(l)}</button>`,
           ).join("")}
         </div>
         <p class="hint">${escapeHTML(text.t("landing.layoutHint"))}</p>
-        ${b.columns === "1-1" ? check("band.seal", text.t("landing.seal"), b.seal === true) : ""}`,
+        ${hasMiddle(b) ? check("band.seal", text.t("landing.seal"), b.seal === true) : ""}`,
       )}
       ${box(
         ctx,
@@ -542,10 +545,7 @@ function bandPanel(b: LandingBand, ctx: PanelContext, text: Text): string {
           ["screen", text.t("landing.spaceScreen")],
         ], text.t("landing.spacing")) +
           heightRow("band.height", b.height ?? 0, text) +
-          choice("band.width", b.width ?? "", [
-            ["", text.t("landing.widthPage")],
-            ["full", text.t("landing.widthFull")],
-          ], text.t("landing.width")) +
+          choice("band.width", b.width ?? "", BAND_WIDTHS.map((w): [string, string] => [w, widthName(w, text)]), text.t("landing.width")) +
           check("band.overlap", text.t("landing.overlap"), b.overlap === true),
       )}
     </div>`;
