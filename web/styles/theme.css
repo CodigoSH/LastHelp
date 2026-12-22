@@ -68,7 +68,7 @@
   --warning-rgb: 234, 88, 12;
   --info-color: #0284c7;
   --info-rgb: 2, 132, 199;
-  --hue-work: var(--accent);
+  --hue-work: var(--hue-open);
   --hue-done: #15803d;
   --hue-hold: #b45309;
   /* What only the team reads. Not the accent: the public reply beside it wears that. */
@@ -964,7 +964,8 @@ ul { list-style: none; margin: 0; padding: 0; }
   border: 1px solid transparent;
   font-weight: 600;
   --hue: var(--hue-off);
-  color: var(--hue);
+  /* A step towards the text: on its own tint the bare hue falls short of 4.5:1. */
+  color: color-mix(in srgb, var(--hue) 86%, var(--text-main));
   border-color: color-mix(in srgb, var(--hue) 35%, transparent);
   background: color-mix(in srgb, var(--hue) 12%, transparent);
 }
@@ -977,11 +978,24 @@ ul { list-style: none; margin: 0; padding: 0; }
   background: currentColor;
 }
 
-.status-new, .status-confirmed { --hue: var(--hue-open); }
-.status-planned { --hue: var(--hue-hold); }
-.status-in_progress { --hue: var(--hue-work); }
-.status-done, .status-closed { --hue: var(--hue-done); }
-.status-declined { --hue: var(--hue-off); }
+/* Where a report is has one colour, whatever draws it: the chip, a bar, a dot on
+   the roadmap, or the front page's designs. Written here and nowhere else.
+   Waiting to be looked at is grey, taken on is amber, being worked on is blue and
+   delivered is green. Never the accent, which every installation chooses and
+   would make one of these look like another. */
+.status-new, .hue-new, .k-new, .st-new { --hue: var(--hue-off); }
+.status-confirmed, .hue-confirmed,
+.status-planned, .hue-planned, .k-planned, .st-planned, .rm-planned { --hue: var(--hue-hold); }
+.status-in_progress, .hue-in_progress, .k-in_progress, .st-in_progress, .rm-in_progress { --hue: var(--hue-work); }
+.status-done, .status-closed, .hue-done, .hue-closed, .k-done, .st-done, .rm-done { --hue: var(--hue-done); }
+/* What the team closed without doing it is not the colour of what it did. */
+.status-declined, .hue-declined, .rm-declined { --hue: var(--hue-off); }
+/* A report that has not been published says what it is waiting for. */
+.status-pending, .hue-pending { --hue: var(--hue-hold); }
+.hue-published { --hue: var(--hue-done); }
+.status-rejected, .status-spam, .hue-rejected, .hue-spam { --hue: var(--hue-off); }
+.k-new, .k-planned, .k-in_progress, .k-done { --k: var(--hue); }
+.st-new, .st-planned, .st-in_progress, .st-done { fill: var(--hue); background: var(--hue); }
 
 /* ------------------------------------------------------------------ forms */
 
@@ -1383,11 +1397,9 @@ summary:focus-visible,
   block-size: 8px;
   flex: none;
   border-radius: 50%;
-  background: var(--hue-off);
+  background: var(--hue, var(--hue-off));
 }
-.rm-in_progress .rm-dot { background: var(--hue-work); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue-work) 22%, transparent); }
-.rm-planned .rm-dot { background: var(--hue-hold); }
-.rm-done .rm-dot { background: var(--hue-done); }
+.rm-in_progress .rm-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hue-work) 22%, transparent); }
 .rm-declined .rm-dot { background: transparent; border: 1.5px solid var(--hue-off); }
 
 .rm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -2986,10 +2998,6 @@ body > main:has(> .lp) {
 .lp-standing { flex: 1; align-content: center; gap: 0.9rem; }
 .lp-bar { display: block; inline-size: 100%; block-size: 0.6rem; border-radius: 4px; background: var(--surface-dim); transform: scaleX(var(--rtl-flip)); }
 .lp-standing .lp-bar { block-size: 0.9rem; }
-.st-new { fill: var(--hue-off); background: var(--hue-off); }
-.st-planned { fill: var(--hue-hold); background: var(--hue-hold); }
-.st-in_progress { fill: var(--hue-open); background: var(--hue-open); }
-.st-done { fill: var(--hue-done); background: var(--hue-done); }
 .lp-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-size: 0.8rem; color: var(--text-dim); }
 .lp-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
 .lp-legend i { inline-size: 0.55rem; block-size: 0.55rem; border-radius: 50%; }
@@ -3100,10 +3108,7 @@ body > main:has(> .lp) {
 
 /* The roadmap as a board of cards. */
 .lp-kan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.lp-kan-col { --k: var(--hue-off); display: grid; align-content: start; gap: 0.7rem; padding: 0.9rem; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--k) 9%, var(--canvas)); }
-.lp-kan-col.k-planned { --k: var(--hue-hold); }
-.lp-kan-col.k-in_progress { --k: var(--hue-open); }
-.lp-kan-col.k-done { --k: var(--hue-done); }
+.lp-kan-col { display: grid; align-content: start; gap: 0.7rem; padding: 0.9rem; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--k) 9%, var(--canvas)); }
 .lp-kan-col h4 { display: flex; align-items: center; gap: 0.55rem; margin: 0; padding: 0.2rem 0.2rem 0.3rem; font-size: 0.95rem; font-weight: 650; }
 .lp-kan-col h4::before { content: ""; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: var(--k); }
 .lp-kan-card { display: grid; align-content: space-between; gap: 0.9rem; min-block-size: 7.2rem; padding: 0.95rem 1rem; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--sheet); color: inherit; text-decoration: none; }
@@ -3147,12 +3152,7 @@ body > main:has(> .lp) {
 }
 [data-module], [data-band] { scroll-margin-block: 5rem; }
 
-/* ---- the designs that draw more than rows ----
-   One colour says where a report is, wherever it is drawn: a dot, a bubble, a note, a stretch of the ring. */
-.k-new { --k: var(--hue-off); }
-.k-planned { --k: var(--hue-hold); }
-.k-in_progress { --k: var(--hue-open); }
-.k-done { --k: var(--hue-done); }
+/* ---- the designs that draw more than rows ---- */
 /* A colour for each project, eight apart enough to tell one from the next. */
 .hue-0 { --h: #e8520e; }
 .hue-1 { --h: #2563eb; }
@@ -3416,7 +3416,7 @@ body > main:has(> .lp) {
 }
 @container lp (max-width: 45rem) {
   .lp-path ol { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-inline-start: 2.75rem; }
-  .lp-path ol::before { content: ""; position: absolute; inset-block: 1rem; inset-inline-start: 18px; inline-size: 4px; border-radius: 4px; background: linear-gradient(var(--hue-off), var(--hue-hold), var(--hue-open), var(--hue-done)); }
+  .lp-path ol::before { content: ""; position: absolute; inset-block: 1rem; inset-inline-start: 18px; inline-size: 4px; border-radius: 4px; background: linear-gradient(var(--hue-off), var(--hue-hold), var(--hue-work), var(--hue-done)); }
   .lp-stop { position: relative; justify-items: start; }
   .lp-stop-mark { position: absolute; inset-inline-start: -2.75rem; inline-size: 40px; block-size: 40px; box-shadow: 0 0 0 6px var(--canvas); }
   .lp-stop-mark svg { inline-size: 18px; block-size: 18px; }
@@ -4278,11 +4278,11 @@ body > main:has(> .lpe) {
 .lpe-draw .i-f { fill: rgba(var(--accent-rgb), 0.18); }
 .lpe-draw .i-n { fill: var(--hue-off); }
 .lpe-draw .i-p { fill: var(--hue-hold); }
-.lpe-draw .i-w { fill: var(--hue-open); }
+.lpe-draw .i-w { fill: var(--hue-work); }
 .lpe-draw .i-d { fill: var(--hue-done); }
 .lpe-draw :is(.o-a, .o-w, .o-m, .o-n, .o-p, .o-d) { fill: none; stroke-linecap: round; }
 .lpe-draw .o-a { stroke: var(--accent); }
-.lpe-draw .o-w { stroke: var(--hue-open); }
+.lpe-draw .o-w { stroke: var(--hue-work); }
 .lpe-draw .o-m { stroke: var(--text-dim); opacity: 0.5; }
 .lpe-draw .o-n { stroke: var(--hue-off); }
 .lpe-draw .o-p { stroke: var(--hue-hold); }
@@ -5663,23 +5663,7 @@ a.bento-card:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* Status carries a colour of its own, so a closed report and one in progress
-   are not the same grey. Not colour alone — the word is always there. */
-.status-done,
-.status-closed {
-  color: #16a34a;
-}
-
-.status-in_progress,
-.status-planned {
-  color: var(--accent-alt);
-}
-
-.status-declined {
-  color: var(--text-dim);
-}
-
-/* And not by colour alone: a closed "no" has a dashed edge and a hollow dot, where
+/* Not by colour alone: a closed "no" has a dashed edge and a hollow dot, where
    a delivered one is solid. */
 .status-declined { border-style: dashed; }
 .status-declined::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
@@ -7822,24 +7806,6 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 }
 
 
-/*
- * The hue of a state, in one place for every shape that carries it.
- *
- * The chip sets it and so does a bar and so does a dot, so the mapping is
- * written once against both class families rather than copied into each.
- */
-.status-new, .status-confirmed, .hue-new, .hue-confirmed { --hue: var(--hue-open); }
-.status-planned, .hue-planned, .hue-pending { --hue: var(--hue-hold); }
-.status-in_progress, .hue-in_progress { --hue: var(--hue-work); }
-.status-done, .status-closed, .hue-done, .hue-closed, .hue-published { --hue: var(--hue-done); }
-/* What the team closed without doing it is not the colour of what it did: green is
-   an answer that was delivered, grey an answer that was no. */
-.status-declined,
-.hue-declined, .hue-rejected, .hue-spam { --hue: var(--hue-off); }
-/* A report that has not been published is not open. Its chip says what it is
-   waiting for, in the colour waiting wears everywhere else. */
-.status-pending { --hue: var(--hue-hold); }
-.status-rejected, .status-spam { --hue: var(--hue-off); }
 .hue-bug { --hue: var(--accent); }
 .hue-idea { --hue: var(--hue-open); }
 

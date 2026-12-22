@@ -148,3 +148,52 @@ func TestNothingInThePanelIsTheColourOfWhatItSitsOn(t *testing.T) {
 		}
 	}
 }
+
+// TestAStatusHasOneColour. The same report wore one colour on the front page and
+// another on its board, because each family of classes that draws a status had a
+// table of its own. The hue of a status is set in one rule for all of them, and
+// no other rule may paint a status class with a colour of its own.
+func TestAStatusHasOneColour(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join(repoRoot(t), "web/styles/theme.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	family := regexp.MustCompile(`^(?:\.[\w-]+)?\.(?:status|hue|k|st|rm)-(new|confirmed|planned|in_progress|done|closed|declined)(?: \.rm-dot)?$`)
+	from := map[string]map[int]bool{}
+	for _, rule := range parseRules(string(source)) {
+		for _, selector := range strings.Split(rule.selector, ", ") {
+			m := family.FindStringSubmatch(selector)
+			if m == nil {
+				continue
+			}
+			for _, property := range rule.properties {
+				switch property {
+				case "--hue":
+					if from[m[1]] == nil {
+						from[m[1]] = map[int]bool{}
+					}
+					from[m[1]][rule.line] = true
+				case "color", "background-color":
+					t.Errorf("line %d gives %s a %s of its own; it comes from the hue of the status", rule.line, selector, property)
+				}
+			}
+			if body := ruleBody(string(source), rule.line); strings.Contains(body, "--k: var(--hue-") ||
+				strings.Contains(body, "fill: var(--hue-") || strings.Contains(body, "background: var(--hue-") {
+				t.Errorf("line %d names a hue for %s; it comes from the hue of the status", rule.line, selector)
+			}
+		}
+	}
+	for _, status := range []string{"new", "confirmed", "planned", "in_progress", "done", "closed", "declined"} {
+		if len(from[status]) != 1 {
+			t.Errorf("the hue of %q is set in %d rules, want one", status, len(from[status]))
+		}
+	}
+}
+
+// ruleBody is the rule whose braces open at a line, up to where they close.
+func ruleBody(css string, line int) string {
+	lines := strings.SplitAfter(css, "\n")
+	rest := strings.Join(lines[line-1:], "")
+	body, _, _ := strings.Cut(rest, "}")
+	return body
+}
