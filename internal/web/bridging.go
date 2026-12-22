@@ -79,7 +79,8 @@ func (s *Server) bridge() bridge.Bridge {
 	return bridge.Bridge{
 		DB: s.db, Orgs: s.orgs(), Items: s.items(), Queue: s.outbox(),
 		Clients: s.clientFor, Announce: s.announce, Tell: s.tellReporter,
-		PublicURL: s.cfg.PublicURL,
+		TellAssignee: s.tellAssignee,
+		PublicURL:    s.cfg.PublicURL,
 	}
 }
 
@@ -327,6 +328,30 @@ func (s *Server) announce(ctx context.Context, repoID int64, title, kind, link s
 		Kind:  code,
 		Repo:  repoID,
 	})
+}
+
+// tellAssignee puts "this one is yours" on the devices of whoever a report was
+// given to, whatever channel the board uses: that one is the team's, and this is
+// for one person. Somebody with no device has not asked to be told anywhere, and
+// a server that sends nothing out has said so; neither is worth trying again.
+func (s *Server) tellAssignee(ctx context.Context, userID, repoID int64, publicID, title string) error {
+	if s.cfg.Offline {
+		return nil
+	}
+	repo, err := s.orgs().RepositoryByID(repoID)
+	if errors.Is(err, org.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	err = s.pushTo(ctx, notify.Message{
+		Title: repo.Name, Body: title, URL: "/i/" + publicID, Kind: "assigned", Repo: repoID, User: userID,
+	})
+	if errors.Is(err, errNoPushDevices) {
+		return nil
+	}
+	return err
 }
 
 func (s *Server) notifier() notify.Notifier {

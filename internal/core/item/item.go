@@ -300,6 +300,9 @@ type Item struct {
 	Revision int
 	// Touched says the team has done something with it.
 	Touched bool
+	// AssigneeID is the account responsible for it, 0 for nobody. It is the
+	// team's own business: nothing a visitor or its reporter is sent says it.
+	AssigneeID int64
 }
 
 // New is what a reporter submits.
@@ -636,7 +639,7 @@ func BodyHash(title, body string) string {
 // the query silently becomes a cross join.
 const itemColumns = `id, public_id, repo_id, kind, title, body, status,
 	moderation_state, vote_count, COALESCE(merged_into, 0), created_at, closed_at, revision, touched_at IS NOT NULL,
-	status_changed_at`
+	status_changed_at, COALESCE(assignee_id, 0)`
 
 const selectItem = `SELECT ` + itemColumns + ` FROM item`
 
@@ -656,7 +659,7 @@ func (s Store) scanWith(row interface{ Scan(...any) error }, extra ...any) (Item
 	)
 	dest := []any{&it.ID, &it.PublicID, &it.RepoID, &kind, &it.Title, &it.Body,
 		&status, &mod, &it.VoteCount, &it.MergedInto, &created, &closed,
-		&it.Revision, &it.Touched, &changed}
+		&it.Revision, &it.Touched, &changed, &it.AssigneeID}
 	dest = append(dest, extra...)
 
 	err := row.Scan(dest...)

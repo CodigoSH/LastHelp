@@ -712,7 +712,13 @@ func (s *Server) handleItem(w http.ResponseWriter, r *http.Request) {
 		// separately doubled every row against the per-address ceiling.
 		scope := authz.Repository(repo.ID, repo.OrgID)
 		if actor, ok := middleware.ActorFrom(r); ok && actor.Can(authz.Triage, scope) {
-			body["team"] = teamWork(it, actor, scope)
+			work, err := s.teamWork(it, actor, scope)
+			if err != nil {
+				slog.Error("reading what the team has on a report", "error", err)
+				writeError(w, http.StatusInternalServerError, "error.internal")
+				return
+			}
+			body["team"] = work
 		}
 	}
 	// The reporter is the only one who can be here before publication, and the

@@ -739,6 +739,38 @@ var migrations = []migration{
 			return err
 		},
 	},
+	{
+		version: 26,
+		name:    "a report has notes for the team and somebody responsible",
+		// A table of its own and not one more kind of comment: a dozen queries
+		// read comment for a public page, a feed, a count or a link its reporter
+		// holds, and a note must reach none of them. Kept apart, a query that
+		// forgets about notes cannot show one.
+		//
+		// author_ref is the name it was signed with, for the day the account is
+		// gone, as a reply keeps it. An account that is deleted leaves its notes
+		// and lets go of its reports.
+		fn: func(tx *sql.Tx) error {
+			if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS item_note (
+				id         INTEGER PRIMARY KEY AUTOINCREMENT,
+				item_id    INTEGER NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+				author_id  INTEGER REFERENCES app_user(id) ON DELETE SET NULL,
+				author_ref TEXT    NOT NULL,
+				body       TEXT    NOT NULL,
+				created_at INTEGER NOT NULL
+			)`); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS item_note_by_item ON item_note (item_id, created_at, id)`); err != nil {
+				return err
+			}
+			if err := addColumn(tx, "item", "assignee_id", "INTEGER REFERENCES app_user(id) ON DELETE SET NULL"); err != nil {
+				return err
+			}
+			_, err := tx.Exec(`CREATE INDEX IF NOT EXISTS item_by_assignee ON item (assignee_id)`)
+			return err
+		},
+	},
 }
 
 // renameEmailToUsername is a no-op on any database that already has the column.

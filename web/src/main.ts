@@ -3101,6 +3101,9 @@ interface TeamItemHost {
   moderate?: (state: string) => Promise<void>;
 }
 
+/** The report a note was just saved on, until it is drawn again. */
+let notingOn = "";
+
 function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {}): void {
   const scope = host.scope ?? root;
   const base = `/api/items/${encodeURIComponent(publicID)}`;
@@ -3144,6 +3147,21 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
     editInPlace(button, "", (body) =>
       act(() => api.patch(`/api/comments/${button.dataset.editComment}`, { body }), "panel.saved"),
     ),
+  );
+
+  // The team's notes, changed the way its messages are.
+  scope?.querySelectorAll<HTMLButtonElement>("[data-delete-note]").forEach((button) =>
+    button.addEventListener("click", async () => {
+      if (!(await askConfirm(i18n.t("item.deleteNote"), i18n.t("item.confirmDeleteNote")))) return;
+      void act(() => api.del(`/api/notes/${button.dataset.deleteNote}`), "item.noteDeleted");
+    }),
+  );
+  scope?.querySelectorAll<HTMLButtonElement>("[data-edit-note]").forEach((button) =>
+    editInPlace(button, "", (body) => act(() => api.patch(`/api/notes/${button.dataset.editNote}`, { body }), "panel.saved")),
+  );
+
+  scope?.querySelector<HTMLSelectElement>("#assignee-select")?.addEventListener("change", (e) =>
+    act(() => api.put(`${base}/assignee`, { user: Number((e.target as HTMLSelectElement).value) }), "toast.assigned"),
   );
 
   // Deleting, for whoever runs the organisation. Afterwards there is no
@@ -3241,9 +3259,39 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
 
   const reply = scope?.querySelector<HTMLFormElement>("form.team-reply");
   const replyTray = wireTray(reply ?? null, { remove: i18n.t("pictures.remove") }, (key) => toastError(i18n.t(key)));
+  // A reply or a note, chosen above the box. What is typed stays when the choice changes.
+  const modes = [...(scope?.querySelectorAll<HTMLButtonElement>("[data-write]") ?? [])];
+  const writeAs = (kind: string) => {
+    const note = kind === "note";
+    reply?.classList.toggle("noting", note);
+    for (const b of modes) {
+      b.classList.toggle("on", b.dataset.write === kind);
+      b.setAttribute("aria-pressed", String(b.dataset.write === kind));
+    }
+    const area = reply?.querySelector<HTMLTextAreaElement>("textarea");
+    if (area) area.placeholder = (note ? area.dataset.note : area.dataset.reply) ?? "";
+  };
+  for (const b of modes) {
+    b.addEventListener("click", () => {
+      writeAs(b.dataset.write ?? "reply");
+      reply?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+    });
+  }
+  // Saving a note draws the report again. It comes back ready for another note,
+  // not for a reply: the next thing typed was meant for the team.
+  if (notingOn === publicID && modes.length > 0) writeAs("note");
+  notingOn = "";
+
   reply?.addEventListener("submit", (event) => {
     event.preventDefault();
     const body = String(new FormData(reply).get("body") ?? "");
+    if (reply.classList.contains("noting")) {
+      void act(async () => {
+        await api.post(`${base}/notes`, { body });
+        notingOn = publicID;
+      }, "toast.noted");
+      return;
+    }
     void act(async () => {
       const posted = await api.post<{ id: number }>(`${base}/reply`, { body });
       // The reply's pictures hang on it once it exists. One refused is said;
@@ -4109,6 +4157,7 @@ async function showReview(): Promise<void> {
     state: "",
     outcome: "",
     reply: "",
+    assignee: "",
     board: "",
     sort: "",
     age: "",
@@ -4279,6 +4328,9 @@ async function wireReview(
         at.body = fresh.item.body;
         at.status = fresh.item.status;
         at.revision = fresh.item.revision;
+        const people = fresh.item.team?.people ?? [];
+        const who = people.length > 1 ? people.find((p) => p.id === fresh.item.team?.assignee) : undefined;
+        at.assignee = who && { name: who.name, me: who.me };
         if (fresh.item.moderation) at.moderation = fresh.item.moderation;
         redrawList();
       }
@@ -4504,10 +4556,11 @@ async function wireReview(
       narrowTo({ [name]: rest.join(",") });
     }),
   );
-  // What the team asks all the time stays in sight: whoever has had no reply.
+  // What the team asks all the time stays in sight: whoever has had no reply, and what is one's own.
   filterBox?.querySelector<HTMLElement>("[data-rreply]")?.addEventListener("click", () => narrowTo({ reply: view.filters.reply === "none" ? "" : "none" }));
+  filterBox?.querySelector<HTMLElement>("[data-rmine]")?.addEventListener("click", () => narrowTo({ assignee: view.filters.assignee === "me" ? "" : "me" }));
   filterBox?.querySelector<HTMLElement>("[data-fb-clear]")?.addEventListener("click", () =>
-    narrowTo({ kind: "", moderation: "", status: "", board: "", outcome: "", reply: "", age: "" }),
+    narrowTo({ kind: "", moderation: "", status: "", board: "", outcome: "", reply: "", assignee: "", age: "" }),
   );
   const search = root?.querySelector<HTMLInputElement>("[data-q]");
   if (search) {

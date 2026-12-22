@@ -38,6 +38,9 @@ const (
 	// having a bad afternoon must not be something the person reporting a bug
 	// waits for, and must never be a reason to refuse their report.
 	JobAnnounce = "announce"
+
+	// JobTellAssignee tells somebody they are responsible for a report now.
+	JobTellAssignee = "tell_assignee"
 )
 
 // Announcer delivers a notification.
@@ -46,6 +49,11 @@ const (
 // domain stays free of channels, tokens and HTTP: it says what happened, and
 // something outside decides where that goes.
 type Announcer func(ctx context.Context, repoID int64, title, body, url string) error
+
+// AssigneeTeller tells one account that a report is theirs to look after. It
+// goes to that person and to nobody else: not to the board's channel, which the
+// whole team reads.
+type AssigneeTeller func(ctx context.Context, userID, repoID int64, publicID, title string) error
 
 // Teller delivers to the person who reported something.
 //
@@ -82,6 +90,9 @@ type Bridge struct {
 	// in that case rather than collecting one it cannot use.
 	Tell Teller
 
+	// TellAssignee reaches the person a report was given to.
+	TellAssignee AssigneeTeller
+
 	// PublicURL is where this instance is reachable, used to build the link in
 	// a notification. Empty means the notification carries no link, which is
 	// worse but not broken.
@@ -99,6 +110,11 @@ type announcePayload struct {
 	What string `json:"what,omitempty"`
 }
 
+type assigneePayload struct {
+	ItemID int64 `json:"item_id"`
+	UserID int64 `json:"user_id"`
+}
+
 type tellPayload struct {
 	ItemID int64  `json:"item_id"`
 	Reason string `json:"reason"`
@@ -113,6 +129,15 @@ func (b Bridge) RequestTellReporter(itemID int64, reason string, now time.Time) 
 		return nil
 	}
 	return b.Queue.Enqueue(JobTellReporter, tellPayload{ItemID: itemID, Reason: reason}, now)
+}
+
+// RequestTellAssignee asks for an account to be told, later, that a report is
+// theirs.
+func (b Bridge) RequestTellAssignee(itemID, userID int64, now time.Time) error {
+	if b.TellAssignee == nil {
+		return nil
+	}
+	return b.Queue.Enqueue(JobTellAssignee, assigneePayload{ItemID: itemID, UserID: userID}, now)
 }
 
 // RequestAnnouncement asks for the team to be told, later.
@@ -215,6 +240,13 @@ func (b Bridge) run(ctx context.Context, job outbox.Job, now time.Time) error {
 			return fmt.Errorf("unreadable payload: %w", err)
 		}
 		return b.announce(ctx, payload.ItemID, payload.What)
+
+	case JobTellAssignee:
+		var payload assigneePayload
+		if err := json.Unmarshal([]byte(job.Payload), &payload); err != nil {
+			return fmt.Errorf("unreadable payload: %w", err)
+		}
+		return b.tellAssignee(ctx, payload.ItemID, payload.UserID)
 
 	default:
 		return fmt.Errorf("unknown job kind %q", job.Kind)
@@ -403,6 +435,25 @@ func (b Bridge) announce(ctx context.Context, itemID int64, what string) error {
 		what = string(it.Kind)
 	}
 	return b.Announce(ctx, it.RepoID, it.Title, what, link)
+}
+
+// tellAssignee tells an account a report is theirs, if it still is: given to
+// somebody else, or deleted, while the message waited leaves nothing to say.
+func (b Bridge) tellAssignee(ctx context.Context, itemID, userID int64) error {
+	if b.TellAssignee == nil {
+		return nil
+	}
+	it, err := b.Items.ByID(itemID)
+	if errors.Is(err, item.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if it.AssigneeID != userID {
+		return nil
+	}
+	return b.TellAssignee(ctx, userID, it.RepoID, it.PublicID, it.Title)
 }
 
 // tellReporter tells the person who reported that their item moved.

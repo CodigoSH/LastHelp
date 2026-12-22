@@ -37,6 +37,10 @@ type exportItem struct {
 	Comments   []exportComment `json:"comments,omitempty"`
 	Issue      *exportIssue    `json:"issue,omitempty"`
 	MergedInto string          `json:"merged_into,omitempty"`
+	// What the team keeps to itself, under its own names: never among the
+	// comments, where a reader of this file would take it for something public.
+	Assignee string       `json:"assignee,omitempty"`
+	Notes    []exportNote `json:"notes,omitempty"`
 }
 
 type exportField struct {
@@ -48,6 +52,12 @@ type exportField struct {
 type exportComment struct {
 	Author    string `json:"author"`
 	Name      string `json:"name,omitempty"`
+	Body      string `json:"body"`
+	CreatedAt int64  `json:"created_at"`
+}
+
+type exportNote struct {
+	Name      string `json:"name"`
 	Body      string `json:"body"`
 	CreatedAt int64  `json:"created_at"`
 }
@@ -154,6 +164,19 @@ func (s *Server) exportOne(it item.Item) (exportItem, error) {
 			})
 		}
 	}
+
+	notes, err := s.items().Notes(full.ID)
+	if err != nil {
+		return exportItem{}, err
+	}
+	for _, n := range notes {
+		entry.Notes = append(entry.Notes, exportNote{Name: n.AuthorRef, Body: n.Body, CreatedAt: n.CreatedAt.Unix()})
+	}
+	names, err := s.items().Assignees([]item.Item{full})
+	if err != nil {
+		return exportItem{}, err
+	}
+	entry.Assignee = names[full.AssigneeID]
 
 	if linked, err := s.bridge().Link(full.ID); err == nil {
 		entry.Issue = &exportIssue{Number: linked.Number, URL: linked.URL}

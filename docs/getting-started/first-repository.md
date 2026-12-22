@@ -294,7 +294,7 @@ export, below, does not.
 Every project exports as JSON, from its page in the panel or at
 `/api/orgs/<org>/repos/<project>/export`. It carries everything the operator
 decided — the published items, the queue, the rejections, the merged duplicates,
-the comments and the issue links — because an export that showed only the
+the comments, the issue links, the team's internal notes and who each report was assigned to — because an export that showed only the
 approved half would misrepresent the record.
 
 It deliberately carries **no reporter email addresses and no follow tokens**.

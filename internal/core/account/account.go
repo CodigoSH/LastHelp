@@ -222,7 +222,8 @@ func (s Store) Grant(userID int64, scope authz.Scope, role authz.Role, now time.
 	if err != nil {
 		return fmt.Errorf("granting %s: %w", role, err)
 	}
-	return nil
+	// It replaces what was there, which may have been the role that opened a board.
+	return s.ReleaseReports(userID)
 }
 
 // Revoke removes whatever role an account had in one scope.
@@ -232,7 +233,7 @@ func (s Store) Revoke(userID int64, scope authz.Scope) error {
 	if err != nil {
 		return fmt.Errorf("revoking: %w", err)
 	}
-	return nil
+	return s.ReleaseReports(userID)
 }
 
 // Count is how the setup flow knows whether this instance has been claimed.
@@ -423,7 +424,7 @@ func (s Store) SetDisabled(userID int64, disabled bool) error {
 	if _, err := s.DB.Exec(`UPDATE app_user SET disabled = ? WHERE id = ?`, disabled, userID); err != nil {
 		return fmt.Errorf("storing the account state: %w", err)
 	}
-	return nil
+	return s.ReleaseReports(userID)
 }
 
 // ResetPassword sets a password without asking for the old one.

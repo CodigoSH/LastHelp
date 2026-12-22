@@ -53,6 +53,9 @@ export const icons = {
   comment: (s?: number) =>
     stroke(`<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>`, s),
 
+  /** Something kept inside the team: a closed padlock. */
+  lock: (s?: number) => stroke(`<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>`, s),
+
   undo: (s?: number) => stroke(`<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/>`, s),
   redo: (s?: number) => stroke(`<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h4"/>`, s),
   bold: (s?: number) =>

@@ -69,9 +69,36 @@ Greenwich counts towards the next day.
 
 ## Reports nobody answered
 
-**Reports** has a **No team reply** switch, and the address `/review?reply=none`
+**Reports** has an **Unanswered** switch, and the address `/review?reply=none`
 opens it. It means what the tile means: published and not finished. Combined
-with a project, a kind or a search it narrows from there.
+with a project, a kind or a search it narrows from there. An internal note is not a reply:
+a report with nothing but notes is still unanswered.
+
+## Notes and who is responsible
+
+Two things about a report are the team's alone. Whoever reported it and whoever visits
+the page are never told they exist.
+
+**Internal notes.** Above the box where the team writes there is a choice, **Public reply**
+or **Internal note**. A note joins the conversation in its own color with a padlock and the
+words **Team only**, and it carries words, not pictures. It is not published, not sent to the
+forge, not counted as a comment, and sends no notice to anybody. Everybody who works on the
+project reads it; whoever wrote it and the administrator can edit and delete it. A closed or
+rejected report still takes notes. When a duplicate is merged, its notes stay with it.
+
+**The assignee.** Under the status, one person who looks after the report, chosen among
+those who work on the project: the administrator, the owners of its organization and its
+collaborators. Their name is under the date in the list, and the **Mine** switch
+(`/review?mode=all&assignee=me`) leaves only yours. Whoever is given a report is told on their
+own devices, if they turned that on (see [Notifications](notifications.md)); taking one
+yourself tells nobody.
+
+When somebody stops working on a project, or their account is disabled or deleted, their
+reports there are left without an assignee. Where only one person works there is nobody to choose,
+so the assignee and **Mine** are not shown; notes are.
+
+Both travel in the project's JSON export, in fields of their own (`notes` and `assignee`), so
+read a file through before giving it to somebody outside the team.
 
 ## Over the API
 
@@ -87,4 +114,7 @@ curl -b cookies.txt "$BASE/api/overview/boards"
 
 # Published and not finished, with no word from the team.
 curl -b cookies.txt "$BASE/api/reports?reply=none"
+
+# The ones you are the assignee of.
+curl -b cookies.txt "$BASE/api/reports?assignee=me"
 ```

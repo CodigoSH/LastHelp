@@ -248,11 +248,34 @@ export interface ItemDetail extends ItemSummary {
   /** The pictures this reader may see, the report's and each message's. */
   images?: ReportPicture[];
   /** What the reader may do to it, when they work on it; absent for anybody else. */
-  team?: { current: string; statuses: string[]; can_delete?: boolean; can_add_words?: boolean };
+  team?: {
+    current: string;
+    statuses: string[];
+    can_delete?: boolean;
+    can_add_words?: boolean;
+    /** What the team wrote for itself, and the picture of each author by account. */
+    notes?: TeamNote[];
+    pictures?: Record<string, string>;
+    /** Who works on its project, and which of them is responsible for it: 0 is nobody. */
+    people?: Array<{ id: number; name: string; me: boolean }>;
+    assignee?: number;
+  };
   /** Whether whoever is reading wrote it and may still change or delete it. */
   editable?: boolean;
   /** How many times its reporter has changed it; publishing names the one read. */
   revision?: number;
+}
+
+/** Something the team wrote on a report for itself. Only the team is ever sent one. */
+export interface TeamNote {
+  id: number;
+  /** The account that wrote it, 0 once it is gone. */
+  author: number;
+  name: string;
+  body: string;
+  created_at: number;
+  /** Whether the reader may edit and delete it: its author and the administrator. */
+  can_change: boolean;
 }
 
 /** One picture on a report: on the report itself when comment_id is 0. */

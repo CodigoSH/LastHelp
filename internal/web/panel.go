@@ -768,13 +768,13 @@ func keyForOrgError(err error) string {
 // to and whether it can be deleted. It rides inside the report itself for
 // whoever may triage it — it used to be an endpoint of its own, and the
 // reports screen doubled every row it read asking it separately.
-func teamWork(it item.Item, actor authz.Actor, scope authz.Scope) map[string]any {
+func (s *Server) teamWork(it item.Item, actor authz.Actor, scope authz.Scope) (map[string]any, error) {
 	statuses := item.StatusesFor(it.Kind)
 	out := make([]string, 0, len(statuses))
 	for _, status := range statuses {
 		out = append(out, string(status))
 	}
-	return map[string]any{
+	body := map[string]any{
 		"kind":     string(it.Kind),
 		"current":  string(it.Status),
 		"statuses": out,
@@ -786,6 +786,7 @@ func teamWork(it item.Item, actor authz.Actor, scope authz.Scope) map[string]any
 		// the field that adds to it while turning a report down.
 		"can_add_words": actor.Can(authz.ManageServer, authz.Scope{}),
 	}
+	return body, s.describeTeamOnly(body, it, actor)
 }
 
 // commentTarget reads the {id} of a comment and checks the one permission

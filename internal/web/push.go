@@ -268,6 +268,16 @@ func (s *Server) pushPayloadIn(lang string, msg notify.Message) pushPayload {
 			Tag:   "update",
 		}
 	}
+	if msg.Kind == "assigned" {
+		// One person's report, so it opens that report, and one notice per report:
+		// they do not stack as the ones of a board do.
+		return pushPayload{
+			Title: clip(isolate(lang, msg.Title)+": "+s.say(lang, "notify.assigned", nil), 120),
+			Body:  clip(msg.Body, 300),
+			URL:   msg.URL,
+			Tag:   "assigned:" + msg.URL,
+		}
+	}
 	title := msg.Title
 	if word := s.kindWord(lang, msg.Kind); word != "" {
 		title = isolate(lang, msg.Title) + ": " + word

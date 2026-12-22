@@ -14,6 +14,7 @@ advice.
 | A hash of the secret link the reporter keeps | The database | As long as the report exists. It is a hash, so a copy of the database cannot be used to reply as the reporter. |
 | A vote | The database, against a random identity, never an address | As long as the report exists. |
 | A **picture** the reporter attached | The database, drawn again from its pixels, so the place and the camera a photo carries are not kept | Seen only by your team and the reporter until approved. Erased thirty days after the report closes, or at once if it is rejected, marked as spam or deleted. |
+| An **internal note** the team writes on a report | The database | Until its author or the administrator deletes it, or the report is deleted. Only the team sees it. It may be about the person who reported, so it counts if they ask what you keep about them. |
 | The **picture of a team member**, if they chose one | The database | While the account exists. It is shown beside their replies on public pages, so a visitor sees it. Somebody who has chosen none, and everybody who is not on the team, is shown a default figure instead. |
 | For each **sign-in of a team member**: the browser and system it came from and the address it was last used from, so they can see where they are signed in (**Active sessions**) | The database, beside the session | Until the session ends: signing out, closing it from **Active sessions**, a password change, or thirty days unused. Visitors who do not sign in have no session. |
 

@@ -14,6 +14,7 @@ import type {
   Question,
   ReportField,
   RepositorySummary,
+  TeamNote,
 } from "../api";
 import { escapeAttr, escapeHTML } from "../escape";
 import { trendChart } from "./charts";
@@ -2795,6 +2796,8 @@ export interface ReportRow extends Brief {
   board?: { org: string; repo: string; name: string; organization: string };
   /** The version of the report this row lists. */
   revision?: number;
+  /** Who is responsible for it, where more than one person works on its project. */
+  assignee?: { name: string; me: boolean };
 }
 
 export interface ReportsData {
@@ -2807,6 +2810,8 @@ export interface ReportsData {
    */
   comments?: WaitingComment[];
   boards: { org: string; repo: string; name: string; organization: string }[];
+  /** Whether more than one person works on any of them, so that "mine" is a question. */
+  shared?: boolean;
   counts: {
     moderation: Record<string, number>;
     status: Record<string, number>;
@@ -2828,6 +2833,8 @@ export interface ReportFilters {
   outcome: string;
   /** "" or "none": of the published reports that are not finished, the ones no member of the team has written on. */
   reply: string;
+  /** "" or "me": the ones the reader is responsible for. */
+  assignee: string;
   board: string;
   sort: string;
   /** "", "day", "week", "month" or "older": how old a report is, by when it was made. */
@@ -3045,6 +3052,11 @@ function reviewFilters(data: ReportsData, filters: ReportFilters, text: Text): s
       ${side("", icons.bullets(14), text.t("board.all"), "all")}${side("open", icons.circle(14), text.t("board.open"), "open")}${side("closed", icons.circleCheck(14), text.t("board.closed"), "closed")}
     </div>`;
 
+  // Only their own where there is somebody else to have the others. One that is on stays in sight to be turned off.
+  const mine = data.shared === true || filters.assignee === "me";
+  const toggle = (attribute: string, on: boolean, label: string) =>
+    `<button type="button" class="fb-switch" role="switch" ${attribute} aria-checked="${on}"><span>${escapeHTML(label)}</span><i class="fb-switch-track" aria-hidden="true"><i class="fb-switch-knob"></i></i></button>`;
+
   const chips = filterChips(
     [...groups, repository].flatMap((g) =>
       // One chip for each thing chosen, and each comes off by itself.
@@ -3063,7 +3075,7 @@ function reviewFilters(data: ReportsData, filters: ReportFilters, text: Text): s
         placeholder="${escapeAttr(text.t("board.search"))}" aria-label="${escapeAttr(text.t("board.search"))}" />
     </label>
     ${sides}
-    <div class="fb">${filterMenu(groups, text.t("board.filters"), text)}${choiceMenu(repository, text, icons.repository(14))}${sortMenu(
+    <div class="fb${mine ? " with-mine" : ""}">${filterMenu(groups, text.t("board.filters"), text)}${choiceMenu(repository, text, icons.repository(14))}${sortMenu(
       {
         name: "sort",
         label: text.t("board.sort"),
@@ -3077,7 +3089,7 @@ function reviewFilters(data: ReportsData, filters: ReportFilters, text: Text): s
       },
       text.t("board.sort"),
       text,
-    )}<button type="button" class="fb-switch" role="switch" data-rreply aria-checked="${filters.reply === "none"}"><span>${escapeHTML(text.t("overview.colUnanswered"))}</span><i class="fb-switch-track" aria-hidden="true"><i class="fb-switch-knob"></i></i></button></div>
+    )}${toggle("data-rreply", filters.reply === "none", text.t("overview.colUnanswered"))}${mine ? toggle("data-rmine", filters.assignee === "me", text.t("review.mine")) : ""}</div>
     ${chips}
     <p class="fb-results" role="status" aria-live="polite">${escapeHTML(text.t("board.results", { count: text.number(shown) }))}</p>
   </div>`;
@@ -3151,7 +3163,11 @@ export function reviewList(data: ReportsData, view: ReviewView, text: Text): str
           <span class="rev-t">${escapeHTML(r.title)}</span>
           ${preview(r.body ?? "")}
         </span>
-        ${when(r.status_changed_at ?? r.created_at)}
+        <span class="rev-end">${when(r.status_changed_at ?? r.created_at)}${
+          r.assignee
+            ? `<span class="rev-by${r.assignee.me ? " me" : ""}" title="${escapeAttr(`${text.t("item.assignee")}: ${r.assignee.name}`)}">${escapeHTML(r.assignee.me ? text.t("item.you") : r.assignee.name)}</span>`
+            : ""
+        }</span>
       </button>
       ${kids.map((c) => commentRow(c, false)).join("")}`;
   };
@@ -4846,7 +4862,8 @@ export function itemTeamView(
           )
           .join("")}
       </select>
-    </div>`,
+    </div>
+    ${assigneeRow(item, text)}`,
   );
 
   const issue = settingsCard(
@@ -4876,13 +4893,14 @@ export function itemTeamView(
         </form>`,
   );
 
+  const notes = item.team?.notes ?? [];
   const thread =
-    item.comments.length === 0
+    item.comments.length + notes.length === 0
       ? `<p class="card-sub">${escapeHTML(text.t("item.threadEmpty"))}</p>`
-      : `<ul class="comments">${item.comments
-          .map((c) => {
+      : `<ul class="comments">${[
+          ...item.comments.map((c) => {
             const who = c.name || text.t(`comment.${c.author}`);
-            return `<li class="comment comment-${escapeAttr(c.author)}">
+            const drawn = `<li class="comment comment-${escapeAttr(c.author)}">
               <p class="who">
                 ${avatar(c.author === "team" ? c.avatar : undefined, { guest: c.author !== "team" })}
                 <span class="who-name">${escapeHTML(who)}</span>
@@ -4898,25 +4916,19 @@ export function itemTeamView(
               <p class="what">${escapeHTML(c.body)}</p>
               ${c.id !== undefined ? pictureStrip(picturesOn(item, c.id), text, { remove: "team" }, true) : ""}
             </li>`;
-          })
+            return { at: c.created_at, drawn };
+          }),
+          // The team's notes, among the messages in the order they were written.
+          ...notes.map((n) => ({ at: n.created_at, drawn: noteRow(n, item.team?.pictures?.[String(n.author)], text) })),
+        ]
+          .sort((a, b) => a.at - b.at)
+          .map((m) => m.drawn)
           .join("")}</ul>`;
   const conversation = settingsCard(
     text.t("item.comments"),
     `${thread}
-    ${
-      item.commentable === false
-        ? `<p class="hint comment-closed">${escapeHTML(text.t("item.commentsClosed"))}</p>`
-        : `${commentWindow(item, text)}<form class="team-reply">
-      <div class="field">
-        <div class="field-head"><label for="team-reply-body">${escapeHTML(text.t("panel.reply"))}</label>${infoTip(text.t("item.replyHelp"))}</div>
-        <textarea id="team-reply-body" name="body" rows="3" required
-                  placeholder="${escapeAttr(text.t("item.commentPlaceholder"))}"></textarea>
-        ${pictures > 0 ? pictureTray("team-reply-pictures", pictures, text) : ""}
-      </div>
-      <div class="settings-actions">
-        <button class="button primary" type="submit">${escapeHTML(text.t("form.send"))}</button></div>
-    </form>`
-    }`,
+    ${item.commentable === false ? `<p class="hint comment-closed">${escapeHTML(text.t("item.commentsClosed"))}</p>` : commentWindow(item, text)}
+    ${teamWriting(item.commentable !== false, pictures, text)}`,
     { action: `<span class="count-chip">${escapeHTML(text.number(item.comments.length))}</span>` },
   );
 
@@ -4957,6 +4969,73 @@ export function itemTeamView(
       ${conversation}
       ${merge}
     </div>`;
+}
+
+/**
+ * Who is responsible for the report, chosen among those who work on its
+ * project. Where one person works alone there is nobody to choose, and no row.
+ */
+function assigneeRow(item: ItemDetail, text: Text): string {
+  const people = item.team?.people ?? [];
+  if (people.length < 2) return "";
+  const has = item.team?.assignee ?? 0;
+  return `<div class="settings-row">
+      <div class="settings-info"><h4>${escapeHTML(text.t("item.assignee"))}</h4><p>${escapeHTML(text.t("item.assigneeHelp"))}</p></div>
+      <select id="assignee-select" aria-label="${escapeAttr(text.t("item.assignee"))}">
+        <option value="0"${has === 0 ? " selected" : ""}>${escapeHTML(text.t("item.unassigned"))}</option>
+        ${people
+          .map(
+            (p) =>
+              `<option value="${p.id}"${p.id === has ? " selected" : ""}${p.me ? ` data-aside="${escapeAttr(text.t("item.you"))}"` : ""}>${escapeHTML(p.name)}</option>`,
+          )
+          .join("")}
+      </select>
+    </div>`;
+}
+
+/** A note among the messages: the same shape, and a padlock that says who reads it. */
+function noteRow(n: TeamNote, picture: string | undefined, text: Text): string {
+  return `<li class="comment comment-note">
+    <p class="who">
+      ${avatar(picture)}
+      <span class="who-name">${escapeHTML(n.name)}</span>
+      <span class="who-badge note-badge">${icons.lock(11)}${escapeHTML(text.t("item.teamOnly"))}</span>
+      <span class="when">${escapeHTML(text.date(n.created_at))}</span>
+      ${n.can_change ? commentTools(text, n.id, "data-edit-note", "data-delete-note") : ""}
+    </p>
+    <p class="what">${escapeHTML(n.body)}</p>
+  </li>`;
+}
+
+/**
+ * Where the team writes: a reply everybody reads, or a note only the team does.
+ *
+ * One box for both, and the choice above it changes its colour, its label and
+ * the word on its button, so that which of the two is about to be sent is seen
+ * where the eyes are. A closed report takes no reply and still takes notes, and
+ * then there is nothing to choose.
+ */
+function teamWriting(replies: boolean, pictures: number, text: Text): string {
+  const both = (reply: string, note: string) => `<span class="for-reply">${escapeHTML(reply)}</span><span class="for-note">${escapeHTML(note)}</span>`;
+  const mode = (note: boolean, icon: string, label: string) =>
+    `<button type="button" class="tab${note ? "" : " on"}" data-write="${note ? "note" : "reply"}" aria-pressed="${!note}">${icon}<span class="rev-side-name">${escapeHTML(label)}</span></button>`;
+  const reply = text.t("item.commentPlaceholder");
+  const note = text.t("item.notePlaceholder");
+  return `${
+    replies
+      ? `<div class="tabs rev-sides write-modes" role="group" aria-label="${escapeAttr(text.t("item.writeMode"))}">${mode(false, icons.comment(14), text.t("item.modeReply"))}${mode(true, icons.lock(14), text.t("item.modeNote"))}</div>`
+      : ""
+  }<form class="team-reply${replies ? "" : " noting"}">
+      <div class="field">
+        <div class="field-head"><label for="team-reply-body">${both(text.t("panel.reply"), text.t("item.noteLabel"))}</label>${infoTip(text.t("item.replyHelp"))}</div>
+        <textarea id="team-reply-body" name="body" rows="3" required maxlength="10000"
+                  data-reply="${escapeAttr(reply)}" data-note="${escapeAttr(note)}"
+                  placeholder="${escapeAttr(replies ? reply : note)}"></textarea>
+        ${replies && pictures > 0 ? pictureTray("team-reply-pictures", pictures, text) : ""}
+      </div>
+      <div class="settings-actions">
+        <button class="button primary" type="submit">${both(text.t("form.send"), text.t("item.noteSave"))}</button></div>
+    </form>`;
 }
 
 /**

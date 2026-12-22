@@ -11,7 +11,8 @@ people talking to nobody reads worse from outside than no portal at all.
 
 The channel hears about two things: a **new report**, and a **comment waiting for
 review** (a visitor's, or the reporter's own follow-up), so nothing sits in the queue
-unseen. A team reply does not notify the team: it was written by the team.
+unseen. A team reply does not notify the team: it was written by the team. Neither does an
+internal note.
 
 Configured **per project**, so one project can go to one room and another somewhere
 else. Nothing applies to a project that already exists by itself: a channel everybody is
@@ -78,6 +79,12 @@ is not told to turn anything on from there.
 It reaches the administrator, the owners of the project's organization and the
 collaborators on that project, and nobody else. A disabled account is not
 told. Tapping the notification opens the reports.
+
+**A report given to somebody** is the one notice that does not follow the project's channel. It
+goes to that person's own devices and to nobody else, whatever the project uses, even if it uses
+none: *Atlas: Assigned to you*, with the title of the report, and tapping it opens that report.
+Somebody who has not turned notifications on for a device is not told, and finds the report under
+**Mine** in **Reports**.
 
 **It goes through a third party, and that is the one thing about it you should
 know.** A browser that subscribes is given an address by its maker's push

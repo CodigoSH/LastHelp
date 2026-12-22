@@ -148,7 +148,20 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		state = "open"
 	}
 
+	// What the reader is responsible for. Only ever their own: whose reports the
+	// others have is on the rows, not a question this list is asked.
+	assignee := query.Get("assignee")
+	if assignee != "" && assignee != "me" {
+		writeError(w, http.StatusBadRequest, "error.bad_request")
+		return
+	}
+	var responsible int64
+	if assignee == "me" {
+		responsible = actor.UserID
+	}
+
 	base := item.Filter{
+		AssigneeID: responsible,
 		RepoIDs:    ids,
 		Kind:       item.Kind(query.Get("kind")),
 		Search:     query.Get("q"),
@@ -240,6 +253,25 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// On which boards more than one person works: on the others there is nobody to
+	// give a report to, and nothing about who has it is said.
+	all := make([]int64, 0, len(boards))
+	for _, b := range boards {
+		all = append(all, b.repo.ID)
+	}
+	sizes, err := s.accounts().TeamSizes(all)
+	if err != nil {
+		slog.Error("counting who works on each board", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	names, err := s.items().Assignees(list)
+	if err != nil {
+		slog.Error("reading who is responsible", "error", err)
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+
 	rows := make([]map[string]any, 0, len(list))
 	for _, it := range list {
 		entry := s.describeItem(it, "")
@@ -248,6 +280,9 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 		entry["revision"] = it.Revision
 		if b, found := byID[it.RepoID]; found {
 			entry["board"] = describeBoard(b)
+			if name, has := names[it.AssigneeID]; has && sizes[it.RepoID] > 1 {
+				entry["assignee"] = map[string]any{"name": name, "me": it.AssigneeID == actor.UserID}
+			}
 		}
 		rows = append(rows, entry)
 	}
@@ -255,10 +290,6 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 	// The counts are over everything in scope, not over what the current filter
 	// left: a tab that says how many are waiting has to keep saying it while
 	// you are looking at something else.
-	all := make([]int64, 0, len(boards))
-	for _, b := range boards {
-		all = append(all, b.repo.ID)
-	}
 	moderation, err := s.items().Counts(all, "moderation_state")
 	if err != nil {
 		slog.Error("counting reports", "error", err)
@@ -315,13 +346,17 @@ func (s *Server) handleReports(w http.ResponseWriter, r *http.Request) {
 	}
 
 	described := make([]map[string]any, 0, len(boards))
+	shared := false
 	for _, b := range boards {
+		shared = shared || sizes[b.repo.ID] > 1
 		described = append(described, describeBoard(b))
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items":  rows,
 		"boards": described,
+		// Whether there is anybody else to share the reports with.
+		"shared": shared,
 		"counts": map[string]any{
 			"moderation": moderation,
 			"status":     statuses,

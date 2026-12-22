@@ -30,17 +30,29 @@ async function main() {
   await sleep(700);
 
   const signIn = async (username: string) => {
-    await evaluate(`
+    let status = 0;
+    for (let i = 0; i < 6; i++) {
+      status = await evaluate(`
       const csrf = () => document.cookie.split(";").map(c => c.trim())
         .find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
       await fetch("/api/session", { method: "DELETE", headers: { "X-CSRF-Token": csrf() } });
       const r = await fetch("/api/session", { method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
         body: JSON.stringify({ username: ${JSON.stringify(username)}, password: ${JSON.stringify(PASSWORD)} }) });
-      if (!r.ok) throw new Error("sign-in refused for ${username}: " + r.status);
+      return r.status;
     `);
+      // The walk is quicker than a person, and the server takes 240 requests a
+      // minute from one address: it waits for the next minute rather than fail.
+      if (status !== 429) break;
+      await sleep(15_000);
+    }
+    if (status >= 400) throw new Error(`sign-in refused for ${username}: ${status}`);
     await page.send("Page.navigate", { url: BASE + "/panel" });
-    await waitFor(".admin-main");
+    await waitFor(".admin-main").catch(async () => {
+      await sleep(30_000); // the same limit, met by the page instead
+      await page.send("Page.navigate", { url: BASE + "/panel" });
+      await waitFor(".admin-main");
+    });
   };
 
   const shoot = async (name: string) => {
@@ -295,6 +307,116 @@ async function main() {
     JSON.stringify(unsaid),
   );
 
+  // The team's own: a note and who is responsible. Written and pressed as a
+  // person does, and then looked for in what the public is served.
+  const noted = await evaluate(`
+    const id = ${JSON.stringify(before.id)};
+    const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
+    const pane = () => document.querySelector(".rev-detail");
+    const shown = (el) => !!el && el.getClientRects().length > 0;
+    const button = () => [...pane().querySelectorAll("form.team-reply [type=submit] span")].filter(shown).map(s => s.textContent).join("");
+    const area = () => pane().querySelector("form.team-reply textarea");
+    const count = pane().querySelector(".card-top .count-chip, .count-chip")?.textContent;
+    const asReply = { button: button(), placeholder: area().placeholder, tray: shown(pane().querySelector(".tray")), edge: getComputedStyle(area()).borderTopColor };
+    area().value = "Check the index before promising a date.";
+    pane().querySelector('[data-write="note"]').click();
+    await new Promise(r => setTimeout(r, 500)); // the field's own transition
+    const asNote = { button: button(), placeholder: area().placeholder, tray: shown(pane().querySelector(".tray")), edge: getComputedStyle(area()).borderTopColor, kept: area().value };
+    pane().querySelector("form.team-reply").requestSubmit();
+    await wait(() => pane().querySelector(".comment-note"));
+    const server = await fetch("/api/items/" + id).then(r => r.json());
+    const visitor = await fetch("/api/items/" + id, { credentials: "omit" }).then(r => r.text());
+    const said = await fetch("/locales/" + document.documentElement.lang + ".json").then(r => r.json());
+    return { teamOnly: said["item.teamOnly"], asReply, asNote, words: pane().querySelector(".comment-note .what")?.textContent, badge: pane().querySelector(".note-badge")?.textContent.trim(),
+             tools: pane().querySelectorAll("[data-edit-note], [data-delete-note]").length,
+             still: pane().querySelector("form.team-reply")?.classList.contains("noting"),
+             comments: server.comments.length, count, countAfter: pane().querySelector(".card-top .count-chip, .count-chip")?.textContent,
+             leaked: visitor.includes("Check the index") || !visitor.includes(id) };
+  `);
+  check(
+    "a note is written in its own color, keeps what was typed, and stays out of the comments and of what a visitor is served",
+    noted.asReply.button !== noted.asNote.button && noted.asReply.placeholder !== noted.asNote.placeholder && noted.asNote.tray === false &&
+      noted.asReply.edge !== noted.asNote.edge && noted.asNote.kept === "Check the index before promising a date." &&
+      noted.words === "Check the index before promising a date." && noted.badge === noted.teamOnly && noted.tools === 2 && noted.still === true &&
+      noted.comments === 1 && noted.count === noted.countAfter && noted.leaked === false,
+    JSON.stringify(noted),
+  );
+  await shoot("2b-note");
+
+  const given = await evaluate(`
+    const id = ${JSON.stringify(before.id)};
+    const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
+    const row = () => document.querySelector('[data-pick="' + CSS.escape(id) + '"] .rev-by');
+    const trigger = () => document.querySelector("#assignee-select-trigger");
+    // The list closes when the page moves, so the scroll is over before it opens.
+    trigger().scrollIntoView({ block: "center" });
+    await new Promise(r => setTimeout(r, 600));
+    const choose = async (want) => {
+      trigger().click();
+      await wait(() => document.querySelector(".sel-list.open"));
+      const options = [...document.querySelectorAll(".sel-list .sel-option")];
+      if (!options.length) return ["the list did not open"];
+      const said = options.map(o => o.textContent.trim());
+      options.find(o => o.textContent.trim().startsWith(want)).click();
+      return said;
+    };
+    const none = row()?.textContent ?? "";
+    const said = await choose("ana");
+    await wait(() => row()?.textContent === "ana");
+    const ana = row()?.textContent;
+    await wait(() => trigger()?.textContent.trim() === "ana");
+    await choose("alex");
+    await wait(() => row()?.classList.contains("me"));
+    const me = row()?.textContent;
+    const visitor = await fetch("/api/items/" + id, { credentials: "omit" }).then(r => r.text());
+    const words = await fetch("/locales/" + document.documentElement.lang + ".json").then(r => r.json());
+    return { you: words["item.you"], nobody: words["item.unassigned"], none, said, ana, me, trigger: trigger()?.textContent.trim(), leaked: visitor.includes("assignee") };
+  `);
+  check(
+    "the assignee is chosen among who works on the project, and the row says who, or You",
+    given.none === "" && given.said.join() === `${given.nobody},alex ${given.you},ana,olga` && given.ana === "ana" && given.me === given.you &&
+      given.trigger === "alex" && given.leaked === false,
+    JSON.stringify(given),
+  );
+  await shoot("2c-assignee");
+
+  await goTo("/review?mode=all", ".rev-row");
+  const own = await evaluate(`
+    const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
+    const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top)]; };
+    const controls = [...document.querySelectorAll(".rev-filter .fb > *")].map(box);
+    const search = box(document.querySelector(".rev-filter .search-box"));
+    document.querySelector("[data-rmine]").click();
+    await wait(() => new URLSearchParams(location.search).get("assignee") === "me" && document.querySelectorAll('[data-what="report"]').length === 1);
+    const rows = [...document.querySelectorAll('[data-what="report"]')].map(r => r.dataset.pick);
+    const on = document.querySelector("[data-rmine]").getAttribute("aria-checked");
+    const results = document.querySelector(".fb-results").textContent;
+    return { controls, search, rows, on, results };
+  `);
+  check(
+    "Mine leaves only one's own, counted, and the controls fill the width of the search box",
+    own.rows.length === 1 && own.rows[0] === before.id && own.on === "true" && /\b1\D*$/.test(own.results) &&
+      own.controls.length === 5 && Math.min(...own.controls.map((c: number[]) => c[0]!)) === own.search[0] &&
+      Math.max(...own.controls.map((c: number[]) => c[1]!)) === own.search[1] &&
+      own.controls[2]![0] === own.search[0] && own.controls[2]![1] === own.search[1] && own.controls[3]![2] === own.controls[4]![2],
+    JSON.stringify(own),
+  );
+  await waitFor(".rev-detail #status-select");
+
+  // Its author takes the note back, and gives the report up.
+  const takenBack = await evaluate(`
+    const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
+    document.querySelector(".rev-detail [data-delete-note]").click();
+    ${confirmYes}
+    await wait(() => !document.querySelector(".rev-detail .comment-note"));
+    const pick = document.querySelector("#assignee-select");
+    pick.value = "0";
+    pick.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => !document.querySelector(".rev-row.on .rev-by"));
+    return { notes: document.querySelectorAll(".rev-detail .comment-note").length, by: document.querySelectorAll(".rev-row.on .rev-by").length };
+  `);
+  check("and both are taken back from the pane", takenBack.notes === 0 && takenBack.by === 0, JSON.stringify(takenBack));
+
   // Answering it is the last thing done to it here: the conversation closes with
   // the status — for the team 48 hours later —, so the reply and the edits come first.
   const statusChange = await evaluate(`
@@ -527,7 +649,7 @@ async function main() {
   await goTo("/acme", ".cards");
   const onOrg = await evaluate(`return [...document.querySelectorAll(".cards .card")].find(c => c.textContent.includes("Atlas"))?.querySelector(".card-mark img") ? true : false`);
   await goTo("/", ".lp");
-  const onFront = await evaluate(`return [...document.querySelectorAll(".lp-card, .brief")].find(c => c.textContent.includes("Atlas"))?.querySelector(".lp-board-mark img") ? true : false`);
+  const onFront = await evaluate(`return [...document.querySelectorAll(".lp-covers a")].find(c => c.textContent.includes("Atlas"))?.querySelector(".lp-mark img") ? true : false`);
   check("and it is on the organisation's public page and on the front page", onOrg === true && onFront === true, JSON.stringify({ onOrg, onFront }));
 
   await goTo("/panel/acme/repos/atlas", "form.repo-settings");

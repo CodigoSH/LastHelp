@@ -71,6 +71,8 @@
   --hue-work: var(--accent);
   --hue-done: #15803d;
   --hue-hold: #b45309;
+  /* What only the team reads. Not the accent: the public reply beside it wears that. */
+  --note: #947600;
   --hue-off: #6b7280;
 
   --radius-sm: 8px;
@@ -164,6 +166,7 @@
   --dark-danger-rgb: 248, 113, 113;
   --dark-hue-done: #4ade80;
   --dark-hue-hold: #fbbf24;
+  --dark-note: #fbbf24;
   --dark-hue-off: #9aa3b2;
   --dark-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
   --dark-shadow-md: 0 8px 22px -10px rgba(0, 0, 0, 0.75);
@@ -195,6 +198,7 @@
     --danger-rgb: var(--dark-danger-rgb);
     --hue-done: var(--dark-hue-done);
     --hue-hold: var(--dark-hue-hold);
+    --note: var(--dark-note);
     --hue-off: var(--dark-hue-off);
     --shadow-sm: var(--dark-shadow-sm);
     --shadow-md: var(--dark-shadow-md);
@@ -226,6 +230,7 @@
   --danger-rgb: var(--dark-danger-rgb);
   --hue-done: var(--dark-hue-done);
   --hue-hold: var(--dark-hue-hold);
+  --note: var(--dark-note);
   --hue-off: var(--dark-hue-off);
   --shadow-sm: var(--dark-shadow-sm);
   --shadow-md: var(--dark-shadow-md);
@@ -1145,6 +1150,9 @@ input:hover, textarea:hover, select:hover { border-color: var(--border-strong); 
 .sel-option:hover,
 .sel-option.active { background: rgba(127, 127, 127, 0.12); }
 
+/* What is said about an option beside its name. */
+.sel-option small { margin-inline-start: 0.4em; color: var(--text-dim); }
+
 .sel-option.selected {
   color: var(--accent);
   background: rgba(var(--accent-rgb), 0.1);
@@ -1291,7 +1299,8 @@ summary:focus-visible,
 .follow-link input { flex: 1; font-family: var(--font-mono); font-size: 0.8rem; }
 .keep { font-weight: 600; }
 
-.comments { display: grid; gap: 0.6rem; margin-block: 0.5rem 1rem; }
+/* The column is the card's width, whatever is written: a long address breaks inside it. */
+.comments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; margin-block: 0.5rem 1rem; }
 
 .comment {
   padding: 0.85rem 1rem;
@@ -1302,11 +1311,18 @@ summary:focus-visible,
 }
 
 .comment-team { border-inline-start: 3px solid var(--accent); }
+/* A note is in the conversation and not of it: dashed, in a colour no message has. */
+.comment-note {
+  border: 1px dashed color-mix(in srgb, var(--note) 55%, transparent);
+  border-inline-start: 3px solid var(--note);
+  background: color-mix(in srgb, var(--note) 9%, transparent);
+}
 /* Merged from two: the later one set the layout and won the margin, the earlier
    one still supplied the size and the colour. Neither half described the line
    that is on the screen. */
 .comment .who {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   margin: 0 0 0.4rem;
@@ -5802,6 +5818,15 @@ body > nav .brand {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.who-badge.note-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: color-mix(in srgb, var(--note) 10%, transparent);
+  color: var(--note);
 }
 
 .comment .when { margin-inline-start: auto; }
@@ -8435,6 +8460,10 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 }
 
 .rev-w { font-size: 0.72rem; color: var(--text-dim); white-space: nowrap; flex-shrink: 0; }
+/* The end of a row: how long ago, and under it who is responsible. */
+.rev-end { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+.rev-by { max-inline-size: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/1.3 var(--font-mono); color: var(--text-dim); }
+.rev-by.me { color: var(--accent-alt); }
 
 /* The detail is a column with one gap, not a stack of margins. Each part used
    to carry its own space underneath, and the two that carried none — the
@@ -9558,6 +9587,20 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .item-team .comments { margin-block: 8px 16px; }
 .item-team .team-reply textarea { inline-size: 100%; max-inline-size: none; }
 .item-team .settings-row .sel { min-inline-size: 180px; }
+/* A reply everybody reads or a note the team does, over the box that writes either. */
+.write-modes { margin-block: 6px 14px; }
+.rev-sides.write-modes .tab { padding-block: 8px; font-size: 13px; }
+.write-modes .tab.on[data-write="note"] {
+  background: color-mix(in srgb, var(--note) 14%, transparent);
+  border-color: color-mix(in srgb, var(--note) 45%, transparent);
+  color: var(--note);
+}
+.team-reply .for-note, .team-reply.noting .for-reply, .team-reply.noting .tray, .team-reply.noting .field-head .tip { display: none; }
+.team-reply.noting .for-note { display: inline; }
+.item-team .team-reply.noting textarea {
+  border-color: color-mix(in srgb, var(--note) 55%, transparent);
+  background: color-mix(in srgb, var(--note) 7%, transparent);
+}
 
 
 /* ------------------------------------------------------------ the updater */
@@ -9947,6 +9990,14 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
    Tighter inside each segment, and the label gets the room. */
 @media (max-width: 480px) {
   .rev-sides .tab { padding-inline: 3px; gap: 4px; }
+  /* Two sentences rather than two words: each takes the lines it needs. */
+  .rev-sides.write-modes .tab .icon { display: none; }
+  .write-modes .rev-side-name { white-space: normal; overflow-wrap: anywhere; }
+  /* The mark alone, or the button that closes the screen is cut off at the edge. */
+  .rev-head { padding-inline: 14px; }
+  .rev-where > span { display: none; }
+  /* On a line of their own under the date, the tools stay at its end. */
+  .comment-tools { margin-inline-start: auto; }
 }
 @media (max-width: 340px) {
   .rev-sides .tab .icon { display: none; }
@@ -10005,6 +10056,8 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
    above them, with no gaps left at the end of a row: Filters and Repository, then the order and the yes-or-no. */
 .rev-filter .fb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .rev-filter .fb > .fb-menu { min-inline-size: 0; }
+/* With two switches the order takes a row of its own, and they share the next one. */
+.rev-filter .fb.with-mine > .fb-menu:nth-of-type(3) { grid-column: 1 / -1; }
 .rev-filter .fb > .fb-menu > .fb-btn { inline-size: 100%; justify-content: space-between; }
 .rev-filter .fb .fb-btn > span:not(.fb-count) { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .rev-filter .fb .fb-btn .fb-btn-name { max-inline-size: none; }

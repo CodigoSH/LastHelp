@@ -216,7 +216,7 @@ describe("the conversation", () => {
     expect(itemTeamView(report(), allowed, [], text)).toContain("team-reply");
   });
 
-  test("an answered report keeps its thread and loses both forms", () => {
+  test("an answered report keeps its thread and takes no more replies", () => {
     const answered = report({
       commentable: false,
       comments: [{ id: 1, author: "visitor", name: "", body: "me too", created_at: 0 }],
@@ -225,8 +225,58 @@ describe("the conversation", () => {
       expect(html).toContain("me too");
       expect(html).toContain("item.commentsClosed");
       expect(html).not.toContain("<form class=\"comment-form");
-      expect(html).not.toContain("<form class=\"team-reply");
+      expect(html).not.toContain("<form class=\"team-reply\"");
     }
+    // The team may still write to itself, and is offered nothing else.
+    const team = itemTeamView(answered, allowed, [], text);
+    expect(team).toContain("<form class=\"team-reply noting\"");
+    expect(team).not.toContain("data-write=");
+    expect(itemView(answered, text)).not.toContain("team-reply");
+  });
+});
+
+describe("what the team keeps to itself", () => {
+  const allowed = { current: "new", statuses: ["new"] };
+  const alex = { id: 1, name: "alex", me: true };
+  const ana = { id: 2, name: "<b>ana</b>", me: false };
+  const note = { id: 7, author: 2, name: "<b>ana</b>", body: "<img src=x>", created_at: 15, can_change: false };
+  const kept = (people: (typeof alex)[], notes = [note]) =>
+    report({
+      comments: [
+        { id: 1, author: "visitor", name: "", body: "first", created_at: 10 },
+        { id: 2, author: "team", name: "alex", body: "last", created_at: 20 },
+      ],
+      team: { ...allowed, notes, people, assignee: 2 },
+    });
+
+  test("a note stands among the messages by its time, escaped, and is not counted", () => {
+    const html = itemTeamView(kept([alex, ana]), allowed, [], text);
+    const at = html.indexOf("comment-note");
+    expect(at).toBeGreaterThan(html.indexOf("first"));
+    expect(at).toBeLessThan(html.indexOf("last"));
+    expect(html).toContain("&lt;img src=x&gt;");
+    expect(html).not.toContain("<b>ana");
+    expect(html).toContain('<span class="count-chip">2</span>');
+  });
+
+  test("only who may change a note is offered to", () => {
+    expect(itemTeamView(kept([alex, ana]), allowed, [], text)).not.toContain("data-edit-note");
+    const own = itemTeamView(kept([alex, ana], [{ ...note, can_change: true }]), allowed, [], text);
+    expect(own).toContain('data-edit-note="7"');
+    expect(own).toContain('data-delete-note="7"');
+  });
+
+  test("the assignee is chosen where there is somebody to choose, and one person alone has only the notes", () => {
+    expect(itemTeamView(kept([alex, ana]), allowed, [], text)).toContain('<option value="2" selected>');
+    const alone = itemTeamView(kept([alex]), allowed, [], text);
+    expect(alone).not.toContain("assignee-select");
+    expect(alone).toContain("comment-note");
+  });
+
+  test("the public page draws none of it, even handed it", () => {
+    const html = itemView(kept([alex, ana]), text);
+    expect(html).not.toContain("img src=x");
+    expect(html).not.toContain("assignee");
   });
 });
 

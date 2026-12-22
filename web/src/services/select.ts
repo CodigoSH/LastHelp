@@ -179,6 +179,13 @@ function enhance(select: HTMLSelectElement): void {
     // otherwise be parsed as markup a second time.
     list.querySelectorAll<HTMLElement>(".sel-option").forEach((el, i) => {
       el.textContent = all[i]?.textContent ?? "";
+      // A word about the option that is not part of its name, at the end of its line: "You" beside one's own.
+      const aside = all[i]?.dataset.aside;
+      if (aside) {
+        const small = document.createElement("small");
+        small.textContent = aside;
+        el.append(" ", small);
+      }
     });
     wrap.append(list);
     place(wrap, trigger, list, id);
