@@ -14,6 +14,7 @@
  */
 import { escapeAttr, escapeHTML } from "../escape";
 import { icons } from "./icons";
+import { infoTip } from "./infoTip";
 import type { Text } from "./templates";
 
 export interface ModalSpec {
@@ -68,6 +69,24 @@ export function confirmDialog(words: { close: string; confirm: string }): string
       <button type="button" class="button danger" data-confirm="yes">${escapeHTML(words.confirm)}</button>
     </div>
   </dialog>`;
+}
+
+/** Marking a report as spam: the word that gave it away, which may be left empty. */
+export function spamDialog(text: Text): string {
+  return modal(
+    {
+      id: "spam-dialog",
+      title: text.t("item.spamTitle"),
+      body: `<div class="field">
+        <div class="field-head"><label for="spam-word">${escapeHTML(text.t("item.addWordLabel"))}</label>${infoTip(text.t("item.addWordHelp"))}</div>
+        <input type="text" id="spam-word" name="add_word" autocomplete="off" maxlength="60" />
+      </div>`,
+      submit: text.t("item.spamTitle"),
+      danger: true,
+      formClass: "spam-word",
+    },
+    text,
+  );
 }
 
 /**

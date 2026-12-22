@@ -317,11 +317,11 @@ async function main() {
     const button = () => [...pane().querySelectorAll("form.team-reply [type=submit] span")].filter(shown).map(s => s.textContent).join("");
     const area = () => pane().querySelector("form.team-reply textarea");
     const count = pane().querySelector(".card-top .count-chip, .count-chip")?.textContent;
-    const asReply = { button: button(), placeholder: area().placeholder, tray: shown(pane().querySelector(".tray")), edge: getComputedStyle(area()).borderTopColor };
+    const asReply = { button: button(), placeholder: area().placeholder, tray: shown(pane().querySelector(".tray")), edge: getComputedStyle(area().form).borderTopColor };
     area().value = "Check the index before promising a date.";
     pane().querySelector('[data-write="note"]').click();
     await new Promise(r => setTimeout(r, 500)); // the field's own transition
-    const asNote = { button: button(), placeholder: area().placeholder, tray: shown(pane().querySelector(".tray")), edge: getComputedStyle(area()).borderTopColor, kept: area().value };
+    const asNote = { button: button(), placeholder: area().placeholder, tray: shown(pane().querySelector(".tray")), edge: getComputedStyle(area().form).borderTopColor, kept: area().value };
     pane().querySelector("form.team-reply").requestSubmit();
     await wait(() => pane().querySelector(".comment-note"));
     const server = await fetch("/api/items/" + id).then(r => r.json());
@@ -807,42 +807,81 @@ async function main() {
   const nextBoard = await evaluate(`return { on: document.querySelector("[data-bd-state][aria-pressed='true']")?.dataset.bdState, q: document.querySelector("[data-bd-search]")?.value ?? "", address: location.search }`);
   check("another board starts afresh, not with the last one's filters", nextBoard.on === "open" && nextBoard.q === "" && nextBoard.address === "", JSON.stringify(nextBoard));
 
-  // 11. Last, because it turns a report down: the administrator is offered a field
-  //     for the word that gave it away, the word reaches the server's list, and
-  //     an owner or collaborator is not offered the field at all.
+  // 11. Last, because it turns reports down. Marking one as spam asks the
+  //     administrator for the word that gave it away: leaving the question leaves
+  //     the report, the letters behind it decide nothing, and the word reaches the
+  //     server's list. Rejecting asks nothing, and an owner is never asked.
+  const enter = async (k: string, code: string, vk: number, text?: string) => {
+    await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key: k, code, windowsVirtualKeyCode: vk, ...(text ? { text } : {}) });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk });
+  };
+  const queue = () => evaluate(`return { rows: document.querySelectorAll("[data-pick]").length, dialog: !!document.querySelector("#spam-dialog[open]"), focus: document.activeElement?.id ?? "" }`);
   await signIn("alex");
   await goTo("/review?mode=pending", ".rev-row");
+  await evaluate(`document.querySelector('[data-what="report"]').click()`);
+  await waitFor(".rev-detail [data-moderate='spam']");
+  await sleep(300);
+  const antes = await queue();
+  await enter("s", "KeyS", 83, "s");
+  await sleep(400);
+  const preguntado = await queue();
+  await evaluate(`document.querySelector("#spam-dialog footer [data-close]").focus()`);
+  await enter("r", "KeyR", 82, "r");
+  await sleep(400);
+  const detras = await queue();
+  await enter("Escape", "Escape", 27);
+  await sleep(400);
+  const dejado = await queue();
+  check(
+    "S asks for the word with the cursor in it, no letter decides behind the question, and leaving it leaves the report",
+    preguntado.dialog && preguntado.focus === "spam-word" && detras.dialog && detras.rows === antes.rows && !dejado.dialog && dejado.rows === antes.rows,
+    JSON.stringify({ antes, preguntado, detras, dejado }),
+  );
+  await evaluate(`document.querySelector(".rev-detail [data-moderate='spam']").click()`);
+  await waitFor("#spam-dialog[open]");
+  await evaluate(`document.querySelector("#spam-word").value = "Zzgiveaway"`);
+  await enter("Enter", "Enter", 13, "\r");
   const palabra = await evaluate(`
-    const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
-    document.querySelector('[data-what="report"]').click();
-    await wait(() => document.querySelector(".rev-detail [data-moderate='rejected']"));
-    const field = document.querySelector(".rev-detail [name=add_word]");
-    if (!field) return { field: false };
-    const rows = document.querySelectorAll("[data-pick]").length;
-    field.value = "Zzgiveaway";
-    document.querySelector(".rev-detail [data-moderate='rejected']").click();
-    await wait(() => document.querySelectorAll("[data-pick]").length === rows - 1);
+    for (let i = 0; i < 50 && document.querySelectorAll("[data-pick]").length === ${antes.rows}; i++) await new Promise(r => setTimeout(r, 100));
     const listed = await fetch("/api/antiabuse").then(r => r.json());
     const csrf = document.cookie.split(";").map(c => c.trim()).find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
     await fetch("/api/antiabuse/words", { method: "PUT",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ words: [] }) });
-    return { field: true, gone: document.querySelectorAll("[data-pick]").length === rows - 1,
-      listed: listed.words.map(w => w.word) };
+    return { rows: document.querySelectorAll("[data-pick]").length, dialog: !!document.querySelector("#spam-dialog"), listed: listed.words.map(w => w.word) };
   `);
   check(
-    "rejecting from the pane with a word adds it to the server's list, for the administrator",
-    palabra.field === true && palabra.gone === true && palabra.listed.length === 1 && palabra.listed[0] === "Zzgiveaway",
+    "Enter marks it as spam and the word is on the server's list",
+    palabra.rows === antes.rows - 1 && !palabra.dialog && JSON.stringify(palabra.listed) === '["Zzgiveaway"]',
     JSON.stringify(palabra),
   );
-  await signIn("olga");
-  await goTo("/review?mode=pending", ".rev-row, .empty");
-  const sinCampo = await evaluate(`
-    const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
+  const rechazado = await evaluate(`
     document.querySelector('[data-what="report"]')?.click();
-    await wait(() => document.querySelector(".rev-detail [data-moderate='rejected']") || !document.querySelector('[data-what="report"]'));
-    return { pane: !!document.querySelector(".rev-detail [data-moderate='rejected']"), field: !!document.querySelector("[name=add_word]") };
+    for (let i = 0; i < 50 && !document.querySelector(".rev-detail [data-moderate='rejected']"); i++) await new Promise(r => setTimeout(r, 100));
+    const n = document.querySelectorAll("[data-pick]").length;
+    const button = document.querySelector(".rev-detail [data-moderate='rejected']");
+    if (!button) return { some: false };
+    button.click();
+    let asked = false;
+    for (let i = 0; i < 50 && document.querySelectorAll("[data-pick]").length === n; i++) { asked ||= !!document.querySelector("#spam-dialog"); await new Promise(r => setTimeout(r, 100)); }
+    return { some: true, asked, gone: document.querySelectorAll("[data-pick]").length === n - 1 };
   `);
-  check("and an owner, who triages the board, is not offered the field", sinCampo.field === false, JSON.stringify(sinCampo));
+  check("rejecting asks nothing", rechazado.some && !rechazado.asked && rechazado.gone, JSON.stringify(rechazado));
+  await signIn("olga");
+  await goTo("/review?mode=all&moderation=rejected", ".rev-row, .rev-empty, .empty");
+  const sinPregunta = await evaluate(`
+    document.querySelector('[data-what="report"]')?.click();
+    for (let i = 0; i < 50 && !document.querySelector(".rev-detail [data-moderate='spam']"); i++) await new Promise(r => setTimeout(r, 100));
+    const id = document.querySelector(".rev-row.on")?.dataset.pick;
+    document.querySelector(".rev-detail [data-moderate='spam']")?.click();
+    let asked = false, state = "";
+    for (let i = 0; i < 30 && state !== "spam"; i++) {
+      asked ||= !!document.querySelector("#spam-dialog");
+      state = (await fetch("/api/items/" + id).then(r => r.json())).moderation;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    return { id, asked, state };
+  `);
+  check("an owner, whose list it is not, marks as spam without being asked", !sinPregunta.asked && sinPregunta.state === "spam", JSON.stringify(sinPregunta));
 
   // The search is reached with Ctrl+K and not with "/", and the legend under the
   // list says so.

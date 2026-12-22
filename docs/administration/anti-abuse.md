@@ -93,9 +93,9 @@ language, because the language something arrives in is not yours to choose.
   characters, and no commas.
 
 A word that gets a report through to your queue can be added from there: the
-administrator sees a field beside **Reject** and **Spam**, **Word that gives it
-away**, and what is typed there is added to the list as the report is turned
-down. A report that the list already refuses never reaches the queue, so those
+administrator who presses **Spam** (or the key `S`) is asked for the **Word that
+gives it away**, and what is typed there is added to the list as the report is marked. It
+is optional: pressing `Enter` on an empty field marks the report and adds nothing. A report that the list already refuses never reaches the queue, so those
 are read from the counts instead.
 
 ## What this does not stop
@@ -129,7 +129,7 @@ and a project's heading folds its reports away and opens them again; the
 choice is kept in your browser. The queue tab has none of these: whatever waits is
 shown, closed or not. Whatever you choose opens
 beside the list as the whole report — edit its words, change its status, open
-or link an issue, reply, edit or delete any comment on it, and, for the
+or link an issue where the project has a [forge connected](../forges/connecting.md), reply, edit or delete any comment on it, and, for the
 organization's leads and the administrator, delete the report itself. Each project's page in the
 panel opens the same screen filtered to that project.
 

@@ -6,7 +6,8 @@
  * own voice, on top of a product that otherwise never does that.
  */
 import { i18n } from "./services/i18n";
-import { confirmDialog } from "./views/modal";
+import { confirmDialog, spamDialog } from "./views/modal";
+import type { Text } from "./views/templates";
 
 let dialog: HTMLDialogElement | null = null;
 let answer: ((yes: boolean) => void) | null = null;
@@ -46,5 +47,34 @@ export function askConfirm(title: string, message: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     answer = resolve;
     box.showModal();
+  });
+}
+
+/**
+ * Marking a report as spam, which is also the moment to say which word gave it
+ * away. The word, "" when none was written, or null when the question was
+ * closed and the report stays as it was.
+ */
+export function askSpamWord(text: Text): Promise<string | null> {
+  if (document.getElementById("spam-dialog")) return Promise.resolve(null);
+  document.body.insertAdjacentHTML("beforeend", spamDialog(text));
+  const box = document.getElementById("spam-dialog") as HTMLDialogElement;
+  const field = box.querySelector<HTMLInputElement>("input")!;
+  return new Promise((resolve) => {
+    let word: string | null = null;
+    box.querySelector("form")!.addEventListener("submit", (e) => {
+      e.preventDefault();
+      word = field.value.trim();
+      box.close();
+    });
+    box.addEventListener("click", (e) => {
+      if (e.target === box || (e.target as HTMLElement).closest("[data-close]")) box.close();
+    });
+    box.addEventListener("close", () => {
+      box.remove();
+      resolve(word);
+    });
+    box.showModal();
+    field.focus();
   });
 }

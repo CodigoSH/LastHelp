@@ -7,7 +7,7 @@
  * scrolled jumps back to the top. This house has measured that three times.
  */
 import { api, ApiError } from "./api";
-import { askConfirm } from "./confirm";
+import { askConfirm, askSpamWord } from "./confirm";
 import type {
   ItemDetail,
   ItemSummary,
@@ -3122,17 +3122,12 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
   };
 
   scope?.querySelectorAll<HTMLButtonElement>("[data-moderate]").forEach((button) =>
-    button.addEventListener("click", () =>
-      host.moderate
-        ? host.moderate(button.dataset.moderate ?? "")
-        : act(() =>
-            api.post(`${base}/moderation`, {
-              state: button.dataset.moderate,
-              revision: item.revision ?? 0,
-              ...wordToAdd(scope, button.dataset.moderate ?? "", false),
-            }),
-          ),
-    ),
+    button.addEventListener("click", async () => {
+      const state = button.dataset.moderate ?? "";
+      if (host.moderate) return host.moderate(state);
+      const word = await spamWord(state, item);
+      if (word) void act(() => api.post(`${base}/moderation`, { state, revision: item.revision ?? 0, ...word }));
+    }),
   );
 
   scope?.querySelectorAll<HTMLButtonElement>("[data-delete-comment]").forEach((button) =>
@@ -4280,13 +4275,13 @@ async function wireReview(
     if (id === shown && !force) return;
     const note = commentOf(id);
     if (note) {
-      pane.innerHTML = views.reviewDetail(null, [], text, note);
+      pane.innerHTML = views.reviewDetail(text, note);
       shown = id;
       return;
     }
     const row = rowOf(id);
     if (!row) {
-      pane.innerHTML = views.reviewDetail(null, [], text);
+      pane.innerHTML = views.reviewDetail(text);
       shown = "";
       return;
     }
@@ -4346,8 +4341,10 @@ async function wireReview(
       // week — is a change like any other, and stays where it is.
       moderate: async (state) => {
         if (rowOf(id)?.moderation === "pending") return decide(state);
+        const word = await spamWord(state, team.item);
+        if (!word) return;
         try {
-          await api.post(`/api/items/${encodeURIComponent(id)}/moderation`, { state, revision: team.item.revision ?? 0 });
+          await api.post(`/api/items/${encodeURIComponent(id)}/moderation`, { state, revision: team.item.revision ?? 0, ...word });
           await changed();
         } catch (err) {
           report(err);
@@ -4628,9 +4625,12 @@ async function wireReview(
     if (!id.startsWith("c:") && row?.moderation !== "pending") return;
     // The version the pane is showing, or the one the list was drawn with when
     // the pane has not read it yet.
-    const read = id.startsWith("c:")
-      ? commentOf(id)?.revision
-      : ((await teams.get(id)?.catch(() => null))?.item.revision ?? row?.revision);
+    const team = id.startsWith("c:") ? null : await teams.get(id)?.catch(() => null);
+    const read = id.startsWith("c:") ? commentOf(id)?.revision : (team?.item.revision ?? row?.revision);
+    // The word is asked for once spam has been said, and leaving the question
+    // leaves the report as it was.
+    const word = id.startsWith("c:") ? {} : await spamWord(state, team?.item);
+    if (!word) return;
     try {
       const comment = id.startsWith("c:");
       await api.post(
@@ -4640,7 +4640,7 @@ async function wireReview(
         {
           state: comment && state === "spam" ? "rejected" : state,
           revision: read ?? 0,
-          ...wordToAdd(root?.querySelector(".rev-detail"), state, comment),
+          ...word,
         },
       );
     } catch (err) {
@@ -4715,7 +4715,7 @@ async function wireReview(
       const next = wanted.find((pick) => pick && rows.includes(pick)) ?? rows[0];
       if (next) return select(next);
       view.chosen = "";
-      if (pane) pane.innerHTML = views.reviewDetail(null, [], text);
+      if (pane) pane.innerHTML = views.reviewDetail(text);
       shown = "";
       reading(false);
     };
@@ -4792,6 +4792,8 @@ function keyboardFor(on: {
     // but a key pressed between the address changing and that draw would
     // otherwise decide something on a page nobody is looking at.
     if (location.pathname !== "/review") return;
+    // Nor behind a dialog: the letter was meant for the question in front.
+    if (document.querySelector("dialog[open]")) return;
     // Never while somebody is typing: a queue with single-letter shortcuts and
     // a search box is a queue that approves things while you look for one.
     const target = event.target as HTMLElement | null;
@@ -5431,13 +5433,15 @@ async function showPanelRepository(orgSlug: string, repoSlug: string): Promise<v
 // --- odds and ends ---------------------------------------------------------
 
 /**
- * The word the administrator typed beside a rejection, as the part of the request
- * that carries it. Only a report turned down takes one: it is the word that gave
- * the report away, and approving or answering has nothing to add.
+ * What a decision carries besides itself. Marking a report as spam asks the
+ * administrator, whose list it is, for the word that gave it away; nobody else
+ * is asked, and no other decision has anything to add. Null when the question
+ * was closed: then nothing is decided.
  */
-function wordToAdd(scope: ParentNode | null | undefined, state: string, comment: boolean): { add_word?: string } {
-  if (comment || (state !== "rejected" && state !== "spam")) return {};
-  const word = scope?.querySelector<HTMLInputElement>("[name=add_word]")?.value.trim() ?? "";
+async function spamWord(state: string, item: ItemDetail | undefined): Promise<{ add_word?: string } | null> {
+  if (state !== "spam" || !item?.team?.can_add_words) return {};
+  const word = await askSpamWord(text);
+  if (word === null) return null;
   return word ? { add_word: word } : {};
 }
 

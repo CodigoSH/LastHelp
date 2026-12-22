@@ -79,7 +79,7 @@ a report with nothing but notes is still unanswered.
 Two things about a report are the team's alone. Whoever reported it and whoever visits
 the page are never told they exist.
 
-**Internal notes.** Above the box where the team writes there is a choice, **Public reply**
+**Internal notes.** At the head of the box where the team writes there is a choice, **Public reply**
 or **Internal note**. A note joins the conversation in its own color with a padlock and the
 words **Team only**, and it carries words, not pictures. It is not published, not sent to the
 forge, not counted as a comment, and sends no notice to anybody. Everybody who works on the

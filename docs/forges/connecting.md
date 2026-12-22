@@ -81,7 +81,9 @@ Add a webhook on the repository (or the organization) with:
 ## What happens then
 
 - A triaged report becomes an issue, or is attached to one that already exists by
-  pasting its number or URL. A project with four thousand open issues wants the
+  pasting its number or URL. Both are offered beside the report, under **Issue**, once the
+  organization has a forge with its token and the project says which repository it is
+  there; until then that section is not shown. A project with four thousand open issues wants the
   second far more often than the first.
 - What the reporter wrote reaches the issue **as text**, with the answers to the
   project's questions — the version, the steps and its own — under the description. Forges read an issue as Markdown,

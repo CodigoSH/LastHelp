@@ -720,12 +720,12 @@ async function main() {
   //     on and lead back to it, or a shared address is a dead end.
   const detail = await evaluate(`
     const crumb = [...document.querySelectorAll(".crumb a")].map(a => a.getAttribute("href"));
-    const vote = document.querySelector(".vote-block");
+    const vote = document.querySelector(".meta .vote-figure");
     return {
       crumb,
       status: document.querySelector(".detail .status")?.className ?? "",
-      vote: vote ? [...vote.children].map(c => c.className).join("+") : "",
-      // The report card holds the report and the vote, and nothing else. The
+      vote: vote ? [...vote.children].filter(c => c.tagName === "SPAN").map(c => c.classList[0]).join("+") : "",
+      // The article holds the report and nothing else. The
       // team's controls used to be appended here, which made them columns of
       // its grid and squeezed the report into a strip a few words wide —
       // markup that read correctly and rendered wrong.
@@ -738,7 +738,7 @@ async function main() {
   // crumb leads to the public board, and is checked as the visitor below.
   check(
     "a report says which board it is on and leads back",
-    JSON.stringify(detail.crumb) === '["/panel/organizations","/panel/codigosh","/panel/codigosh/repos/lastboard"]',
+    JSON.stringify(detail.crumb) === '["/panel/codigosh","/panel/codigosh/repos/lastboard"]',
     JSON.stringify(detail.crumb),
   );
   check("its status wears the colour the board uses", detail.status.includes("status-"), detail.status);
@@ -776,10 +776,10 @@ async function main() {
     inPanel.cajas === 1 && inPanel.publica === false,
     JSON.stringify({ cajas: inPanel.cajas, publica: inPanel.publica }),
   );
-  check("the vote is a count and a verb", detail.vote === "count+label", detail.vote);
+  check("the team reads the votes as a figure in the meta line, and can still add theirs", detail.vote === "count+label", detail.vote);
   check(
     "the team's controls are not inside the report card",
-    detail.cardChildren === "detail-main+vote-block" && detail.tools === true,
+    detail.cardChildren === "detail-main" && detail.tools === true,
     `${detail.cardChildren} tools=${detail.tools}`,
   );
 
@@ -952,29 +952,15 @@ async function main() {
   `);
   check("no title on the roadmap is cut", cut === 0, `cut=${cut}`);
 
-  // 10. The bridge control. There is no forge connected in this run, so what
-  //     is checked is that the control is there for the team and that asking
-  //     for an issue answers rather than failing silently.
-  await goTo(String(href), "[data-create-issue]");
-  const bridgeControl = await evaluate(`return !!document.querySelector("[data-create-issue]")`);
-  check("the team sees the bridge control", bridgeControl === true);
-
-  // Every toast off the screen first. Reading whichever one happens to be
-  // there measures the last action, not this one — and it passed that way,
-  // reporting the status change from four steps earlier as the answer to a
-  // button it never pressed.
-  await evaluate(`document.querySelectorAll(".toast-close").forEach(b => b.click());`);
-  await sleep(400);
-  await evaluate(`document.querySelector("[data-create-issue]").click()`);
-  await sleep(600);
-  // It answers in a toast now, not in a line under the button. Which is the
-  // point of checking it here: the message moved, and the only thing that
-  // would have noticed is a probe that goes looking for it.
-  const issueNote = await evaluate(`
-    const t = document.querySelector(".toast");
-    return { shown: !!t, text: t?.querySelector(".toast-message")?.textContent?.trim() ?? "" };
+  // 10. The bridge control, on a project with no forge: neither way to get an
+  //     issue is offered, since both would end in a refusal. Where there is one
+  //     is checked further on, once a forge has been connected.
+  await goTo(String(href), ".team-side");
+  const sinForja = await evaluate(`
+    return { crear: !!document.querySelector("[data-create-issue]"), enlazar: !!document.querySelector("form.attach"), titulo: !!document.querySelector(".prop-issue"),
+             estado: !!document.querySelector("#status-select") };
   `);
-  check("asking for an issue says something", issueNote.shown === true, issueNote.text.slice(0, 44));
+  check("without a forge a report offers no issue to create or link", !sinForja.crear && !sinForja.enlazar && !sinForja.titulo && sinForja.estado, JSON.stringify(sinForja));
 
   // 11. Updates live inside About now, and the old address
   //     is a door to it. What is checked is that the zone says what the server
@@ -1625,6 +1611,31 @@ async function main() {
     return path && !path.hidden ? (path.textContent ?? "").trim() : "";
   `);
   check("and it is still there on the next visit", String(revisit).includes("/hooks/"), String(revisit).slice(0, 56));
+
+  // A report in a project that has its forge connected offers both ways, and
+  // asking for an issue answers rather than failing silently.
+  const conForja = await evaluate(`
+    const csrf = document.cookie.split(";").map(c => c.trim()).find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
+    const send = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) }).then(r => r.json());
+    await send("/api/orgs/withforge/repositories", { slug: "bridged", name: "Bridged", forge_repo: "CodigoSH/bridged" });
+    const form = await fetch("/api/orgs/withforge/repos/bridged/form").then(r => r.json());
+    await new Promise(r => setTimeout(r, 2600));
+    const sent = await send("/api/orgs/withforge/repos/bridged/items", { kind: "bug", token: form.token, website: "", email: "", title: "Belongs in the forge", body: "It does.", fields: {} });
+    await send("/api/items/" + sent.public_id + "/moderation", { state: "published" });
+    return sent.public_id ?? "";
+  `);
+  await goTo(`/i/${conForja}`, "[data-create-issue]");
+  // Every toast off the screen first: reading whichever one happens to be there
+  // measures the last action, not this one.
+  await evaluate(`document.querySelectorAll(".toast-close").forEach(b => b.click());`);
+  await sleep(400);
+  const pedida = await evaluate(`
+    const enlazar = !!document.querySelector("form.attach input[name=issue]");
+    document.querySelector("[data-create-issue]").click();
+    for (let i = 0; i < 30 && !document.querySelector(".toast"); i++) await new Promise(r => setTimeout(r, 100));
+    return { enlazar, dicho: document.querySelector(".toast .toast-message")?.textContent?.trim() ?? "" };
+  `);
+  check("with a forge both are offered, and asking for an issue says something", pedida.enlazar && pedida.dicho !== "", JSON.stringify(pedida));
 
   await goTo(String(href), "form.team-reply");
   // Merging is offered as a pick from the board's other reports, so the form
@@ -3081,7 +3092,7 @@ async function main() {
       puesto: document.querySelector('.rev-filter [data-fb-filters] .fb-count')?.textContent === "1" && !!document.querySelector('.rev-filter .fb-chip[data-fb-undo="kind"]'),
       direccion: new URLSearchParams(location.search).get("kind"),
       filas: document.querySelectorAll('[data-what="report"]').length,
-      noSonFallos: document.querySelectorAll('[data-what="report"] .rev-dot:not(.bug)').length,
+      noSonFallos: document.querySelectorAll('[data-what="report"] .rev-kind:not(.bug)').length,
     };
   `);
   check(

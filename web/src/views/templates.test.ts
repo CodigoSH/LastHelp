@@ -280,6 +280,40 @@ describe("what the team keeps to itself", () => {
   });
 });
 
+describe("the team's sheet", () => {
+  const allowed = { current: "new", statuses: ["new"] };
+  const drawn = (over: Partial<Parameters<typeof itemTeamView>[0]>, team = {}) =>
+    itemTeamView(report({ ...over, team: { ...allowed, ...team } }), allowed, [], text);
+
+  test("an issue is offered only where there is a forge to ask, and a linked one is always shown", () => {
+    expect(drawn({})).not.toContain("prop-issue");
+    const offered = drawn({}, { can_link_issues: true });
+    expect(offered).toContain("data-create-issue");
+    expect(offered).toContain('<form class="attach">');
+    const linked = drawn({ issue: { number: 4, url: "https://forge.example/4" } });
+    expect(linked).toContain('href="https://forge.example/4"');
+    expect(linked).not.toContain("data-create-issue");
+  });
+
+  test("the votes are a figure in the meta line, not a block, and an answered idea's is not pressed", () => {
+    const open = drawn({ kind: "idea", votes: 3 });
+    expect(open).not.toContain("vote-block");
+    expect(open.match(/data-vote/g)?.length).toBe(1);
+    const closed = drawn({ kind: "idea", votes: 12, votable: false });
+    expect(closed).toContain(">12<");
+    expect(closed).not.toContain("data-vote");
+    expect(drawn({ kind: "bug" })).not.toContain("vote-figure");
+    expect(drawn({ kind: "idea", repository: { slug: "a", name: "A", votes: false } })).not.toContain("vote-figure");
+  });
+
+  test("the decision is there while there is one to take, and holds no field for a word", () => {
+    const waiting = drawn({ moderation: "pending" }, { can_add_words: true });
+    expect(waiting.match(/data-moderate=/g)?.length).toBe(3);
+    expect(waiting).not.toContain("add_word");
+    expect(drawn({ moderation: "published" })).not.toContain("data-moderate");
+  });
+});
+
 describe("the window after an answer", () => {
   const allowed = { current: "closed", statuses: ["new", "closed"] };
 

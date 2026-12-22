@@ -252,6 +252,8 @@ export interface ItemDetail extends ItemSummary {
     current: string;
     statuses: string[];
     can_delete?: boolean;
+    /** Whether the project has a forge to open or find an issue in. */
+    can_link_issues?: boolean;
     can_add_words?: boolean;
     /** What the team wrote for itself, and the picture of each author by account. */
     notes?: TeamNote[];

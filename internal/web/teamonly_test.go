@@ -416,3 +416,33 @@ func TestTheExportKeepsNotesApartFromComments(t *testing.T) {
 		t.Errorf("the export carries notes %v, comments %v, assignee %v", notes, row["comments"], row["assignee"])
 	}
 }
+
+// TestAnIssueIsOfferedOnlyWhereThereIsAForge follows the three things a project
+// needs before an issue can be opened for it: a forge, a token for it, and which
+// repository it is there.
+func TestAnIssueIsOfferedOnlyWhereThereIsAForge(t *testing.T) {
+	i := newInstance(t)
+	i.claim()
+	i.connected(t, "forgejo", "a long enough secret")
+	id, _ := i.submit("codigosh", "lastboard", "bug", "It fails")
+
+	offered := func(want bool, when string) {
+		t.Helper()
+		if got := keptByTeam(t, i, id)["can_link_issues"]; got != want {
+			t.Errorf("%s: can_link_issues = %v, want %v", when, got, want)
+		}
+	}
+	set := func(query string) {
+		t.Helper()
+		if _, err := i.db().Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	offered(false, "the project does not say which repository it is")
+	set(`UPDATE repository SET forge_repo = 'CodigoSH/lastboard'`)
+	offered(true, "connected")
+	set(`UPDATE organization SET token = ''`)
+	offered(false, "no token")
+	set(`UPDATE organization SET token = 'a', forge_kind = 'none'`)
+	offered(false, "no forge")
+}

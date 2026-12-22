@@ -774,6 +774,10 @@ func (s *Server) teamWork(it item.Item, actor authz.Actor, scope authz.Scope) (m
 	for _, status := range statuses {
 		out = append(out, string(status))
 	}
+	connected, err := s.bridge().Connected(it.RepoID)
+	if err != nil {
+		return nil, err
+	}
 	body := map[string]any{
 		"kind":     string(it.Kind),
 		"current":  string(it.Status),
@@ -785,6 +789,9 @@ func (s *Server) teamWork(it item.Item, actor authz.Actor, scope authz.Scope) (m
 		// The server's word list is the administrator's, so only they are offered
 		// the field that adds to it while turning a report down.
 		"can_add_words": actor.Can(authz.ManageServer, authz.Scope{}),
+		// Creating or linking an issue is offered only where there is a forge to
+		// ask: without one both forms end in a refusal.
+		"can_link_issues": connected,
 	}
 	return body, s.describeTeamOnly(body, it, actor)
 }

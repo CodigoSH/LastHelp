@@ -6174,7 +6174,8 @@ body > nav .brand {
 /* The days a report went from one status to the next: folded to one quiet line, the way the project form folds
    its custom options, and small and dim when opened. */
 .timeline { margin: 0.6rem 0 0; }
-.timeline > summary {
+.timeline > summary,
+.fold > summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -6184,12 +6185,18 @@ body > nav .brand {
   cursor: pointer;
   list-style: none;
 }
-.timeline > summary::-webkit-details-marker { display: none; }
-.timeline > summary svg { transition: transform 0.15s var(--ease); transform: scaleX(var(--rtl-flip, 1)); }
-.timeline[open] > summary svg { transform: rotate(90deg); }
+.timeline > summary::-webkit-details-marker,
+.fold > summary::-webkit-details-marker { display: none; }
+.timeline > summary svg,
+.fold > summary svg { transition: transform 0.15s var(--ease); transform: scaleX(var(--rtl-flip, 1)); }
+.timeline[open] > summary svg,
+.fold[open] > summary svg { transform: rotate(90deg); }
+.fold > summary:hover,
+.fold[open] > summary,
 .timeline > summary:hover,
 .timeline[open] > summary { color: var(--text-main); }
-.timeline > summary:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
+.timeline > summary:focus-visible,
+.fold > summary:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
 .timeline ol { display: grid; gap: 0.3rem; margin: 0.35rem 0 0; padding: 0; padding-inline-start: 20px; list-style: none; }
 .timeline li { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.78rem; }
 .timeline .status { font-size: 0.7rem; }
@@ -8301,9 +8308,10 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 /* The column: the archive's controls stay put at its head while the rows
    scroll under them. */
 .rev-side {
-  inline-size: 545px;
-  max-inline-size: 52%;
+  inline-size: 400px;
+  max-inline-size: 45%;
   flex-shrink: 0;
+  background: var(--sheet);
   border-inline-end: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -8362,7 +8370,7 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
   flex: 1 1 auto;
   min-inline-size: 0;
   overflow: auto;
-  padding: 28px 32px;
+  background: var(--sheet);
   position: relative;
 }
 
@@ -8392,7 +8400,7 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
   gap: 10px;
   inline-size: 100%;
   box-sizing: border-box;
-  padding: 0.5rem 0.6rem;
+  padding: 10px;
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -8404,15 +8412,10 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 
 .rev-row:hover { background: rgba(127, 127, 127, 0.12); }
 
+/* The one being read: a light wash and a bar where the line starts. */
 .rev-row.on {
-  background: rgba(var(--accent-rgb), 0.12);
-  border-inline-end: 2px solid var(--accent);
-  /* Out to the column's own edge, which is padded by 12px. Logical radii: the
-     four-value shorthand is physical and would square the wrong corners where
-     the line runs the other way. */
-  margin-inline-end: -12px;
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
+  background: rgba(var(--accent-rgb), 0.09);
+  box-shadow: inset calc(var(--rtl-flip, 1) * 3px) 0 0 var(--accent);
 }
 
 .rev-row.child { margin-inline-start: 26px; inline-size: calc(100% - 26px); }
@@ -8423,18 +8426,11 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .rev-row.out .rev-p { opacity: 0.55; }
 .rev-row.out .rev-t { text-decoration: line-through; text-decoration-color: var(--text-dim); }
 
-.rev-dot {
-  inline-size: 8px;
-  block-size: 8px;
-  border-radius: 50%;
-  margin-block-start: 6px;
-  flex-shrink: 0;
-}
-
-.rev-dot.bug { background: var(--danger-color); }
-.rev-dot.idea { background: var(--hue-open); }
-.rev-dot.msg { background: var(--text-dim); }
-.rev-row.on .rev-dot { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.15); }
+/* What it is, by its shape: a problem, an idea or a message. */
+.rev-kind { flex: none; margin-block-start: 3px; color: var(--text-dim); }
+.rev-kind svg { display: block; }
+.rev-kind.bug { color: var(--accent-alt); }
+.rev-kind.idea { color: var(--hue-open); }
 
 .rev-main { min-inline-size: 0; flex: 1; }
 
@@ -8465,22 +8461,7 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .rev-by { max-inline-size: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/1.3 var(--font-mono); color: var(--text-dim); }
 .rev-by.me { color: var(--accent-alt); }
 
-/* The detail is a column with one gap, not a stack of margins. Each part used
-   to carry its own space underneath, and the two that carried none — the
-   answers and the state of a decided report — sat touching what came next:
-   the three decisions glued to the bottom of "What was asked". A part added
-   tomorrow gets the same space without having to know it needs one. */
-.rev-detail [data-detail] { display: flex; flex-direction: column; gap: 18px; }
-.rev-detail [data-detail] > * { margin-block: 0; }
-.rev-detail .answers { margin: 0; }
-.rev-detail [data-detail] > .status { align-self: flex-start; }
-
-.rev-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.rev-when { color: var(--text-dim); font-size: 0.82rem; }
-.rev-title { font-size: 1.5rem; line-height: 1.25; }
-.rev-full { color: var(--text-main); line-height: 1.65; }
-.rev-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.rev-nothing { color: var(--text-dim); }
+.rev-nothing { margin: 0; padding: 28px 32px; color: var(--text-dim); }
 /* What a message is about, above the decision and not below it: read blind is
    decided blind. */
 .rev-onwhat { color: var(--text-dim); font-size: .9rem; }
@@ -8536,11 +8517,7 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
     position: fixed;
     inset-block: 48px 0;
     inset-inline-end: 0;
-    inline-size: min(420px, 100%);
-    background: var(--panel);
-    border-inline-start: 1px solid var(--border);
-    box-shadow: calc(var(--rtl-flip, 1) * -10px) 0 40px rgba(0, 0, 0, 0.35);
-    padding: 64px 20px 24px;
+    inline-size: 100%;
     box-sizing: border-box;
     transform: translateX(calc(var(--rtl-flip, 1) * 100%));
     /* Hidden once it has slid out, so what is off screen cannot be reached
@@ -8551,38 +8528,38 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
   }
 
   .review.reading .rev-veil { opacity: 1; pointer-events: auto; }
+  /* None, and not a shift of zero: the decision is fixed to the foot of the
+     screen, and any transform here would fix it to this instead. */
   .review.reading .rev-detail {
-    transform: translateX(0);
+    transform: none;
     visibility: visible;
     transition: transform 0.28s var(--ease), visibility 0s;
   }
 
+  /* The way back to the list, at the start of the bar and staying with it. */
   .rev-shut {
     display: flex;
     align-items: center;
     justify-content: center;
-    position: absolute;
-    inset-block-start: 15px;
-    inset-inline-end: 16px;
-    inline-size: 36px;
-    block-size: 36px;
-    padding: 8px;
-    border: 1px solid var(--border);
+    position: sticky;
+    inset-block-start: 6px;
+    z-index: 3;
+    inline-size: 44px;
+    block-size: 44px;
+    margin-block: 6px -50px;
+    margin-inline-start: 6px;
+    padding: 0;
+    border: 0;
     border-radius: var(--radius);
     background: transparent;
     color: var(--text-dim);
     cursor: pointer;
-    transition: all 0.2s;
   }
 
+  .rev-shut svg { transform: scaleX(calc(var(--rtl-flip, 1) * -1)); }
   .rev-shut:hover,
-  .rev-shut:focus-visible {
-    background: rgba(var(--accent-rgb), 0.1);
-    transform: rotate(90deg);
-    color: var(--accent);
-    border-color: rgba(var(--accent-rgb), 0.3);
-    border-radius: var(--radius);
-  }
+  .rev-shut:focus-visible { color: var(--accent-alt); }
+  .rev-detail .team-bar { padding-inline-start: 56px; }
 }
 
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
@@ -9343,9 +9320,6 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .word-edit input { flex: 1; min-inline-size: 0; }
 /* The decision row wraps: in the reports pane the buttons do not fit beside the
    sentence, and the sentence was squeezed into a column of a few letters. */
-.settings-row.decide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; }
-.settings-row.decide .settings-info { flex: 1 1 14rem; }
-.settings-card .settings-row + .add-word { margin-block-start: 16px; padding-block-start: 16px; border-block-start: 1px solid var(--border); }
 /* Where every list has it: first, and the width of the list it narrows. */
 .word-search { flex: 0 0 auto; inline-size: 100%; margin-block-start: 16px; }
 .word-results { margin-block-start: 4px; }
@@ -9560,12 +9534,6 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
   .accent-swatch { transition: none; }
 }
 
-/* The team's report: the report card, then one card per job. The pencil and
-   the bin sit at the end of the report's meta line, where the report begins. */
-.item-team { max-inline-size: 760px; }
-.item-team .detail { margin: 0; }
-.detail .meta .detail-tools { margin-inline-start: auto; display: inline-flex; gap: 4px; }
-
 /* Who and with which role, side by side: two short choices that belong to
    one sentence. On a phone they stack again. */
 .member-add-fields {
@@ -9580,26 +9548,143 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .detail-words .rewrite { display: grid; gap: 12px; }
 .detail-words .rewrite .settings-actions { gap: 8px; margin-block-start: 4px; }
 .decide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* A field and its button on one line, as the attach row asks for one short
-   value and acts on it. */
-.inline-field { display: flex; gap: 8px; align-items: center; }
-.inline-field input { inline-size: 200px; }
-.item-team .comments { margin-block: 8px 16px; }
-.item-team .team-reply textarea { inline-size: 100%; max-inline-size: none; }
-.item-team .settings-row .sel { min-inline-size: 180px; }
-/* A reply everybody reads or a note the team does, over the box that writes either. */
-.write-modes { margin-block: 6px 14px; }
-.rev-sides.write-modes .tab { padding-block: 8px; font-size: 13px; }
-.write-modes .tab.on[data-write="note"] {
-  background: color-mix(in srgb, var(--note) 14%, transparent);
-  border-color: color-mix(in srgb, var(--note) 45%, transparent);
-  color: var(--note);
+
+/* The team's report: one sheet. Its bar says where it belongs and holds the
+   decision; under it, what is read and, beside it, what is set. */
+.item-team { background: var(--sheet); }
+.admin-main .item-team { max-inline-size: 1160px; border: 1px solid var(--border); border-radius: var(--radius-xl); }
+.item-team > .notice { margin: 20px 32px 0; }
+
+.team-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-block-size: 56px;
+  padding: 8px 32px;
+  border-block-end: 1px solid var(--border);
 }
-.team-reply .for-note, .team-reply.noting .for-reply, .team-reply.noting .tray, .team-reply.noting .field-head .tip { display: none; }
+.rev-detail .team-bar { position: sticky; inset-block-start: 0; z-index: 2; background: var(--sheet); }
+.team-bar .crumb { min-inline-size: 0; margin-inline-end: auto; }
+.team-bar .crumb a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-bar .button { min-block-size: 0; padding-block: 7px; font-size: 14px; border-radius: 8px; box-shadow: none; }
+.team-bar .button.spam { color: var(--danger-color); }
+
+/* The width that counts is the sheet's, not the window's: the same report is
+   drawn beside a list and on a page of its own. */
+.team-body { container-type: inline-size; }
+.team-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  gap: 40px;
+  box-sizing: border-box;
+  max-inline-size: 1160px;
+  padding: 28px 32px 48px;
+}
+.team-cols.alone { grid-template-columns: minmax(0, 1fr); }
+.team-main { min-inline-size: 0; }
+
+.item-team .detail { display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.item-team .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 13px; color: var(--text-dim); }
+.item-team .detail h1, .item-team .rev-title { margin: 10px 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.015em; }
+.detail-tools { margin-inline-start: auto; display: inline-flex; gap: 4px; }
+.item-team .answers { margin-block-start: 20px; padding: 0; padding-inline-start: 14px; border: 0; border-inline-start: 2px solid var(--border); border-radius: 0; background: none; }
+.item-team .answers dl > div { padding: 0; border: 0; background: none; }
+
+/* An idea's votes in the meta line: a figure, which still takes one's own. */
+.vote-figure { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--text-dim); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
+button.vote-figure { cursor: pointer; }
+button.vote-figure:hover { background: rgba(127, 127, 127, 0.12); color: var(--text-main); }
+.vote-figure.voted { color: var(--accent-alt); }
+
+/* The conversation, without a box around each message: only a note is tinted,
+   since it is the one thing in it that others do not read. */
+.conversation { margin-block-start: 32px; padding-block-start: 24px; border-block-start: 1px solid var(--border); }
+.item-team .conversation h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 16px; }
+.item-team .comments { gap: 6px; margin-block: 0 20px; }
+.item-team .comment { margin-inline: -12px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; box-shadow: none; }
+.item-team .comment-note { background: color-mix(in srgb, var(--note) 10%, transparent); }
+.item-team .comment .when { margin-inline-start: 0; }
+.item-team .comment .who { min-block-size: 28px; margin-block-end: 2px; }
+.item-team .comment-tools { margin-inline-start: auto; }
+@media (hover: hover) {
+  .item-team .comment-tools { opacity: 0; }
+  .item-team .comment:hover .comment-tools,
+  .item-team .comment:focus-within .comment-tools { opacity: 1; }
+}
+
+/* Where the team writes: one box, with the choice between a reply everybody
+   reads and a note the team does at its head. */
+.item-team .team-reply { display: block; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--ground); }
+.item-team .team-reply:focus-within { border-color: var(--accent); }
+.write-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 6px 0; }
+.write-modes [data-write] { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 8px; background: none; color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.write-modes [data-write]:hover { color: var(--text-main); }
+.write-modes [data-write].on { background: var(--sheet); color: var(--text-main); box-shadow: var(--shadow-sm); }
+.write-modes .tip { margin-inline: auto 6px; }
+.item-team .team-reply textarea { display: block; box-sizing: border-box; inline-size: 100%; max-inline-size: none; padding: 12px 14px; border: 0; outline: 0; background: none; box-shadow: none; font-size: 15px; resize: vertical; }
+.write-foot { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 6px 8px 8px; }
+.write-foot > .button { margin-inline-start: auto; }
+.write-foot .button { min-block-size: 0; padding-block: 7px; font-size: 14px; border-radius: 8px; box-shadow: none; }
+.tray.compact .tray-add { justify-self: start; flex-wrap: nowrap; gap: 7px; padding: 7px 8px; border: 1px solid transparent; }
+.tray.compact .tray-add-label { font-size: 13px; font-weight: 500; color: inherit; }
+.tray.compact.dropping .tray-add { border: 1px dashed var(--accent); }
+.tray.compact .tray-thumbs { padding: 8px 8px 0; }
+.team-reply .for-note, .team-reply.noting .for-reply, .team-reply.noting .tray, .team-reply.noting .write-modes .tip { display: none; }
 .team-reply.noting .for-note { display: inline; }
-.item-team .team-reply.noting textarea {
-  border-color: color-mix(in srgb, var(--note) 55%, transparent);
-  background: color-mix(in srgb, var(--note) 7%, transparent);
+.item-team .team-reply.noting { border-color: color-mix(in srgb, var(--note) 60%, transparent); background: color-mix(in srgb, var(--note) 8%, transparent); }
+.write-modes [data-write="note"].on { color: var(--note); }
+
+/* What is set, beside what is read. */
+.team-side, .prop-pair { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 20px; }
+.prop { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 7px; }
+.prop-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+.item-team .team-side .sel { min-inline-size: 0; max-inline-size: none; inline-size: 100%; }
+.item-team .team-side .sel-trigger { padding: 8px 10px; font-size: 14px; box-shadow: none; border-radius: 8px; }
+.team-side input { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--sheet); color: var(--text-main); font: inherit; font-size: 14px; box-shadow: none; }
+.team-side .button { min-block-size: 0; padding: 7px 12px; font-size: 13px; border-radius: 8px; box-shadow: none; }
+.team-side .attach { display: flex; gap: 6px; }
+.team-side .attach input { flex: 1 1 0; }
+.prop-link { justify-self: start; padding: 0; border: 0; background: none; color: var(--text-main); font: inherit; font-size: 13px; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.prop-link:hover { color: var(--accent-alt); }
+.team-side > details { margin: 0; padding-block-start: 14px; border-block-start: 1px solid var(--border); }
+.team-side summary { font-size: 13px; font-weight: 600; }
+.team-side .timeline li { justify-content: space-between; }
+.fold > .hint { margin: 10px 0 0; }
+.fold .merge { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-block-start: 10px; }
+.fold .merge .hint { margin: 0; }
+.fold .merge .field { margin: 0; }
+.fold .merge .button { justify-self: end; }
+
+/* No room beside it: what is set goes among what is read, by how often it is
+   wanted — the status under the report, the rest after the conversation. */
+@container (max-width: 760px) {
+  .team-cols { display: flex; flex-direction: column; gap: 0; padding: 24px 32px 32px; }
+  .team-main, .team-side { display: contents; }
+  .team-main > * { order: 1; }
+  .prop-pair { order: 2; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 16px; margin-block-start: 20px; }
+  .team-main > .conversation { order: 3; margin-block: 24px; }
+  .prop-issue { order: 4; margin-block: 0 18px; padding-block-start: 20px; border-block-start: 1px solid var(--border); }
+  .team-side > details { order: 5; padding-block: 14px; }
+}
+
+@media (max-width: 640px) {
+  .team-bar { padding: 6px 16px; }
+  .team-cols { padding-inline: 16px; }
+  .item-team .detail h1, .item-team .rev-title { font-size: 22px; }
+  /* The decision under the thumb, and room left for it after the last line. */
+  .team-bar .decide-actions {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 5;
+    flex-wrap: nowrap;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--border);
+    background: var(--sheet);
+  }
+  .team-bar .decide-actions .button { flex: 1 1 0; min-inline-size: 0; justify-content: center; block-size: auto; padding: 11px 6px; }
+  .team-bar:has(.decide-actions) ~ .team-body { padding-block-end: 72px; }
 }
 
 
@@ -9932,7 +10017,9 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 /* Open and closed on the archive. A row of equal segments the width of the search
    box and the dropdowns under it, in their corners and their 12px, so the column
    reads as one set of controls; the segment that is on takes the colour a chosen
-   dropdown takes. The count is a number beside the name, not a second control. */
+   dropdown takes. The count is a number beside the name, not a second control.
+   Tight inside each segment: a third of the column leaves a word like "Geschlossen"
+   a few pixels short, and an ellipsis on the shortest of three words reads as broken. */
 .rev-sides {
   display: flex;
   gap: 2px;
@@ -9950,8 +10037,8 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 4px 6px;
+  gap: 4px;
+  padding: 4px 3px;
   border: 1px solid transparent;
   border-radius: calc(var(--radius-sm) - 2px);
   font-size: 12px;
@@ -9985,14 +10072,7 @@ button.ov-unit { inline-size: 100%; font: inherit; text-align: start; cursor: po
 .rev-sides .tab.on .icon { opacity: 1; }
 .rev-sides .tab.on .count-chip { background: transparent; border: 0; color: inherit; }
 
-/* Three equal segments in a phone's width leave a word like "Geschlossen" a few
-   pixels short, and an ellipsis on the shortest of three words reads as broken.
-   Tighter inside each segment, and the label gets the room. */
 @media (max-width: 480px) {
-  .rev-sides .tab { padding-inline: 3px; gap: 4px; }
-  /* Two sentences rather than two words: each takes the lines it needs. */
-  .rev-sides.write-modes .tab .icon { display: none; }
-  .write-modes .rev-side-name { white-space: normal; overflow-wrap: anywhere; }
   /* The mark alone, or the button that closes the screen is cut off at the edge. */
   .rev-head { padding-inline: 14px; }
   .rev-where > span { display: none; }

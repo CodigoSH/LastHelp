@@ -902,13 +902,23 @@ export function reportForm(
  * one row with a tile to add and the previews beside it. It holds nothing until
  * something is chosen, and the tile goes once the ceiling is reached.
  */
-export function pictureTray(id: string, max: number, text: Text): string {
+export function pictureTray(id: string, max: number, text: Text, compact = false): string {
+  const hint = text.t("pictures.hint", { count: text.number(max) });
+  // In the box the team writes in, the way in is one quiet button and what it
+  // takes is said on it.
+  if (compact) {
+    return `<div class="tray compact" data-tray data-max="${max}">
+      <ul class="tray-thumbs" data-tray-thumbs hidden></ul>
+      <label class="tray-add" for="${escapeAttr(id)}" title="${escapeAttr(`${hint} ${text.t("pictures.privacy")}`)}" data-tray-add>${icons.image(16)}<span class="tray-add-label">${escapeHTML(text.t("pictures.add"))}</span></label>
+      <input id="${escapeAttr(id)}" class="tray-input" type="file" accept="image/*" multiple data-tray-input />
+    </div>`;
+  }
   return `<div class="tray" data-tray data-max="${max}">
     <ul class="tray-thumbs" data-tray-thumbs hidden></ul>
     <label class="tray-add" for="${escapeAttr(id)}" data-tray-add>
       ${icons.image(18)}
       <span class="tray-add-label">${escapeHTML(text.t("pictures.add"))}</span>
-      <span class="tray-add-hint">${escapeHTML(text.t("pictures.hint", { count: text.number(max) }))}</span>
+      <span class="tray-add-hint">${escapeHTML(hint)}</span>
     </label>
     <input id="${escapeAttr(id)}" class="tray-input" type="file" accept="image/*" multiple data-tray-input />
     <p class="hint">${escapeHTML(text.t("pictures.privacy"))}</p>
@@ -1160,13 +1170,18 @@ function ownTools(item: ItemDetail, text: Text): string {
  * same report differently. Whoever may change it gets `reportTools` in its meta
  * line.
  */
-function reportArticle(item: ItemDetail, text: Text, pencil = "", view: PictureView = {}): string {
+function reportArticle(item: ItemDetail, text: Text, pencil = "", view: PictureView = {}, team = false): string {
   // An answered idea keeps its count and loses the button: the number is then
   // the record of how many people wanted it when it was answered.
   // A project that does not take votes shows none: not a button, not a count.
+  // The team reads it as a figure in the meta line, which still takes their vote.
   const vote =
     item.repository?.votes === false
       ? ""
+      : team
+      ? item.kind === "idea"
+        ? voteFigure(item, text)
+        : ""
       : item.kind === "idea" && item.votable === false
       ? `<div class="vote-block closed">
            <span class="count">${escapeHTML(text.number(item.votes))}</span>
@@ -1208,7 +1223,7 @@ function reportArticle(item: ItemDetail, text: Text, pencil = "", view: PictureV
           </span>
           ${stateChip(item, text)}
           <span class="when">${escapeHTML(text.date(item.created_at))}</span>
-          ${issue}
+          ${team ? vote : issue}
           ${pencil}
         </p>
         <div class="detail-words">
@@ -1216,15 +1231,25 @@ function reportArticle(item: ItemDetail, text: Text, pencil = "", view: PictureV
           <div class="body">${body}</div>
         </div>
         ${answers(item.fields ?? [], text)}
-        ${statusTimeline(item, text)}
+        ${team ? "" : statusTimeline(item, text)}
         ${
           // The report's own pictures are the reporter's: they or the team take
           // one out.
           pictureStrip(picturesOn(item, 0), text, view, view.remove !== undefined)
         }
       </div>
-      ${vote}
+      ${team ? "" : vote}
     </article>`;
+}
+
+/** The votes of an idea as the team reads them: a figure beside the date, pressed to add one's own. */
+function voteFigure(item: ItemDetail, text: Text): string {
+  const label = text.t("item.votesLabel");
+  const count = `${icons.up(13)}<span class="count">${escapeHTML(text.number(item.votes))}</span>`;
+  return item.votable === false
+    ? `<span class="vote-figure" title="${escapeAttr(label)}">${count}<span class="visually-hidden">${escapeHTML(label)}</span></span>`
+    : `<button type="button" class="vote-figure${item.voted ? " voted" : ""}" data-vote title="${escapeAttr(label)}"
+         aria-pressed="${item.voted ? "true" : "false"}">${count}<span class="label visually-hidden">${escapeHTML(text.t(item.voted ? "item.voted" : "item.vote"))}</span></button>`;
 }
 
 export function itemView(
@@ -2937,7 +2962,7 @@ export function reviewScreen(data: ReportsData, view: ReviewView, text: Text): s
       <section class="rev-detail">
         <button type="button" class="rev-shut" data-shut
           title="${escapeAttr(text.t("action.close"))}"
-          aria-label="${escapeAttr(text.t("action.close"))}">${icons.close(18)}</button>
+          aria-label="${escapeAttr(text.t("action.close"))}">${icons.chevron(18)}</button>
         <div data-detail></div>
       </section>
     </div>
@@ -3137,7 +3162,7 @@ export function reviewList(data: ReportsData, view: ReviewView, text: Text): str
     `<button type="button" class="rev-row${onItsOwn ? "" : " child"}${
       `c:${c.id}` === chosen ? " on" : ""
     }" data-pick="c:${escapeAttr(String(c.id))}" data-what="comment">
-      <span class="rev-dot msg"></span>
+      <span class="rev-kind msg">${icons.comment(15)}</span>
       <span class="rev-main">
         <span class="rev-t">${escapeHTML(
           onItsOwn && c.item?.title ? c.item.title : text.t("review.message"),
@@ -3158,7 +3183,7 @@ export function reviewList(data: ReportsData, view: ReviewView, text: Text): str
       r.moderation === "rejected" || r.moderation === "spam" ? " out" : ""
     }"
         data-pick="${escapeAttr(r.public_id)}" data-what="report"${r.moderation === "pending" ? " data-pending" : ""}>
-        ${box}<span class="rev-dot ${escapeAttr(r.kind)}"></span>
+        ${box}<span class="rev-kind ${escapeAttr(r.kind)}">${r.kind === "bug" ? icons.bug(15) : icons.idea(15)}</span>
         <span class="rev-main">
           <span class="rev-t">${escapeHTML(r.title)}</span>
           ${preview(r.body ?? "")}
@@ -3233,55 +3258,31 @@ export function reviewList(data: ReportsData, view: ReviewView, text: Text): str
  * detail of the row. So this takes either, and both end in the same three
  * decisions taken with the same keys.
  */
-export function reviewDetail(
-  row: ReportRow | null,
-  fields: ReportField[],
-  text: Text,
-  comment?: WaitingComment | null,
-): string {
-  if (comment) {
-    return `<div class="rev-meta">
-        <span class="chip">${icons.comment(12)}<span>${escapeHTML(text.t("review.message"))}</span></span>
-        ${comment.board?.name ? `<span class="chip">${icons.repository(12)}<span>${escapeHTML(comment.board.name)}</span></span>` : ""}
-        <span class="rev-when">${escapeHTML(text.date(comment.created_at))} · ${escapeHTML(comment.author)}</span>
+export function reviewDetail(text: Text, comment?: WaitingComment | null): string {
+  if (!comment) return `<p class="rev-nothing">${escapeHTML(text.t("review.pickOne"))}</p>`;
+  // The report it is about stands above the decision: a message read without
+  // knowing what it answers is a decision taken blind.
+  const about = comment.item?.public_id
+    ? `<p class="rev-onwhat">${escapeHTML(text.t("review.onReport"))}
+         <a href="/i/${escapeAttr(comment.item.public_id)}">${escapeHTML(comment.item.title)}</a></p>`
+    : "";
+  return `<div class="item-team">
+    <div class="team-bar">
+      <p class="crumb">${escapeHTML(comment.board?.name ?? "")}</p>
+      <div class="decide-actions">
+        <button class="button ghost with-icon" data-act="rejected">${icons.close(16)}<span>${escapeHTML(text.t("panel.reject"))}</span></button>
+        <button class="button primary with-icon" data-act="published">${icons.check(16)}<span>${escapeHTML(text.t("panel.approve"))}</span></button>
       </div>
-      <h1 class="rev-title">${escapeHTML(comment.body)}</h1>
-      ${
-        // The report it is about, above nothing else: a message read without
-        // knowing what it answers is a decision taken blind. On the old screen
-        // this sat underneath, so you read the comment first and found out
-        // afterwards.
-        comment.item?.public_id
-          ? `<p class="rev-onwhat">${escapeHTML(text.t("review.onReport"))}
-               <a href="/i/${escapeAttr(comment.item.public_id)}">${escapeHTML(comment.item.title)}</a></p>`
-          : ""
-      }
-      <div class="rev-actions">
-        <button class="button primary with-icon" data-act="published">${icons.check(14)}<span>${escapeHTML(text.t("panel.approve"))}</span></button>
-        <button class="button with-icon" data-act="rejected">${icons.close(14)}<span>${escapeHTML(text.t("panel.reject"))}</span></button>
-      </div>`;
-  }
-  if (!row) return `<p class="rev-nothing">${escapeHTML(text.t("review.pickOne"))}</p>`;
-  return `<div class="rev-meta">
-      <span class="kind kind-${escapeAttr(row.kind)}">
-        ${row.kind === "bug" ? icons.bug(13) : icons.idea(13)}
-        <span class="kind-name">${escapeHTML(text.t(`kind.${row.kind}`))}</span>
-      </span>
-      ${row.board ? `<span class="chip">${icons.repository(12)}<span>${escapeHTML(row.board.name)}</span></span>` : ""}
-      <span class="rev-when">${escapeHTML(text.date(row.created_at))}</span>
     </div>
-    <h1 class="rev-title">${escapeHTML(row.title)}</h1>
-    <div class="rev-full">${escapeHTML(row.body ?? "").replace(/\n/g, "<br />")}</div>
-    ${answers(fields, text)}
-    ${
-      row.moderation === "pending"
-        ? `<div class="rev-actions">
-             <button class="button primary with-icon" data-act="published">${icons.check(14)}<span>${escapeHTML(text.t("panel.approve"))}</span></button>
-             <button class="button with-icon" data-act="rejected">${icons.close(14)}<span>${escapeHTML(text.t("panel.reject"))}</span></button>
-             <button class="button danger with-icon" data-act="spam">${icons.warning(14)}<span>${escapeHTML(text.t("panel.spam"))}</span></button>
-           </div>`
-        : stateChip(row, text)
-    }`;
+    <div class="team-body"><div class="team-cols alone"><div class="team-main">
+      <p class="meta">
+        <span class="kind">${icons.comment(14)}<span>${escapeHTML(text.t("review.message"))}</span></span>
+        <span class="when">${escapeHTML(text.date(comment.created_at))} · ${escapeHTML(comment.author)}</span>
+      </p>
+      ${about}
+      <h1 class="rev-title">${escapeHTML(comment.body)}</h1>
+    </div></div></div>
+  </div>`;
 }
 
 /**
@@ -4779,16 +4780,14 @@ function repositoryTeam(
 }
 
 /**
- * One report, as the team works on it.
+ * One report, as the team works on it: on its own page and in the reports
+ * screen's pane.
  *
- * It used to be the public page with one card of "team tools" appended: the
- * status, the forge issue, a rewrite form, a reply box and a merge form in a
- * single box, three widths of field and three kinds of button — and a second
- * box to write in underneath, the public one, which posted a team member's
- * words as an anonymous visitor's and held them for that same person to
- * approve. Now each job is a settings card, in the order the work
- * goes: decide whether it is published, read it, set where it stands, bridge
- * it, answer, and fold a duplicate away. There is one place to write.
+ * One sheet. The bar at its head says where the report belongs and holds the
+ * decision while there is one to take; under it, what was reported and the
+ * conversation, which are what is read, and beside them what is set: its
+ * status, who has it, its issue. What is seldom needed is folded there too.
+ * There is one place to write.
  */
 export function itemTeamView(
   item: ItemDetail,
@@ -4804,45 +4803,27 @@ export function itemTeamView(
   const org = board?.organization;
   const crumb =
     board && org
-      ? `<p class="crumb"><a href="/panel/organizations">${escapeHTML(text.t("shell.organizations"))}</a>
-          <span aria-hidden="true">/</span>
-          <a href="/panel/${escapeAttr(org.slug)}">${escapeHTML(org.name)}</a>
+      ? `<p class="crumb"><a href="/panel/${escapeAttr(org.slug)}">${escapeHTML(org.name)}</a>
           <span aria-hidden="true">/</span>
           <a href="/panel/${escapeAttr(org.slug)}/repos/${escapeAttr(board.slug)}">${escapeHTML(board.name)}</a></p>`
-      : "";
+      : `<p class="crumb"></p>`;
 
   const merged = item.merged_into
     ? `<p class="notice">${icons.info()}<a href="/i/${escapeAttr(item.merged_into)}">${escapeHTML(text.t("item.merged"))}</a></p>`
     : "";
 
-  // The one decision here the page cannot take back, so it comes first and
-  // only while there is something to decide.
+  // Publishing ends the row, where the main action of every screen is.
   const decide =
     item.moderation && item.moderation !== "published"
-      ? settingsCard(
-          text.t("item.waiting"),
-          `<div class="settings-row decide">
-            <div class="settings-info"><p>${escapeHTML(text.t("item.waitingHelp"))}</p></div>
-            <div class="decide-actions">
-              <button class="button primary with-icon" data-moderate="published">${icons.check()}<span>${escapeHTML(text.t("panel.approve"))}</span></button>
-              <button class="button ghost with-icon" data-moderate="rejected">${icons.close()}<span>${escapeHTML(text.t("panel.reject"))}</span></button>
-              <button class="button danger with-icon" data-moderate="spam">${icons.warning()}<span>${escapeHTML(text.t("panel.spam"))}</span></button>
-            </div>
-          </div>
-          ${
-            item.team?.can_add_words
-              ? `<div class="field add-word">
-                  <div class="field-head"><label for="add-word">${escapeHTML(text.t("item.addWordLabel"))}</label>${infoTip(text.t("item.addWordHelp"))}</div>
-                  <input type="text" id="add-word" name="add_word" autocomplete="off" maxlength="60" />
-                </div>`
-              : ""
-          }`,
-        )
+      ? `<div class="decide-actions" role="group" aria-label="${escapeAttr(text.t("item.waiting"))}">
+          <button class="button ghost with-icon spam" data-moderate="spam">${icons.warning(16)}<span>${escapeHTML(text.t("panel.spam"))}</span></button>
+          <button class="button ghost with-icon" data-moderate="rejected">${icons.close(16)}<span>${escapeHTML(text.t("panel.reject"))}</span></button>
+          <button class="button primary with-icon" data-moderate="published" title="${escapeAttr(text.t("item.waitingHelp"))}">${icons.check(16)}<span>${escapeHTML(text.t("panel.approve"))}</span></button>
+        </div>`
       : "";
 
   // Editing and, for whoever runs the organisation, deleting: both at the end
-  // of the report's meta line, where the thing they act on begins. Deleting
-  // was a danger card at the foot of the page, a long way from the report.
+  // of the report's meta line, where the thing they act on begins.
   const pencil = reportTools(
     iconButton("edit", text.t("panel.rewrite"), "data-rewrite"),
     statuses.can_delete
@@ -4850,10 +4831,8 @@ export function itemTeamView(
       : "",
   );
 
-  const status = settingsCard(
-    text.t("panel.status"),
-    `<div class="settings-row">
-      <div class="settings-info"><p>${escapeHTML(text.t("item.statusHelp"))}</p></div>
+  const status = `<div class="prop">
+      <div class="prop-head"><span>${escapeHTML(text.t("panel.status"))}</span>${infoTip(text.t("item.statusHelp"))}</div>
       <select id="status-select" aria-label="${escapeAttr(text.t("panel.status"))}">
         ${statuses.statuses
           .map(
@@ -4862,36 +4841,7 @@ export function itemTeamView(
           )
           .join("")}
       </select>
-    </div>
-    ${assigneeRow(item, text)}`,
-  );
-
-  const issue = settingsCard(
-    text.t("item.issue"),
-    item.issue
-      ? `<div class="settings-row">
-          <div class="settings-info">
-            <h4>${escapeHTML(text.t("item.trackedAs", { number: text.number(item.issue.number) }))}${infoTip(text.t("item.issueLinkedHelp"))}</h4>
-          </div>
-          <a class="button ghost with-icon" href="${escapeAttr(item.issue.url)}" target="_blank" rel="noopener" data-issue-link>${icons.open(15)}<span>${escapeHTML(text.t("item.issueOpenIt"))}</span></a>
-        </div>`
-      : `<div class="settings-row">
-          <div class="settings-info">
-            <h4>${escapeHTML(text.t("panel.createIssue"))}${infoTip(text.t("item.issueCreateHelp"))}</h4>
-          </div>
-          <button class="button primary" type="button" data-create-issue>${escapeHTML(text.t("item.issueCreate"))}</button>
-        </div>
-        <form class="settings-row attach">
-          <div class="settings-info">
-            <h4>${escapeHTML(text.t("panel.attachIssue"))}${infoTip(text.t("item.issueAttachHelp"))}</h4>
-          </div>
-          <div class="inline-field">
-            <input name="issue" required placeholder="${escapeAttr(text.t("panel.attachPlaceholder"))}"
-                   aria-label="${escapeAttr(text.t("panel.attachIssue"))}" />
-            <button class="button ghost" type="submit">${escapeHTML(text.t("item.issueAttach"))}</button>
-          </div>
-        </form>`,
-  );
+    </div>`;
 
   const notes = item.team?.notes ?? [];
   const thread =
@@ -4924,63 +4874,93 @@ export function itemTeamView(
           .sort((a, b) => a.at - b.at)
           .map((m) => m.drawn)
           .join("")}</ul>`;
-  const conversation = settingsCard(
-    text.t("item.comments"),
-    `${thread}
-    ${item.commentable === false ? `<p class="hint comment-closed">${escapeHTML(text.t("item.commentsClosed"))}</p>` : commentWindow(item, text)}
-    ${teamWriting(item.commentable !== false, pictures, text)}`,
-    { action: `<span class="count-chip">${escapeHTML(text.number(item.comments.length))}</span>` },
-  );
+  const conversation = `<section class="conversation">
+      <h2>${escapeHTML(text.t("item.conversation"))}<span class="count-chip">${escapeHTML(text.number(item.comments.length))}</span></h2>
+      ${thread}
+      ${item.commentable === false ? `<p class="hint comment-closed">${escapeHTML(text.t("item.commentsClosed"))}</p>` : commentWindow(item, text)}
+      ${teamWriting(item.commentable !== false, pictures, text)}
+    </section>`;
 
-  // Picked by title from this board's reports, filtered as you type: nobody
-  // knows another report's identifier, and asking for one made the control a
-  // form nobody could fill in.
-  const merge = item.merged_into
-    ? ""
-    : settingsCard(
-        text.t("panel.merge"),
+  // The title is the heading even while its words are a form being changed.
+  return `<div class="item-team">
+    <h1 class="visually-hidden">${escapeHTML(item.title)}</h1>
+    <div class="team-bar">${crumb}${decide}</div>
+    ${merged}
+    <div class="team-body"><div class="team-cols">
+      <div class="team-main">
+        ${reportArticle(item, text, pencil, { remove: "team" }, true)}
+        ${conversation}
+      </div>
+      <aside class="team-side">
+        <div class="prop-pair">${status}${assigneeProp(item, text)}</div>
+        ${issueProp(item, text)}
+        ${statusTimeline(item, text)}
+        ${mergeFold(item, others, text)}
+      </aside>
+    </div></div>
+  </div>`;
+}
+
+/**
+ * The issue this report is followed in. A linked one is always shown, since it
+ * is a fact about the report. The two ways to get one are drawn only where the
+ * project has a forge to ask.
+ */
+function issueProp(item: ItemDetail, text: Text): string {
+  const head = (help: string) => `<div class="prop-head"><span>${escapeHTML(text.t("item.issue"))}</span>${infoTip(help)}</div>`;
+  if (item.issue) {
+    return `<div class="prop prop-issue">${head(text.t("item.issueLinkedHelp"))}
+      <a class="tracked" href="${escapeAttr(item.issue.url)}" target="_blank" rel="noopener" data-issue-link>${icons.open(14)}<span>${escapeHTML(text.t("item.trackedAs", { number: text.number(item.issue.number) }))}</span></a>
+    </div>`;
+  }
+  if (!item.team?.can_link_issues) return "";
+  return `<div class="prop prop-issue">${head(text.t("item.issueCreateHelp"))}
+      <form class="attach">
+        <input name="issue" required placeholder="${escapeAttr(text.t("panel.attachPlaceholder"))}"
+               aria-label="${escapeAttr(text.t("panel.attachIssue"))}" />
+        <button class="button ghost" type="submit">${escapeHTML(text.t("item.issueAttach"))}</button>
+      </form>
+      <button class="prop-link" type="button" data-create-issue>${escapeHTML(text.t("panel.createIssue"))}</button>
+    </div>`;
+}
+
+/**
+ * Folding a duplicate into another report. Picked by title from this board's
+ * reports, filtered as you type: nobody knows another report's identifier.
+ */
+function mergeFold(item: ItemDetail, others: { public_id: string; title: string }[], text: Text): string {
+  if (item.merged_into) return "";
+  return `<details class="fold">
+      <summary>${icons.chevron(14)}<span>${escapeHTML(text.t("panel.merge"))}</span></summary>
+      ${
         others.length === 0
-          ? `<p class="card-sub">${escapeHTML(text.t("item.mergeNone"))}</p>`
+          ? `<p class="hint">${escapeHTML(text.t("item.mergeNone"))}</p>`
           : `<form class="merge">
-              <div class="field">
-                <label for="merge-search">${escapeHTML(text.t("item.mergePick"))}</label>
-                <input id="merge-search" type="search" data-merge-search
-                       placeholder="${escapeAttr(text.t("item.mergeSearch"))}" autocomplete="off" />
-              </div>
+              <p class="hint">${escapeHTML(text.t("panel.mergeHelp"))}</p>
+              <input type="search" data-merge-search aria-label="${escapeAttr(text.t("item.mergePick"))}"
+                     placeholder="${escapeAttr(text.t("item.mergeSearch"))}" autocomplete="off" />
               ${choiceField({
                 id: "merge-into",
                 name: "into",
                 label: text.t("item.mergeInto"),
                 options: others.map((o) => [o.public_id, o.title] as [string, string]),
               })}
-              <div class="settings-actions">
-                <button class="button primary" type="submit">${escapeHTML(text.t("item.mergeAction"))}</button></div>
-            </form>`,
-        { lead: text.t("panel.mergeHelp") },
-      );
-
-  return `${crumb}${merged}
-    <h1 class="visually-hidden">${escapeHTML(item.title)}</h1>
-    <div class="settings item-team">
-      ${decide}
-      ${reportArticle(item, text, pencil, { remove: "team" })}
-      ${status}
-      ${issue}
-      ${conversation}
-      ${merge}
-    </div>`;
+              <button class="button ghost" type="submit">${escapeHTML(text.t("item.mergeAction"))}</button>
+            </form>`
+      }
+    </details>`;
 }
 
 /**
  * Who is responsible for the report, chosen among those who work on its
  * project. Where one person works alone there is nobody to choose, and no row.
  */
-function assigneeRow(item: ItemDetail, text: Text): string {
+function assigneeProp(item: ItemDetail, text: Text): string {
   const people = item.team?.people ?? [];
   if (people.length < 2) return "";
   const has = item.team?.assignee ?? 0;
-  return `<div class="settings-row">
-      <div class="settings-info"><h4>${escapeHTML(text.t("item.assignee"))}</h4><p>${escapeHTML(text.t("item.assigneeHelp"))}</p></div>
+  return `<div class="prop">
+      <div class="prop-head"><span>${escapeHTML(text.t("item.assignee"))}</span>${infoTip(text.t("item.assigneeHelp"))}</div>
       <select id="assignee-select" aria-label="${escapeAttr(text.t("item.assignee"))}">
         <option value="0"${has === 0 ? " selected" : ""}>${escapeHTML(text.t("item.unassigned"))}</option>
         ${people
@@ -5010,7 +4990,7 @@ function noteRow(n: TeamNote, picture: string | undefined, text: Text): string {
 /**
  * Where the team writes: a reply everybody reads, or a note only the team does.
  *
- * One box for both, and the choice above it changes its colour, its label and
+ * One box for both, and the choice at its head changes its colour, its label and
  * the word on its button, so that which of the two is about to be sent is seen
  * where the eyes are. A closed report takes no reply and still takes notes, and
  * then there is nothing to choose.
@@ -5018,23 +4998,23 @@ function noteRow(n: TeamNote, picture: string | undefined, text: Text): string {
 function teamWriting(replies: boolean, pictures: number, text: Text): string {
   const both = (reply: string, note: string) => `<span class="for-reply">${escapeHTML(reply)}</span><span class="for-note">${escapeHTML(note)}</span>`;
   const mode = (note: boolean, icon: string, label: string) =>
-    `<button type="button" class="tab${note ? "" : " on"}" data-write="${note ? "note" : "reply"}" aria-pressed="${!note}">${icon}<span class="rev-side-name">${escapeHTML(label)}</span></button>`;
+    `<button type="button" class="${note ? "" : "on"}" data-write="${note ? "note" : "reply"}" aria-pressed="${!note}">${icon}<span>${escapeHTML(label)}</span></button>`;
   const reply = text.t("item.commentPlaceholder");
   const note = text.t("item.notePlaceholder");
-  return `${
-    replies
-      ? `<div class="tabs rev-sides write-modes" role="group" aria-label="${escapeAttr(text.t("item.writeMode"))}">${mode(false, icons.comment(14), text.t("item.modeReply"))}${mode(true, icons.lock(14), text.t("item.modeNote"))}</div>`
-      : ""
-  }<form class="team-reply${replies ? "" : " noting"}">
-      <div class="field">
-        <div class="field-head"><label for="team-reply-body">${both(text.t("panel.reply"), text.t("item.noteLabel"))}</label>${infoTip(text.t("item.replyHelp"))}</div>
-        <textarea id="team-reply-body" name="body" rows="3" required maxlength="10000"
-                  data-reply="${escapeAttr(reply)}" data-note="${escapeAttr(note)}"
-                  placeholder="${escapeAttr(replies ? reply : note)}"></textarea>
-        ${replies && pictures > 0 ? pictureTray("team-reply-pictures", pictures, text) : ""}
+  return `<form class="team-reply${replies ? "" : " noting"}">
+      ${
+        replies
+          ? `<div class="write-modes" role="group" aria-label="${escapeAttr(text.t("item.writeMode"))}">${mode(false, icons.comment(14), text.t("item.modeReply"))}${mode(true, icons.lock(14), text.t("item.modeNote"))}${infoTip(text.t("item.replyHelp"))}</div>`
+          : ""
+      }
+      <label class="visually-hidden" for="team-reply-body">${both(text.t("panel.reply"), text.t("item.noteLabel"))}</label>
+      <textarea id="team-reply-body" name="body" rows="3" required maxlength="10000"
+                data-reply="${escapeAttr(reply)}" data-note="${escapeAttr(note)}"
+                placeholder="${escapeAttr(replies ? reply : note)}"></textarea>
+      <div class="write-foot">
+        ${replies && pictures > 0 ? pictureTray("team-reply-pictures", pictures, text, true) : ""}
+        <button class="button primary" type="submit">${both(text.t("form.send"), text.t("item.noteSave"))}</button>
       </div>
-      <div class="settings-actions">
-        <button class="button primary" type="submit">${both(text.t("form.send"), text.t("item.noteSave"))}</button></div>
     </form>`;
 }
 

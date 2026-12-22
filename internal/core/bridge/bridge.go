@@ -373,6 +373,17 @@ func (b Bridge) record(itemID, repoID int64, issue forge.Issue, orgID int64, now
 	return nil
 }
 
+// Connected says whether issues can be opened for a repository at all: its
+// organization names a forge and has a token stored for it, and the repository
+// says which one it is there. Without that, asking for an issue only fails.
+func (b Bridge) Connected(repoID int64) (bool, error) {
+	_, _, _, err := b.clientFor(repoID)
+	if errors.Is(err, ErrNoForge) || errors.Is(err, org.ErrNoCredentials) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func (b Bridge) clientFor(repoID int64) (forge.Client, forge.Repo, int64, error) {
 	repo, err := b.Orgs.RepositoryByID(repoID)
 	if err != nil {
