@@ -11,7 +11,7 @@ export function turnDeck(deck: HTMLElement, by: number): void {
     card.dataset.place = deckPlace(i, front, cards.length);
     card.inert = i !== front;
   });
-  deck.querySelectorAll(".lp-dots i").forEach((dot, i) => dot.classList.toggle("on", i === front));
+  deck.querySelectorAll<HTMLElement>(".lp-place > span").forEach((place, i) => (place.hidden = i !== front));
 }
 
 /** Answers a click on one of them, and says whether it was one. */

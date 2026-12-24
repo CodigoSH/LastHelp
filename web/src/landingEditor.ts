@@ -55,6 +55,7 @@ type Found =
 
 interface Composed extends LandingPage {
   content?: LandingContent;
+  tallies?: landingViews.LandingContext["tallies"];
   boards?: LandingBoard[];
   share_ready?: boolean;
 }
@@ -104,6 +105,7 @@ type DropPlace = { into: HTMLElement; before: Element | null } & (
 export class LandingEditor {
   private page: LandingPage = { bands: [], settings: {} };
   private content: LandingContent = {};
+  private tallies: landingViews.LandingContext["tallies"] = {};
   private boards: LandingBoard[] = [];
   private shareReady = false;
 
@@ -152,6 +154,7 @@ export class LandingEditor {
     const composed = await api.get<Composed>("/api/landing");
     this.page = { bands: composed.bands ?? [], settings: composed.settings ?? {} };
     this.content = composed.content ?? {};
+    this.tallies = composed.tallies ?? {};
     this.boards = composed.boards ?? [];
     this.shareReady = composed.share_ready === true;
     this.filledFor = dataSignature(this.page);
@@ -285,6 +288,7 @@ export class LandingEditor {
         if (signature !== this.filledFor && !this.stopped) {
           const composed = await api.get<Composed>("/api/landing");
           this.content = composed.content ?? {};
+          this.tallies = composed.tallies ?? {};
           this.filledFor = signature;
           this.drawPageWhenIdle();
         }
@@ -355,7 +359,7 @@ export class LandingEditor {
     }
     canvas.innerHTML = landingViews.landingPage(
       this.page,
-      { instance: this.host.instance(), content: this.content, editing: true, selected: this.selected },
+      { instance: this.host.instance(), content: this.content, tallies: this.tallies, editing: true, selected: this.selected },
       this.text,
     );
     this.wirePage();

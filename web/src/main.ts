@@ -39,7 +39,9 @@ import { attachPasswordToggles } from "./services/password";
 import * as views from "./views/templates";
 import * as landingViews from "./views/landing";
 import * as listViews from "./views/landingList";
-import { calendar as calendarOf } from "./views/landingDesigns";
+import { calendar as calendarOf, monthPanel, monthSpan, type MonthOff } from "./views/landingDesigns";
+import { sheetAsk } from "./views/landingParts";
+import { LandingSheet, sheetURL, type SheetAnswer } from "./landingSheet";
 import * as detail from "./views/overviewDetail";
 import { LandingEditor } from "./landingEditor";
 import { openUpdateDialog, type UpdateInfo } from "./updateModal";
@@ -143,6 +145,18 @@ document.addEventListener("click", (event) => {
   const tab = target?.closest?.<HTMLElement>("[data-lp-tab]");
   if (tab) return showTab(tab);
   if (playDesign(target)) return;
+  const opens = target?.closest?.<HTMLElement>("[data-sheet]");
+  // With a key held it is a link like any other: the list has a page of its own to open beside this one.
+  if (opens && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    event.preventDefault();
+    return sheet.open(sheetAsk(opens));
+  }
+  const state = target?.closest?.<HTMLElement>("[data-front-state]");
+  if (state) return void showState(state.dataset.frontOf ?? "", state.dataset.frontState ?? "").catch(report);
+  const pulse = target?.closest?.<HTMLElement>("[data-pulse]");
+  if (pulse) return void showPulseMonth(pulse).catch(report);
+  const kept = target?.closest?.<HTMLElement>("[data-month-show]");
+  if (kept) return showInMonth(kept.dataset.monthShowOf ?? "", kept.dataset.monthShow === "done" ? "done" : "new");
   const vote = target?.closest?.<HTMLButtonElement>("[data-lp-vote]");
   if (vote) return void voteFromFront(vote).catch(report);
   const month = target?.closest?.<HTMLButtonElement>("[data-month]");
@@ -162,6 +176,14 @@ document.addEventListener("click", (event) => {
   });
 });
 
+// A month of the year is a place on a drawing and not a button, so the keys a button answers to are answered here.
+document.addEventListener("keydown", (event) => {
+  const month = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-pulse]");
+  if (!month || landingEditing || !(isEnter(event) || event.key === " ")) return;
+  event.preventDefault();
+  void showPulseMonth(month).catch(report);
+});
+
 document.addEventListener("submit", (event) => {
   const form = event.target as HTMLFormElement;
   if (!form.matches?.("[data-composer]")) return;
@@ -179,24 +201,88 @@ document.addEventListener("submit", (event) => {
 async function voteFromFront(button: HTMLButtonElement): Promise<void> {
   const id = button.dataset.lpVote ?? "";
   const result = await api[button.classList.contains("voted") ? "del" : "post"]<{ votes: number; voted: boolean }>(`/api/items/${encodeURIComponent(id)}/votes`);
-  root?.querySelectorAll(`[data-lp-vote="${CSS.escape(id)}"]`).forEach((b) => {
+  // The page is drawn again from what was read when a state is chosen, so what was read has to know of it.
+  for (const data of Object.values(landingContent)) {
+    if (!Array.isArray(data)) continue;
+    for (const r of data) if ("public_id" in r && r.public_id === id) Object.assign(r, { votes: result.votes, voted: result.voted });
+  }
+  for (const r of Object.values(landingWhole).flat()) if (r.public_id === id) Object.assign(r, { votes: result.votes, voted: result.voted });
+  // In the whole document: the same report may be on the page and in the panel over it.
+  document.querySelectorAll(`[data-lp-vote="${CSS.escape(id)}"]`).forEach((b) => {
     b.classList.toggle("voted", result.voted);
     b.setAttribute("aria-pressed", String(result.voted));
     const label = b.querySelector(".label");
     if (label) label.textContent = i18n.t(result.voted ? "item.voted" : "item.vote");
   });
-  root?.querySelectorAll(`[data-lp-count="${CSS.escape(id)}"]`).forEach((n) => (n.textContent = i18n.number(result.votes)));
+  document.querySelectorAll(`[data-lp-count="${CSS.escape(id)}"]`).forEach((n) => (n.textContent = i18n.number(result.votes)));
+}
+
+const moduleOf = (id: string) => landing.bands.flatMap((b) => b.cells.flat()).find((x) => x.id === id);
+
+/** Leaves a design with one state of its list, or with all of it again. */
+async function showState(id: string, state: string): Promise<void> {
+  const m = moduleOf(id);
+  if (!m || (landingStates[id] ?? "") === state) return;
+  const before = landingContent[id];
+  landingWhole[id] ??= (before ?? []) as landingViews.LandingReport[];
+  let rows = landingWhole[id];
+  if (state) {
+    const answer = await api.get<SheetAnswer>(
+      sheetURL({ id, board: landingProject || undefined }, { state, limit: Math.max(landingWhole[id].length, m.rows ?? 0, 1) }),
+    );
+    // Another state was chosen, or the page left, while this one was on its way.
+    if (landingContent[id] !== before) return;
+    rows = answer.items;
+  }
+  landingContent[id] = rows;
+  landingStates[id] = state;
+  const at = root?.querySelector<HTMLElement>(`[data-module="${CSS.escape(id)}"]`);
+  if (!at) return;
+  const drawn = document.createElement("template");
+  drawn.innerHTML = landingViews.module(m, landingContext(), text);
+  at.innerHTML = drawn.content.firstElementChild?.innerHTML ?? "";
+  at.querySelector<HTMLElement>(`[data-front-state="${CSS.escape(state)}"]`)?.focus({ preventScroll: true });
+}
+
+/** Another month of the year, in the panel under it. */
+async function showPulseMonth(pressed: HTMLElement): Promise<void> {
+  const id = pressed.dataset.pulse ?? "";
+  const months = (landingContent[id] as landingViews.LandingCounts | undefined)?.months;
+  const month = months?.[Number(pressed.dataset.pulseAt)];
+  if (!month) return;
+  const all = root?.querySelectorAll(`[data-pulse="${CSS.escape(id)}"]`);
+  all?.forEach((n) => n.setAttribute("aria-pressed", String(n === pressed)));
+  const read = async (what: "received" | "resolved") =>
+    month[what] === 0
+      ? []
+      : (await api.get<SheetAnswer>(sheetURL({ id, what, board: landingProject || undefined, ...monthSpan(month.at) }, { limit: 3 }))).items;
+  const [received, resolved] = await Promise.all([read("received"), read("resolved")]);
+  if (pressed.getAttribute("aria-pressed") !== "true") return;
+  const at = root?.querySelector<HTMLElement>(`[data-pulse-month="${CSS.escape(id)}"]`);
+  if (at) at.outerHTML = monthPanel(id, month, { received, resolved }, (r) => landingViews.monthRow(r, text), text);
+}
+
+/** Takes what came in, or what was done, out of a month, or puts it back. */
+function showInMonth(id: string, what: "new" | "done"): void {
+  const m = moduleOf(id);
+  const at = root?.querySelector<HTMLElement>(`[data-calendar="${CSS.escape(id)}"]`);
+  if (!m || !at) return;
+  const off = (landingOff[id] ??= {});
+  off[what] = !off[what];
+  at.outerHTML = calendarOf(m, landingContent[id] as landingViews.LandingMonth, text, undefined, off);
+  root?.querySelector<HTMLElement>(`[data-month-show="${what}"][data-month-show-of="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 
 /** Another month of a calendar, in its place. */
 async function showMonth(id: string, month: string): Promise<void> {
-  const m = landing.bands.flatMap((b) => b.cells.flat()).find((x) => x.id === id);
+  const m = moduleOf(id);
   if (!m) return;
   const data = await api.get<landingViews.LandingMonth>(`/api/landing/calendars/${encodeURIComponent(id)}/${encodeURIComponent(month)}`);
   const at = root?.querySelector<HTMLElement>(`[data-calendar="${CSS.escape(id)}"]`);
   if (!at) return;
   const back = document.activeElement?.classList.contains("back");
-  at.outerHTML = calendarOf(m, data, text);
+  landingContent[id] = data;
+  at.outerHTML = calendarOf(m, data, text, undefined, landingOff[id]);
   // The button that was pressed was replaced: its twin keeps the focus, or the other one when there is no further to go.
   const turns = root?.querySelectorAll<HTMLButtonElement>(`[data-calendar="${CSS.escape(id)}"] [data-month]`);
   const next = turns?.[back ? 0 : 1];
@@ -462,6 +548,12 @@ let landing: landingViews.LandingPage = { bands: [], settings: {} };
 let landingContent: landingViews.LandingContent = {};
 /** The project the visitor narrowed the front page to, or "". */
 let landingProject = "";
+let landingTallies: landingViews.LandingContext["tallies"] = {};
+/** What the visitor did to a design since the page was read: the state it was left with, and the rows it had before. */
+let landingStates: Record<string, string> = {};
+let landingWhole: Record<string, landingViews.LandingReport[]> = {};
+let landingOff: Record<string, MonthOff> = {};
+const sheet = new LandingSheet({ get: (url) => api.get(url), text, project: () => landingProject });
 let landingEditing = false;
 let editor: LandingEditor | null = null;
 
@@ -515,6 +607,7 @@ async function stopEditing(redraw = true): Promise<void> {
 async function fetchLanding(): Promise<void> {
   type Composed = landingViews.LandingPage & {
     content?: landingViews.LandingContent;
+    tallies?: landingViews.LandingContext["tallies"];
     boards?: landingViews.LandingBoard[];
     project?: string;
   };
@@ -526,16 +619,24 @@ async function fetchLanding(): Promise<void> {
   landing = { bands: composed.bands ?? [], settings: composed.settings ?? {} };
   landingContent = composed.content ?? {};
   landingProject = composed.project ?? "";
+  landingTallies = composed.tallies ?? {};
+  landingStates = {};
+  landingWhole = {};
 }
 
+const landingContext = (): landingViews.LandingContext => ({
+  instance: { name: instanceName, logo: instanceLogo },
+  content: landingContent,
+  tallies: landingTallies,
+  states: landingStates,
+  page: landing,
+  editing: landingEditing,
+  project: landingProject,
+});
+
 function drawLanding(): void {
-  show(
-    landingViews.landingPage(
-      landing,
-      { instance: { name: instanceName, logo: instanceLogo }, content: landingContent, editing: landingEditing, project: landingProject },
-      text,
-    ),
-  );
+  landingOff = {};
+  show(landingViews.landingPage(landing, landingContext(), text));
   // The bar carries the control that turns arranging on and off, so it is
   // redrawn when that changes.
   renderNav();
@@ -1859,6 +1960,7 @@ function report(err: unknown): void {
 // --- the views -------------------------------------------------------------
 
 async function render(): Promise<void> {
+  sheet.close();
   restoreTheme();
   await i18n.ready;
   await loadInstance();

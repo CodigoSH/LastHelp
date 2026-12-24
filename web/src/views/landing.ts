@@ -11,6 +11,7 @@ import { escapeAttr, escapeHTML } from "../escape";
 import { icons } from "./icons";
 import { setRule } from "../services/dynamicStyles";
 import * as designs from "./landingDesigns";
+import { bubble, seeAll, totalOf, type LandingTally } from "./landingParts";
 import { brandMark, emptyState, markOf, type Text } from "./templates";
 
 export type LandingKind =
@@ -314,6 +315,9 @@ export interface LandingCounts {
   /** The last twelve months, when it is drawn as a year; what is in each state, when it is drawn as a ring. */
   months?: Array<{ at: number; received: number; resolved: number }>;
   lists?: Partial<Record<keyof LandingStanding, LandingReport[]>>;
+  /** The first of what is in the month that runs, and what each project has in each state. */
+  month?: { received: LandingReport[]; resolved: LandingReport[] };
+  by_project?: Array<{ name: string; standing: LandingStanding }>;
 }
 
 /** A month of a calendar: what happened in it and a day to each side, for the visitor's clock to place. */
@@ -331,6 +335,9 @@ export type LandingContent = Record<string, LandingBoard[] | LandingReport[] | L
 export interface LandingContext {
   instance: { name?: string; logo?: string };
   content: LandingContent;
+  /** How many each list holds in each state, by module; and the state the visitor left a design with. */
+  tallies?: Record<string, LandingTally>;
+  states?: Record<string, string>;
   /** Whether the editor is drawing it: empty modules then show what fills them. */
   editing?: boolean;
   /** The band or module the editor has chosen, by id. */
@@ -404,6 +411,9 @@ export function kindName(m: LandingModule, text: Text): string {
   }
 }
 
+/** What a list is called: the name its operator gave it, or what it is. */
+export const listName = (m: LandingModule, text: Text): string => (m.name ?? "").trim() || kindName(m, text);
+
 export function kindIcon(m: LandingModule): string {
   const chosen = m.icon ? (icons as Record<string, ((s?: number) => string) | undefined>)[m.icon] : undefined;
   if (chosen) return chosen(16);
@@ -426,6 +436,8 @@ export function kindIcon(m: LandingModule): string {
 const NAMED = new Set<LandingKind>(["boards", "reports", "roadmap", "statistics", "links", "calendar"]);
 /** The designs that set their name themselves, as part of what they draw. */
 const NAMES_ITSELF = new Set(["callout", "door"]);
+/** The designs of a list that already say how many it holds. */
+const COUNTS_ITSELF = new Set(["podium", "chat", "deck", "bubbles", "notes", "door"]);
 
 function kindMark(kind: string): string {
   return `<span class="kind-mark kind-${escapeAttr(kind)}" aria-hidden="true">${
@@ -606,13 +618,16 @@ export function band(b: LandingBand, ctx: LandingContext, text: Text): string {
   // two lists side by side end on one line rather than one short and one long.
   const selected = ctx.editing && ctx.selected === b.id;
   const shared = lined(b);
+  // A section that is one list with no name of its own is that list: its name carries the number.
+  const only = b.cells.flat().length === 1 ? b.cells.flat()[0]! : null;
+  const tally = only?.kind === "reports" && only.hide_name && !COUNTS_ITSELF.has(only.variant ?? "") ? ctx.tallies?.[only.id] : undefined;
   return `<section class="${classes}${selected ? " is-selected" : ""}" data-band="${escapeAttr(b.id)}"${
     ctx.editing ? ` tabindex="-1"` : ""
   }>
     ${ctx.editing ? bandTools(text) : ""}
     <div class="lp-inner">
       ${ctx.editing ? widthHandles(b, text) : ""}
-      ${name ? `<h2 class="lp-pill"><span>${escapeHTML(name)}</span></h2>` : ""}
+      ${name ? `<h2 class="lp-pill"><span>${escapeHTML(name)}</span>${tally ? bubble(totalOf(tally), "", text, `small flat${only!.show === "recently_done" ? " k-done" : ""}`) : ""}</h2>` : ""}
       ${line ? `<p class="lp-pill-line">${escapeHTML(line)}</p>` : ""}
       ${b.columns === "tabs" ? tabs(b, ctx, text) : ""}
       <div class="lp-cols cols-${escapeAttr(b.columns)}${splitClass(b)}${shared ? " lined" : ""}">
@@ -662,7 +677,7 @@ export function module(m: LandingModule, ctx: LandingContext, text: Text, hidden
   const head = named
     ? `<header class="lp-head">
         <span class="lp-head-icon" aria-hidden="true">${kindIcon(m)}</span>
-        <h3>${escapeHTML((m.name ?? "").trim() || kindName(m, text))}</h3>
+        <h3>${escapeHTML(listName(m, text))}</h3>${m.kind === "reports" && ctx.tallies?.[m.id] ? bubble(totalOf(ctx.tallies[m.id]!), "", text, "small flat") : ""}
       </header>`
     : "";
   const frame = `lp-mod mod-${escapeAttr(m.kind)} style-${escapeAttr(m.style || "card")}${m.density ? ` dense-${escapeAttr(m.density)}` : ""}${m.variant ? ` var-${escapeAttr(m.variant)}` : ""}${
@@ -697,7 +712,7 @@ function moduleBody(m: LandingModule, ctx: LandingContext, text: Text): string {
     case "reports":
       return reports(m, (data as LandingReport[] | undefined) ?? [], ctx, text);
     case "roadmap":
-      return roadmap(m, (data as LandingRoadmap | undefined) ?? null, text);
+      return roadmap(m, (data as LandingRoadmap | undefined) ?? null, ctx, text);
     case "statistics":
       return statistics(m, (data as LandingCounts | undefined) ?? null, text);
     case "links":
@@ -935,11 +950,11 @@ export function boards(m: LandingModule, rows: LandingBoard[], text: Text, chose
   if (m.variant === "filter") return boardFilter(rows, chosen, text);
   // These draw the projects as one set, whatever organisation each belongs to.
   if (m.variant === "orbit") return designs.orbit(rows, text) + moreBoards(m, rows, text);
-  if (m.variant === "chapters") return designs.chapters(rows, (s) => `${standingBar(s, text)}${standingLegend(s, text)}`, text) + moreBoards(m, rows, text);
+  if (m.variant === "chapters") return designs.chapters(m.id, rows, (s) => standingBar(s, text), text) + moreBoards(m, rows, text);
   const orgs = [...new Set(rows.map((r) => r.org))];
   const draw = (list: LandingBoard[]) =>
     m.variant === "covers"
-      ? designs.covers(list, text)
+      ? designs.covers(list, (s) => standingBar(s, text), text)
       : m.variant === "progress"
       ? `<ul class="lp-prog">${list.map((b) => boardProgress(b, text)).join("")}</ul>`
       : m.display === "list"
@@ -983,10 +998,11 @@ export function boards(m: LandingModule, rows: LandingBoard[], text: Text, chose
 
 /** What there is beyond the projects shown, and the way to all of them. */
 function moreBoards(m: LandingModule, shown: LandingBoard[], text: Text): string {
-  const hidden = (shown[0]?.org_total ?? shown.length) - shown.length;
-  return hidden > 0 && !m.hide_more
-    ? `<p class="lp-more"><a href="/list/${escapeAttr(m.id)}">${escapeHTML(text.t("landing.more"))} (${escapeHTML(text.number(hidden))})${icons.chevron(14)}</a></p>`
-    : "";
+  if (m.hide_more) return "";
+  const orgs = new Set(shown.map((b) => b.org)).size;
+  // Under one organisation's projects the panel holds that organisation's.
+  const board = m.variant !== "orbit" && m.variant !== "chapters" && orgs === 1 ? shown[0]!.org : undefined;
+  return seeAll({ id: m.id, title: text.t("portal.boards"), mark: "projects", board }, shown.length, shown[0]?.org_total ?? shown.length, text, true);
 }
 
 /** The projects as a choice: the rest of the page answers for the one chosen, or for all of them. */
@@ -1068,8 +1084,9 @@ function accepts(b: LandingBoard, text: Text): string {
 function reports(m: LandingModule, rows: LandingReport[], ctx: LandingContext, text: Text): string {
   // A door and a wall of notes are there before anybody has said anything: they are the way in.
   const start = m.variant === "door" || m.variant === "notes" ? reportLink(m.type === "bug" ? "bug" : "idea", ctx, text) : null;
-  if (m.variant === "door") return designs.door(m, rows, start, text) + (rows.length && !m.hide_more ? moreReports(m, text) : "");
-  if (m.variant === "notes" && start) return designs.notes(m, rows, start, text) + (rows.length && !m.hide_more ? moreReports(m, text) : "");
+  const w: designs.Whole = { tally: ctx.tallies?.[m.id], state: ctx.states?.[m.id] ?? "", name: listName(m, text) };
+  if (m.variant === "door") return designs.door(m, rows, start, w, text);
+  if (m.variant === "notes" && start) return designs.notes(m, rows, start, w, text);
   if (rows.length === 0) {
     const empty =
       m.show === "recently_done"
@@ -1081,13 +1098,23 @@ function reports(m: LandingModule, rows: LandingReport[], ctx: LandingContext, t
             : "landing.noVotes";
     return emptyState(text.t(empty), icons.queue(28));
   }
-  // "More" opens the whole list on a page of its own, at the foot and the end of the module.
+  switch (m.variant) {
+    case "podium":
+      return designs.podium(m, rows, w, text);
+    case "chat":
+      return designs.chat(m, rows, w, text);
+    case "deck":
+      return designs.deck(m, rows, w, text);
+    case "bubbles":
+      return designs.bubbles(m, rows, w, text);
+    case "notes":
+      return designs.notes(m, rows, null, w, text);
+  }
+  // The rest of the list opens over the page. What was resolved is named after its state, which its panel can leave.
+  const total = w.tally ? totalOf(w.tally) : rows.length;
+  const ask = m.show === "recently_done" ? { id: m.id, state: "done" } : { id: m.id, title: w.name, mark: "list" as const };
   return `${reportList(m, rows, text)}
-    ${m.hide_more ? "" : moreReports(m, text)}`;
-}
-
-function moreReports(m: LandingModule, text: Text): string {
-  return `<p class="lp-more"><a href="/list/${escapeAttr(m.id)}">${escapeHTML(text.t("landing.more"))}${icons.chevron(14)}</a></p>`;
+    ${m.hide_more ? "" : seeAll(ask, rows.length, total, text, true)}`;
 }
 
 /** Where a problem or an idea is written from this page, as the attributes of a link. */
@@ -1108,16 +1135,6 @@ function reportList(m: LandingModule, rows: LandingReport[], text: Text): string
   const sub = (r: LandingReport) =>
     [m.hide_project ? "" : r.board, `${text.number(r.votes)} ${text.t("roadmap.votes")}`].filter(Boolean).map(escapeHTML).join(" · ");
   switch (m.variant) {
-    case "podium":
-      return designs.podium(m, rows, text);
-    case "chat":
-      return designs.chat(m, rows, text);
-    case "deck":
-      return designs.deck(m, rows, text);
-    case "bubbles":
-      return designs.bubbles(m, rows, text);
-    case "notes":
-      return designs.notes(m, rows, null, text);
     case "table":
       return `<ul class="lp-table">${rows
         .map(
@@ -1199,8 +1216,8 @@ export function reportRow(m: Pick<LandingModule, "show" | "lead" | "hide_project
  * module's own width, so it reads the same in a full band and in a narrow
  * column.
  */
-function roadmap(m: LandingModule, columns: LandingRoadmap | null, text: Text): string {
-  if (m.variant === "path" && columns) return designs.path(m.id, columns, text);
+function roadmap(m: LandingModule, columns: LandingRoadmap | null, ctx: LandingContext, text: Text): string {
+  if (m.variant === "path" && columns) return designs.path(m.id, columns, ctx.tallies?.[m.id], text);
   if (m.variant === "board" && columns) return wholeBoard(columns, text);
   const names: Array<[keyof LandingRoadmap, string]> = [
     ["planned", text.t("roadmap.planned")],
@@ -1256,6 +1273,9 @@ function wholeBoard(columns: LandingRoadmap, text: Text): string {
     .join("")}</div>`;
 }
 
+/** A report under the month it came in or was resolved in. */
+export const monthRow = (r: LandingReport, text: Text): string => reportRow({ show: "latest", date: "hide", lead: "votes" }, r, text);
+
 /** What one figure is called. */
 function figureName(figure: string, text: Text): string {
   return text.t(`landing.count${figure[0]!.toUpperCase()}${figure.slice(1)}`);
@@ -1267,9 +1287,9 @@ function figureName(figure: string, text: Text): string {
  */
 function statistics(m: LandingModule, counts: LandingCounts | null, text: Text): string {
   if (!counts) return emptyState(text.t("landing.noneCounted"), icons.overview(28));
-  if (m.variant === "pulse" && counts.months) return designs.pulse(m.id, counts, text);
+  if (m.variant === "pulse" && counts.months) return designs.pulse(m.id, counts, (r) => monthRow(r, text), text);
   if (m.variant === "ring" && counts.standing) {
-    return designs.ring(counts, (r) => reportRow({ show: "latest", date: "show", lead: "votes" }, r, text), text);
+    return designs.ring(m.id, counts, (r) => reportRow({ show: "latest", date: "show", lead: "votes" }, r, text), text);
   }
   if (m.figure) return `<p class="lp-figure-one">${escapeHTML(text.number(counts[m.figure] ?? 0))}</p>`;
   if (m.variant === "progress" && counts.standing) {

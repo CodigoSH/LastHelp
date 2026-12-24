@@ -118,6 +118,8 @@ function enhance(select: HTMLSelectElement): void {
   };
   sync();
   select.addEventListener("change", sync);
+  // For whoever sets the value from code: nobody chose anything, so there is no change to announce.
+  select.addEventListener("sel-sync", sync);
 
   let list: HTMLElement | null = null;
   let active = -1;

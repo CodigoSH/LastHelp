@@ -18,9 +18,12 @@ const rows: LandingReport[] = [
   { public_id: "b2", title: "Crash on import", kind: "bug", votes: 0, board: "Orbit", closed_at: 90 },
 ];
 
+/** What the whole list holds, which is more than the rows drawn. */
+const NINE = { new: 9, planned: 0, in_progress: 0, done: 0 };
+
 const draw = (show: LandingModule["show"]): string => {
   const m = { id: "m", kind: "reports", show } as LandingModule;
-  return module(m, { instance: {}, content: { m: rows } } as unknown as LandingContext, text);
+  return module(m, { instance: {}, content: { m: rows }, tallies: { m: NINE } } as unknown as LandingContext, text);
 };
 
 describe("the lists of reports on the front page", () => {
@@ -35,15 +38,16 @@ describe("the lists of reports on the front page", () => {
     expect(draw("most_voted")).not.toContain('class="when"');
   });
 
-  test("each list ends in a link to the page of its own", () => {
-    expect(draw("most_voted")).toContain('<a href="/list/m">[landing.more]');
+  test("each list ends in the way to all of it, which has an address of its own", () => {
+    expect(draw("most_voted")).toContain('<a class="lp-see" href="/list/m"');
+    expect(draw("most_voted")).toContain('data-sheet="m">[landing.seeAll]');
   });
 });
 
 describe("a list of reports draws what its operator chose", () => {
   const row = { public_id: "a1", title: "Dark mode", kind: "idea", status: "planned", votes: 31, board: "Atlas", closed_at: 100, changed_at: 90 };
   const draw = (over: Partial<LandingModule>) =>
-    module({ id: "m", kind: "reports", show: "latest", ...over } as LandingModule, { instance: {}, content: { m: [row] } } as unknown as LandingContext, text);
+    module({ id: "m", kind: "reports", show: "latest", ...over } as LandingModule, { instance: {}, content: { m: [row] }, tallies: { m: NINE } } as unknown as LandingContext, text);
 
   test("by itself: a mark of the kind, the project, no state and no day", () => {
     const html = draw({});
@@ -81,10 +85,10 @@ describe("a list of projects that holds more than it shows", () => {
     ({ org, org_name: org, slug, name: slug, accepts_bugs: true, accepts_ideas: true, org_total: total }) as LandingBoard;
   const draw = (over: Partial<LandingModule>, rows: LandingBoard[]) => module({ id: "w", kind: "boards", ...over } as LandingModule, { instance: {}, content: { w: rows } } as unknown as LandingContext, text);
 
-  test("says how many each organisation has beyond what is shown, and links to all of them", () => {
+  test("under an organisation with more than what is shown, and nowhere else, is the way to all of its own", () => {
     const html = draw({}, [board("a", "x", 9), board("a", "y", 9), board("b", "z", 1)]);
     expect(html).toContain('href="/list/w"');
-    expect(html).toContain("(7)");
+    expect(html).toContain('data-sheet-board="a"');
     expect(html.match(/lp-more/g)?.length).toBe(1);
   });
   test("says nothing when everything is shown or the link was turned off", () => {
