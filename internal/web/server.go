@@ -250,6 +250,7 @@ func (s *Server) routes() {
 	// operator.
 	s.mux.HandleFunc("GET /api/landing/images/{id}", s.handleGetLandingImage)
 	s.mux.HandleFunc("GET /api/landing/lists/{id}", s.handleLandingList)
+	s.mux.HandleFunc("GET /api/landing/sheets/{id}", s.handleLandingSheet)
 	s.mux.HandleFunc("GET /api/landing/calendars/{id}/{month}", s.handleLandingMonth)
 	s.mux.HandleFunc("GET /api/orgs/{org}/repos", s.handleRepositories)
 	s.mux.HandleFunc("GET /api/orgs/{org}/repos/{repo}", s.handleRepository)

@@ -228,6 +228,8 @@ type Filter struct {
 	// month"; zero means no limit on that side.
 	ChangedSince  int64
 	ChangedBefore int64
+	// During keeps what happened between two moments. The zero value is no limit.
+	During Span
 	// Unanswered keeps what no member of the team has written on. Asked for by
 	// name, and the caller says which states it means: a report that was closed
 	// without a word is a different question from one still waiting for one.
@@ -240,6 +242,13 @@ type Filter struct {
 	SortByClosed bool
 	Limit        int
 	Offset       int
+}
+
+// Span is two moments, from the first and short of the second, and what has to have happened between them: the report
+// came in, or it was resolved. With both, either is enough.
+type Span struct {
+	From, To           int64
+	Received, Resolved bool
 }
 
 // List returns what matches, newest or most-wanted first.
@@ -303,6 +312,26 @@ func (s Store) Tally(f Filter) (int, error) {
 	return n, nil
 }
 
+// Spread is Tally by status: how many of what a filter matches are in each.
+func (s Store) Spread(f Filter) (map[Status]int, error) {
+	where, args := f.where()
+	rows, err := s.DB.Query(`SELECT status, count(*) FROM item WHERE `+where+` GROUP BY status`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("counting items by status: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[Status]int{}
+	for rows.Next() {
+		var st Status
+		var n int
+		if err := rows.Scan(&st, &n); err != nil {
+			return nil, err
+		}
+		out[st] = n
+	}
+	return out, rows.Err()
+}
+
 // where is the filter as SQL conditions and their arguments: one place, for
 // both the list and its count.
 func (f Filter) where() (string, []any) {
@@ -356,6 +385,18 @@ func (f Filter) where() (string, []any) {
 	if f.ChangedBefore > 0 {
 		where = append(where, "max(status_changed_at, created_at) < ?")
 		args = append(args, f.ChangedBefore)
+	}
+	var during []string
+	if f.During.Received {
+		during = append(during, "(created_at >= ? AND created_at < ?)")
+		args = append(args, f.During.From, f.During.To)
+	}
+	if f.During.Resolved {
+		during = append(during, "(closed_at >= ? AND closed_at < ? AND status IN ('"+string(StatusDone)+"', '"+string(StatusClosed)+"'))")
+		args = append(args, f.During.From, f.During.To)
+	}
+	if len(during) > 0 {
+		where = append(where, "("+strings.Join(during, " OR ")+")")
 	}
 	if f.SortByClosed {
 		where = append(where, "closed_at IS NOT NULL")

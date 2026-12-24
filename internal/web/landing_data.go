@@ -116,12 +116,7 @@ func (s *Server) listsByState(boards []org.Board, m landing.Module) map[string]a
 		limit = reportsShownByDefault
 	}
 	out := map[string]any{}
-	for name, statuses := range map[string][]item.Status{
-		"new":         {item.StatusNew},
-		"planned":     {item.StatusPlanned, item.StatusConfirmed},
-		"in_progress": {item.StatusInProgress},
-		"done":        {item.StatusDone, item.StatusClosed},
-	} {
+	for name, statuses := range frontStates {
 		out[name] = s.reportsIn(boards, item.Filter{
 			Statuses: statuses, SortByVote: name != "done", SortByClosed: name == "done", Limit: limit,
 		})

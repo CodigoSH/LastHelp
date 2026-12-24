@@ -196,6 +196,7 @@ func (s *Server) handleGetLanding(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		body["content"] = landingContentFrom(page, boards, shown, s.landingFillers(s.voterOf(r)))
+		body["tallies"] = s.talliesFor(page, shown)
 	}
 	if composer {
 		body["boards"] = s.describeBoards(boards)
@@ -671,6 +672,7 @@ func (s *Server) comingIn(boards []org.Board, m landing.Module) map[string]any {
 		return out
 	}
 	for column, items := range columns {
+		talk := s.commentCounts(items)
 		rows := make([]map[string]any, 0, len(items))
 		for _, it := range items {
 			rows = append(rows, map[string]any{
@@ -679,6 +681,8 @@ func (s *Server) comingIn(boards []org.Board, m landing.Module) map[string]any {
 				"kind":      string(it.Kind),
 				"votes":     it.VoteCount,
 				"board":     byID[it.RepoID].Name,
+
+				"comment_count": talk[it.ID],
 			})
 		}
 		out[string(column)] = rows
@@ -740,8 +744,10 @@ func (s *Server) countedIn(boards []org.Board, m landing.Module) map[string]any 
 	switch m.Variant {
 	case "pulse":
 		out["months"] = s.yearOf(ids)
+		out["month"] = s.thisMonth(boards)
 	case "ring":
 		out["lists"] = s.listsByState(boards, m)
+		out["by_project"] = byProject(boards, standings)
 	}
 	return out
 }
@@ -783,10 +789,21 @@ type rowsWanted struct {
 	voter string
 }
 
-// reportRows is reportsIn, with what the design asks for besides.
+// reportRows is reportsIn, with what the design asks for besides. A list that cannot be read is an empty one: the
+// rest of the page is still worth showing.
 func (s *Server) reportRows(boards []org.Board, ask item.Filter, want rowsWanted) []map[string]any {
-	if len(boards) == 0 {
+	rows, err := s.readReportRows(boards, ask, want)
+	if err != nil {
+		slog.Error("listing reports for the front page", "error", err)
 		return []map[string]any{}
+	}
+	return rows
+}
+
+// readReportRows is the same for whoever has to say that it failed.
+func (s *Server) readReportRows(boards []org.Board, ask item.Filter, want rowsWanted) ([]map[string]any, error) {
+	if len(boards) == 0 {
+		return []map[string]any{}, nil
 	}
 	byID := make(map[int64]org.Board, len(boards))
 	ask.RepoIDs = make([]int64, 0, len(boards))
@@ -800,8 +817,7 @@ func (s *Server) reportRows(boards []org.Board, ask item.Filter, want rowsWanted
 
 	items, err := s.items().List(ask)
 	if err != nil {
-		slog.Error("listing reports for the front page", "error", err)
-		return []map[string]any{}
+		return nil, err
 	}
 
 	voted := map[int64]bool{}
@@ -846,7 +862,7 @@ func (s *Server) reportRows(boards []org.Board, ask item.Filter, want rowsWanted
 		}
 		out = append(out, row)
 	}
-	return out
+	return out, nil
 }
 
 // handleSearch is the search on the front page: reports that already exist,
