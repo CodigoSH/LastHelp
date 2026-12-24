@@ -562,8 +562,8 @@ func Default() Page {
 			{
 				ID: "doors", Columns: Halves, Spacing: SpacingCompact, Seal: true,
 				Cells: [][]Module{
-					{{ID: "door-bug", Kind: Reports, Variant: "door", Type: TypeBug, Show: ShowLatest, Rows: 3, HideMore: true}},
-					{{ID: "door-idea", Kind: Reports, Variant: "door", Type: TypeIdea, Show: ShowLatest, Rows: 3, HideMore: true}},
+					{{ID: "door-bug", Kind: Reports, Variant: "door", Type: TypeBug, Show: ShowLatest, Rows: 3}},
+					{{ID: "door-idea", Kind: Reports, Variant: "door", Type: TypeIdea, Show: ShowLatest, Rows: 3}},
 				},
 			},
 			{

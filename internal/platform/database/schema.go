@@ -1,6 +1,11 @@
 package database
 
-import "database/sql"
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strings"
+)
 
 // migrations is the whole history of this schema, append-only.
 //
@@ -771,6 +776,60 @@ var migrations = []migration{
 			return err
 		},
 	},
+	{
+		version: 27,
+		name:    "a front page made from a theme shows the way to its whole lists",
+		// Two themes were saved with that link left out, because it led away from
+		// the page; it opens over it now. Only what those themes put there is
+		// touched, once: whoever leaves the link out from here on keeps it so.
+		fn: showWayToWholeLists,
+	},
+}
+
+// showWayToWholeLists clears hide_more from the modules the themes "doors" and "deck" made with it. A page that cannot
+// be read is left as it is, which is what the front page itself does with one.
+func showWayToWholeLists(tx *sql.Tx) error {
+	var stored string
+	err := tx.QueryRow(`SELECT value FROM settings WHERE key = 'landing_layout'`).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) || strings.TrimSpace(stored) == "" {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var page map[string]any
+	read := json.NewDecoder(strings.NewReader(stored))
+	read.UseNumber()
+	if read.Decode(&page) != nil {
+		return nil
+	}
+	made := map[string]string{"door-bug": "door", "door-idea": "door", "most-voted": "deck", "recently-done": "cards"}
+	changed := false
+	bands, _ := page["bands"].([]any)
+	for _, b := range bands {
+		band, _ := b.(map[string]any)
+		cells, _ := band["cells"].([]any)
+		for _, c := range cells {
+			modules, _ := c.([]any)
+			for _, m := range modules {
+				module, _ := m.(map[string]any)
+				id, _ := module["id"].(string)
+				if variant, ours := made[id]; ours && module["variant"] == variant && module["hide_more"] == true {
+					delete(module, "hide_more")
+					changed = true
+				}
+			}
+		}
+	}
+	if !changed {
+		return nil
+	}
+	out, err := json.Marshal(page)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(`UPDATE settings SET value = ? WHERE key = 'landing_layout'`, string(out))
+	return err
 }
 
 // renameEmailToUsername is a no-op on any database that already has the column.

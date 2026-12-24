@@ -39,7 +39,7 @@ const alone = (band: Partial<LandingBand> & { id: string }, m: LandingModule): L
 });
 const voted = (over: Over = {}): LandingModule => ({ id: "most-voted", kind: "reports", show: "most_voted", rows: 5, ...over });
 const resolved = (over: Over = {}): LandingModule => ({ id: "recently-done", kind: "reports", show: "recently_done", rows: 5, ...over });
-const door = (type: "bug" | "idea"): LandingModule => ({ id: `door-${type}`, kind: "reports", variant: "door", type, show: "latest", rows: 3, hide_more: true });
+const door = (type: "bug" | "idea"): LandingModule => ({ id: `door-${type}`, kind: "reports", variant: "door", type, show: "latest", rows: 3 });
 const covers = (id: string): LandingBand => alone({ id, spacing: undefined }, { id: "where-list", kind: "boards", variant: "covers", rows: 6 });
 /** The search for whoever wants to look before writing, at the foot of the page. */
 const find = (): LandingBand => ({ id: "find", columns: "1", spacing: "airy", cells: [[{ id: "search", kind: "search", style: "plain" }]] });
@@ -103,8 +103,8 @@ export const LANDING_THEMES: LandingTheme[] = [
   // One idea at a time.
   theme("deck", () => [
     opening("deck"),
-    alone({ id: "deck" }, voted({ variant: "deck", rows: 7, open_only: true, hide_more: true })),
-    alone({ id: "finished", spacing: undefined }, resolved({ variant: "cards", rows: 3, lead: "none", hide_more: true })),
+    alone({ id: "deck" }, voted({ variant: "deck", rows: 7, open_only: true })),
+    alone({ id: "finished", spacing: undefined }, resolved({ variant: "cards", rows: 3, lead: "none" })),
     find(),
   ]),
 

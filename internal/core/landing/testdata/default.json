@@ -12,8 +12,8 @@
       "spacing": "compact",
       "seal": true,
       "cells": [
-        [{ "id": "door-bug", "kind": "reports", "variant": "door", "type": "bug", "show": "latest", "rows": 3, "hide_more": true }],
-        [{ "id": "door-idea", "kind": "reports", "variant": "door", "type": "idea", "show": "latest", "rows": 3, "hide_more": true }]
+        [{ "id": "door-bug", "kind": "reports", "variant": "door", "type": "bug", "show": "latest", "rows": 3 }],
+        [{ "id": "door-idea", "kind": "reports", "variant": "door", "type": "idea", "show": "latest", "rows": 3 }]
       ]
     },
     {
