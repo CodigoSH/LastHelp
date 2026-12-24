@@ -360,6 +360,15 @@ that has nothing to offer for a module is not there. Every piece the themes are
 made of is a module with a design, so a podium, a calendar or the box to start a
 report can go on any page.
 
+Lists show their first few reports and how many there are. The number on a mark
+is what it holds, and a mark with nothing has none. Pressing it, or **See all**
+under a list, opens the whole list in a panel over the page: by state, searched
+as it is typed, by votes or by date, and with ideas voted there and then.
+Opening **See all** in a new tab leads to a page of its own instead. With
+**Show the link to the whole list** off, a module loses the line and keeps the
+numbers. In the designs with a row of states over them, choosing one leaves
+the design with what is in it.
+
 Pulling the lower edge of a section makes it taller or shorter, down to what it
 holds. The arrow keys move the same edge, the section's panel has a **Height**
 field for an exact number of pixels, and a double click on the edge goes back to
