@@ -14,6 +14,6 @@ A private project is not refused: it does not exist. The page, its reports, its 
 
 ## Who still sees it
 
-The team that works on it: the administrator, the owners of its organization and the collaborators on that project. A collaborator on one project does not see a private project next door. They see it as usual in the panel, marked **Private** in the lists.
+The team that works on it: the administrator, the leads of its organization and the collaborators on that project. A collaborator on one project does not see a private project next door. They see it as usual in the panel, marked **Private** in the lists.
 
 Reports already on a project keep their address, but it answers as missing for the public while the project is private.

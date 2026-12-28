@@ -62,8 +62,8 @@ Greenwich counts towards the next day.
 - **Recent reports** and **Most voted** — the newest six, and the five most
   wanted ideas; the dialog of the second shows twenty.
 - **Breakdown** — three lists on one sheet. **Ideas by status** and **Problems
-  by status** are kept apart, because they do not share a vocabulary: *fixed* is
-  not what an idea becomes and *planned* is not what a problem does. Each reads
+  by status** are kept apart, because they do not share a vocabulary: *confirmed* is
+  not what an idea is and *planned* is not what a problem does. Each reads
   in the order the work moves. **By moderation** is the third.
 
 How many organizations and users there are is at the head of the page, only for
@@ -89,7 +89,7 @@ project reads it; whoever wrote it and the administrator can edit and delete it.
 rejected report still takes notes. When a duplicate is merged, its notes stay with it.
 
 **The assignee.** Under the status, one person who looks after the report, chosen among
-those who work on the project: the administrator, the owners of its organization and its
+those who work on the project: the administrator, the leads of its organization and its
 collaborators. Their name is under the date in the list, and the **Mine** switch
 (`/review?mode=all&assignee=me`) leaves only yours. Whoever is given a report is told on their
 own devices, if they turned that on (see [Notifications](notifications.md)); taking one

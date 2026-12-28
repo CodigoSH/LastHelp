@@ -25,7 +25,7 @@ assumptions apply, and keeping them apart is most of the design:
   unapproved — it is the operator's attention. A queue too full to open is how
   a portal dies. The layers are a signed single-use form token, a timing window,
   a honeypot, those rate limits, duplicate and link heuristics, a word list the
-  operator controls, and a breaker that closes a board for a while rather than
+  operator controls, and a breaker that closes a project for a while rather than
   filling a queue nobody will read.
 
   Honestly: this stops the ambient automated flood. It does not stop somebody
@@ -34,7 +34,7 @@ assumptions apply, and keeping them apart is most of the design:
   the fact that nothing is published without a person approving it.
 - **The forge credential never comes back out.** Nothing echoes a stored token
   back — not the panel, not the API — and a collaborator, somebody trusted to
-  triage one repository, cannot reach it at all. That is a test, not a promise:
+  triage one project, cannot reach it at all. That is a test, not a promise:
   `TestTheTokenNeverComesBackOutOfTheAPI`.
 
   What we do **not** claim: it is not encrypted at rest. Earlier betas sealed it
@@ -75,7 +75,7 @@ assumptions apply, and keeping them apart is most of the design:
   and their page says the same in a robots meta tag for the proxy that drops a
   header. `robots.txt` does not forbid them: a crawler that is not allowed to fetch an address
   never reads the noindex on it. A follow link is the key to somebody's
-  own report, and an indexed key is a published one. A published board and a
+  own report, and an indexed key is a published one. A published project and a
   published report stay indexable on purpose: being findable is what a feedback
   portal is for. That is `TestPrivatePagesStayOutOfSearchAndPublicOnesDoNot`,
   not a sentence.
@@ -104,7 +104,7 @@ assumptions apply, and keeping them apart is most of the design:
   push service — Google's for Chrome and Android, Apple's for Safari and iPhones,
   Mozilla's for Firefox, Microsoft's for Edge. The message is encrypted for that
   one browser, so the service carries it without reading it, but it learns that
-  a device was notified and when. Nothing is sent until a repository chooses the
+  a device was notified and when. Nothing is sent until a project chooses the
   Push channel *and* somebody turns it on in their own profile. The address a
   browser gives is never trusted: only an https address on one of those
   services' own domains is sent to, and `LASTHELP_OFFLINE` stops it like every
@@ -118,7 +118,7 @@ assumptions apply, and keeping them apart is most of the design:
   `TestTheReporterIsToldAndThenForgotten`, not a sentence. Until then it sits in
   the database as it was given, which is the same boundary as everything else.
 
-- **The feed asks for nothing.** Following a board over Atom stores nothing
+- **The feed asks for nothing.** Following a project over Atom stores nothing
   about you: no address, no account, no subscription. It is the notification
   channel this product leans on for exactly that reason.
 

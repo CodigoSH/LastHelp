@@ -66,7 +66,7 @@ somebody does, nobody is told anything. A person can turn on as many browsers as
 (up to 20), see them listed, send themselves a test, and remove any of them.
 
 **Notifications** is in everybody's menu who is on a team somewhere — the administrator, the
-owners of an organization and the collaborators on a project — under **Your account**. It
+leads of an organization and the collaborators on a project — under **Your account**. It
 holds that card for all of them. Only the administrator sees a second card there, **The
 server's channel**, where the channel every project can choose is set. An account that
 was given no role is not offered the page: nothing could reach it.
@@ -76,7 +76,7 @@ device** under *Needs you* to anybody whose team is told through Push, as long a
 is not on their list and could be. A browser that cannot take part, or that blocked the site,
 is not told to turn anything on from there.
 
-It reaches the administrator, the owners of the project's organization and the
+It reaches the administrator, the leads of the project's organization and the
 collaborators on that project, and nobody else. A disabled account is not
 told. Tapping the notification opens the reports.
 

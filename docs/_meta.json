@@ -9,5 +9,28 @@
     "getting-started": "Getting started",
     "forges": "Forges",
     "administration": "Administration"
+  },
+  "pages": {
+    "getting-started": [
+      "install",
+      "first-repository"
+    ],
+    "forges": [
+      "connecting"
+    ],
+    "administration": [
+      "overview",
+      "reports",
+      "front-page",
+      "notifications",
+      "signing-in",
+      "passwords",
+      "private-boards",
+      "anti-abuse",
+      "search-engines",
+      "privacy",
+      "updating",
+      "backups"
+    ]
   }
 }

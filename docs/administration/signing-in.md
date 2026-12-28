@@ -4,6 +4,8 @@ Every account signs in with its username and password. Each person can add a
 second step or a passkey from their own **Profile**, under **Your account**, and
 the administrator can let a proxy that already signs people in do it for them.
 
+![The sign-in page, with the key for passkeys beside the button](../images/sign-in.png)
+
 ## Two-step sign-in
 
 With it on, the password is not enough: after it, LastHelp asks for the six-digit
