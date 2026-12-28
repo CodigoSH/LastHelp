@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,8 +31,9 @@ const maxBackupSize = 512 << 20 // 512 MiB
 //  4. The current database is kept, not deleted, under a name with the time in
 //     it — so a restore of the wrong file is survivable.
 //
-// The server then has to be restarted to pick it up, which the panel says
-// plainly rather than pretending the swap was live.
+// Nothing is swapped here: the database is open. The upload is left waiting and
+// database.ApplyRestore puts it in place when the server next starts, which the
+// panel says plainly rather than pretending the swap was live.
 func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	if !s.may(w, r, authz.ManageServer, authz.Scope{}) {
 		return
@@ -78,21 +80,15 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	kept := filepath.Join(dir, fmt.Sprintf("lasthelp-replaced-%s.db", s.now().UTC().Format("2006-01-02-1504")))
-	if err := os.Rename(s.cfg.DBFile, kept); err != nil {
-		writeError(w, http.StatusInternalServerError, "error.internal")
-		return
-	}
-	if err := os.Rename(candidate, s.cfg.DBFile); err != nil {
-		// Put back what was there. A failure here that left no database at all
-		// would be worse than the restore not happening.
-		_ = os.Rename(kept, s.cfg.DBFile)
+	kept, err := database.StageRestore(s.cfg.DBFile, candidate, s.now())
+	if err != nil {
+		slog.Error("could not stage the restore", "error", err)
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
 	written = true
 
-	writeJSON(w, http.StatusOK, map[string]any{"restored": true, "kept": filepath.Base(kept)})
+	writeJSON(w, http.StatusOK, map[string]any{"restored": true, "kept": kept})
 }
 
 // looksLikeOurDatabase opens the file and asks it what it is.

@@ -17,9 +17,26 @@ and keeps the three newest beside the database.
 ## Putting one back
 
 Restoring replaces everything with what the file holds: whatever was written after
-the copy was made is lost. Stop the server, put the file in place of the database,
-remove the two journal files beside it (they belong to the database being replaced)
-and start again.
+the copy was made is lost.
+
+### From the panel
+
+As the administrator, open **Backups**, under **This server**, press **Choose backup
+file** and pick the copy. LastHelp checks that it is one of its own backups, from a
+version no newer than the one installed, and leaves it waiting. **Restart the server
+to apply it** (`sudo systemctl restart lasthelp`, or `docker restart lasthelp`):
+until then everything carries on as before.
+
+As it starts, the server sets the database it had aside, beside it, as
+`lasthelp-replaced-<date>-<time>.db`, with the time in UTC at which the restore was
+asked for. It holds everything up to the restart. LastHelp does not delete it:
+remove it yourself when you no longer need it, and treat it like any other copy.
+
+### By hand
+
+When the panel is out of reach, stop the server, put the file in place of the
+database, remove the two journal files beside it (they belong to the database being
+replaced) and start again.
 
 With the installer's service:
 

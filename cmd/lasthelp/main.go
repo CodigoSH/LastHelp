@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -57,7 +58,7 @@ func main() {
 
 	// Opening also migrates. A schema problem should stop the server here,
 	// where the message is read, rather than on somebody's first request.
-	db, err := database.Open(cfg.DBFile)
+	db, err := openDatabase(cfg.DBFile)
 	if err != nil {
 		slog.Error("could not open the database", "error", err)
 		os.Exit(1)
@@ -97,6 +98,21 @@ func main() {
 		os.Exit(1)
 	}
 	slog.Info("stopped cleanly")
+}
+
+// openDatabase is how the server opens its database when it starts: a restore
+// asked for from the panel is applied first, while nothing has the file open.
+// The commands run from a terminal do not do this, because the server may be
+// running beside them.
+func openDatabase(path string) (*sql.DB, error) {
+	kept, err := database.ApplyRestore(path)
+	if err != nil {
+		return nil, fmt.Errorf("applying the restore: %w", err)
+	}
+	if kept != "" {
+		slog.Info("restored the database from the uploaded backup", "previous_kept_as", kept)
+	}
+	return database.Open(path)
 }
 
 // errHandedOver says the server stopped accepting because its listening socket
