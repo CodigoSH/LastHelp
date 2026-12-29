@@ -1281,5 +1281,15 @@
   "update.stillOn": "Still on {version}, and running",
   "error.update_running": "An update is already being installed.",
   "error.update_disk_full": "Not enough disk space to update. Free some space and try again.",
-  "error.update_download": "The download did not finish. Nothing was changed; try again."
+  "error.update_download": "The download did not finish. Nothing was changed; try again.",
+  "auth.remember": "Remember me",
+  "auth.orWith": "Or sign in with",
+  "auth.passkey": "Passkey",
+  "auth.forgot": "Forgot your password?",
+  "auth.forgotUsers": "The administrator can set a new one from Users.",
+  "auth.forgotServer": "For the administrator account, run this on the server:",
+  "error.too_many_wait": "Too many attempts. Time left: {time}.",
+  "setup.stepReview": "Summary",
+  "setup.reviewTitle": "Check before creating",
+  "setup.goToPanel": "Go to the panel"
 }

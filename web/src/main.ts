@@ -44,6 +44,7 @@ import { sheetAsk } from "./views/landingParts";
 import { LandingSheet, sheetURL, type SheetAnswer } from "./landingSheet";
 import * as detail from "./views/overviewDetail";
 import { LandingEditor } from "./landingEditor";
+import { accountProblem, lockTime } from "./services/entrance";
 import { openUpdateDialog, type UpdateInfo } from "./updateModal";
 import { paintTiles } from "./views/brandTiles";
 import { icons } from "./views/icons";
@@ -1992,6 +1993,7 @@ async function render(): Promise<void> {
     }
     if (path === "/setup/account") return showSetupStep(2);
     if (path === "/setup/instance") return showSetupStep(3);
+    if (path === "/setup/review") return showSetupReview();
     if (path === "/setup/done") return showSetupDone();
     if (path === "/panel") return await showPanel();
     if (path === "/review") return await showReview();
@@ -3632,7 +3634,17 @@ function wireChannel(
  * in a database, and a reload landing on step three of a form whose first two
  * steps no longer exist is worse than starting again.
  */
-const draft: { forge: string; orgSlug: string; repoSlug: string; picture: string; logo: string; orgIcon: string } = {
+const draft: {
+  forge: string;
+  orgSlug: string;
+  repoSlug: string;
+  picture: string;
+  logo: string;
+  orgIcon: string;
+  username: string;
+  password: string;
+  instance: string;
+} = {
   forge: "none",
   orgSlug: "",
   repoSlug: "",
@@ -3640,6 +3652,10 @@ const draft: { forge: string; orgSlug: string; repoSlug: string; picture: string
   picture: "",
   logo: "",
   orgIcon: "",
+  // The account and the installation's name, made at the last step.
+  username: "",
+  password: "",
+  instance: "",
 };
 
 /** The error line under a wizard card, which every step has one of. */
@@ -3663,6 +3679,15 @@ function wireForgeChoice(rerender: (forge: string) => void): void {
   });
 }
 
+/** The line of an error on the way in: what happened, and for a lock, how long is left. */
+function entranceError(err: unknown): string {
+  if (!(err instanceof ApiError)) return i18n.t("error.internal");
+  if (err.key === "error.too_many" && err.retryAfter > 0) {
+    return i18n.t("error.too_many_wait", { time: lockTime(err.retryAfter, i18n.current) });
+  }
+  return i18n.t(err.key);
+}
+
 function showSetupStep(step: 1 | 2 | 3): void {
   show(
     views.setupWizard(step, text, {
@@ -3671,6 +3696,9 @@ function showSetupStep(step: 1 | 2 | 3): void {
       theme: currentTheme(),
       picture: draft.picture,
       logo: draft.logo,
+      username: draft.username,
+      password: draft.password,
+      instance: draft.instance,
     }),
   );
 
@@ -3704,29 +3732,22 @@ function showSetupStep(step: 1 | 2 | 3): void {
       showSetupStep(2);
     });
 
-    root?.querySelector<HTMLFormElement>("form.setup-account")?.addEventListener(
-      "submit",
-      async (event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget as HTMLFormElement);
-        const password = String(data.get("password") ?? "");
-        if (password !== String(data.get("password_again") ?? "")) {
-          // Caught here rather than at the server, which never sees the second
-          // box: this is the one mistake that would lock somebody out of an
-          // instance with no reset to fall back on.
-          showFormError(new ApiError(400, "error.password_mismatch"));
-          return;
-        }
-        try {
-          await api.post("/api/setup", { username: String(data.get("username") ?? ""), password });
-          if (draft.picture) await api.post("/api/me/avatar", { avatar: draft.picture }).catch(() => undefined);
-          me = await api.get<Me>("/api/me");
-          go("/setup/instance");
-        } catch (err) {
-          showFormError(err);
-        }
-      },
-    );
+    const form = root?.querySelector<HTMLFormElement>("form.setup-account");
+    // Kept as typed: going back, or choosing a picture, draws this step again.
+    form?.addEventListener("input", () => {
+      const data = new FormData(form);
+      draft.username = String(data.get("username") ?? "");
+      draft.password = String(data.get("password") ?? "");
+    });
+    form?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      draft.username = String(data.get("username") ?? "");
+      draft.password = String(data.get("password") ?? "");
+      const problem = accountProblem(draft.username, draft.password, String(data.get("password_again") ?? ""));
+      if (problem) return showFormError(new ApiError(400, problem));
+      go("/setup/instance");
+    });
     return;
   }
 
@@ -3739,28 +3760,58 @@ function showSetupStep(step: 1 | 2 | 3): void {
     showSetupStep(3);
   });
 
-  root?.querySelector<HTMLFormElement>("form.setup-instance")?.addEventListener(
-    "submit",
-    async (event) => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget as HTMLFormElement);
-      try {
-        await api.post("/api/instance", {
-          name: String(data.get("name") ?? ""),
-          logo: draft.logo,
-          accent: "",
-        });
-        // Read again, the way every other screen that writes this does. It is
-        // held for the life of the page, so without this the bar and the front
-        // page went on saying LastHelp for the whole session after somebody had
-        // just named their installation — a setting that did not take.
-        instanceLoaded = false;
-        go("/setup/done");
-      } catch (err) {
-        showFormError(err);
-      }
-    },
+  const form = root?.querySelector<HTMLFormElement>("form.setup-instance");
+  form?.addEventListener("input", () => {
+    draft.instance = String(new FormData(form).get("name") ?? "");
+  });
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    draft.instance = String(new FormData(form).get("name") ?? "");
+    go("/setup/review");
+  });
+}
+
+/**
+ * The summary, and the one place the account is made: nothing exists before
+ * "Create" is pressed. A reload has lost what was typed, so it starts over.
+ */
+function showSetupReview(): void {
+  if (!draft.username || !draft.password) return go("/setup/account");
+  show(
+    views.setupReview(text, {
+      username: draft.username,
+      instance: draft.instance,
+      language: availableLocales.find((l) => l.code === i18n.current)?.name ?? i18n.current,
+      theme: currentTheme(),
+      picture: draft.picture,
+      logo: draft.logo,
+    }),
   );
+  const form = root?.querySelector<HTMLFormElement>("form.setup-review");
+  // Once the account exists, pressing again only finishes what is left.
+  let claimed = false;
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (button) button.disabled = true;
+    try {
+      if (!claimed) {
+        await api.post("/api/setup", { username: draft.username, password: draft.password });
+        claimed = true;
+      }
+      if (draft.picture) await api.post("/api/me/avatar", { avatar: draft.picture }).catch(() => undefined);
+      await api.post("/api/instance", { name: draft.instance, logo: draft.logo, accent: "" });
+      me = await api.get<Me>("/api/me");
+      draft.password = "";
+      // Read again: it is held for the life of the page, and would go on
+      // saying LastHelp after somebody had just named their installation.
+      instanceLoaded = false;
+      go("/setup/done");
+    } catch (err) {
+      showFormError(err);
+      if (button) button.disabled = false;
+    }
+  });
 }
 
 function showSetupDone(): void {
@@ -3845,7 +3896,7 @@ async function showSignIn(): Promise<void> {
   // A fresh instance is claimed through the wizard, which starts by asking
   // which language to say the rest of it in.
   if (status.needs_setup) return go("/setup");
-  show(views.signInForm(text, { name: instanceName, logo: instanceLogo }));
+  show(views.signInForm(text, { name: instanceName, logo: instanceLogo }, status.passkeys));
 
   const form = root?.querySelector<HTMLFormElement>("form.auth");
   const errorLine = root?.querySelector<HTMLParagraphElement>(".form-error");
@@ -3861,6 +3912,7 @@ async function showSignIn(): Promise<void> {
     const payload = {
       username: String(data.get("username") ?? ""),
       password: String(data.get("password") ?? ""),
+      remember: data.get("remember") !== null,
     };
     try {
       // Not /api/setup: a fresh instance was sent to the wizard above, so that
@@ -3876,11 +3928,16 @@ async function showSignIn(): Promise<void> {
       go("/panel");
     } catch (err) {
       if (errorLine) {
-        errorLine.textContent = i18n.t(err instanceof ApiError ? err.key : "error.internal");
+        errorLine.textContent = entranceError(err);
         errorLine.hidden = false;
       }
     }
   });
+}
+
+/** Whether "Remember me" is ticked on the sign-in card. */
+function rememberMe(): boolean {
+  return root?.querySelector<HTMLInputElement>("#auth-remember")?.checked ?? false;
 }
 
 /** The passkey request the username field's suggestions are waiting on, so the key can take over from it. */
@@ -3895,12 +3952,13 @@ let passkeyWaiting: AbortController | null = null;
 function offerPasskeys(errorLine: HTMLParagraphElement | null): void {
   const field = root?.querySelector<HTMLInputElement>("#auth-username");
   const key = root?.querySelector<HTMLButtonElement>("[data-passkey-signin]");
-  if (!field || !key || !passkeysSupported(window)) return;
-  key.hidden = false;
+  const row = root?.querySelector<HTMLElement>("[data-passkey-row]");
+  if (!field || !key || !row || !passkeysSupported(window)) return;
+  row.hidden = false;
 
   const fail = (err: unknown) => {
-    const message = i18n.t(err instanceof ApiError ? err.key : "error.passkey_refused");
-    if (err instanceof ApiError && err.key === "error.passkey_unavailable") key.hidden = true;
+    const message = err instanceof ApiError ? entranceError(err) : i18n.t("error.passkey_refused");
+    if (err instanceof ApiError && err.key === "error.passkey_unavailable") row.hidden = true;
     if (errorLine) {
       errorLine.textContent = message;
       errorLine.hidden = false;
@@ -3940,13 +3998,13 @@ async function passkeySignIn(how: "button" | "conditional"): Promise<void> {
   const res = credential.response as AuthenticatorAssertionResponse;
   await api.post(
     "/api/session/passkey/finish",
-    assertionToFinishBody({
+    { remember: rememberMe(), ...assertionToFinishBody({
       rawId: credential.rawId,
       clientDataJSON: res.clientDataJSON,
       authenticatorData: res.authenticatorData,
       signature: res.signature,
       userHandle: res.userHandle,
-    }),
+    }) },
   );
   passkeyWaiting = null;
   me = await api.get<Me>("/api/me");
@@ -3987,12 +4045,20 @@ function askSecondStep(challenge: string): void {
     passwordForm.querySelector<HTMLInputElement>("#auth-password")?.focus();
   };
 
+  // The same card, the same size: nothing jumps between the two steps.
+  const card = form.querySelector<HTMLElement>(".wizard-card");
+  const height = passwordForm.querySelector<HTMLElement>(".wizard-card")?.offsetHeight;
+  if (card && height) card.style.minBlockSize = `${height}px`;
   passwordForm.hidden = true;
   form.hidden = false;
   input.value = "";
   if (errorLine) errorLine.hidden = true;
   words();
   input.focus();
+  // A code pasted whole goes on by itself.
+  input.onpaste = () => setTimeout(() => {
+    if (!recovery && /^[0-9]{6}$/.test(normalizeCode(input.value))) form.requestSubmit();
+  });
 
   // Fresh listeners each time: the form is drawn anew with the sign-in page, and
   // a second password step must not stack a second submit on the same one.
@@ -4001,14 +4067,14 @@ function askSecondStep(challenge: string): void {
     const code = normalizeCode(input.value);
     if (!code) return;
     try {
-      await api.post("/api/session/second-step", { challenge, code });
+      await api.post("/api/session/second-step", { challenge, code, remember: rememberMe() });
       me = await api.get<Me>("/api/me");
       go("/panel");
     } catch (err) {
       const key = err instanceof ApiError ? err.key : "error.internal";
       if (key === "error.sign_in_expired") return back(key);
       if (errorLine) {
-        errorLine.textContent = i18n.t(key);
+        errorLine.textContent = entranceError(err);
         errorLine.hidden = false;
       }
       // A six-digit code that missed is typed again; a recovery code stays for the fix.

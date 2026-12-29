@@ -213,7 +213,7 @@ async function main() {
 
   check(
     "a fresh instance opens on the wizard, asking language first",
-    firstStep.path === "/setup" && firstStep.prefs === true && firstStep.dots === 3 && firstStep.theme === true,
+    firstStep.path === "/setup" && firstStep.prefs === true && firstStep.dots === 4 && firstStep.theme === true,
     `${firstStep.path}, ${firstStep.dots} steps, on "${firstStep.current}"`,
   );
 
@@ -326,7 +326,19 @@ async function main() {
     f.querySelector('[name=name]').value = "CodigoSH";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
   `);
-  await sleep(1100);
+  await sleep(700);
+  // Nothing exists yet: the summary shows what will be made, and makes it.
+  const review = await evaluate(`
+    const status = await fetch("/api/status").then(r => r.json());
+    return { path: location.pathname, needsSetup: status.needs_setup,
+             says: document.querySelector(".setup-summary")?.textContent ?? "" };`);
+  check(
+    "the account is not made before the summary, which says what will be",
+    review.path === "/setup/review" && review.needsSetup === true && review.says.includes("alex") && review.says.includes("CodigoSH"),
+    JSON.stringify(review),
+  );
+  await evaluate(`document.querySelector("form.setup-review").requestSubmit();`);
+  await sleep(1500);
   const ending = await evaluate(`
     // The pieces of the last card, and the room between each and the next:
     // they were loose on the page, touching.

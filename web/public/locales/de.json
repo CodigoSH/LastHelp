@@ -1281,5 +1281,15 @@
   "update.stillOn": "Weiterhin auf {version}, läuft normal",
   "error.update_running": "Ein Update wird bereits installiert.",
   "error.update_disk_full": "Nicht genügend Speicherplatz für das Update. Schaffe Platz und versuche es erneut.",
-  "error.update_download": "Der Download wurde nicht abgeschlossen. Nichts wurde geändert; versuche es erneut."
+  "error.update_download": "Der Download wurde nicht abgeschlossen. Nichts wurde geändert; versuche es erneut.",
+  "auth.remember": "Angemeldet bleiben",
+  "auth.orWith": "Oder anmelden mit",
+  "auth.passkey": "Passkey",
+  "auth.forgot": "Passwort vergessen?",
+  "auth.forgotUsers": "Der Administrator kann unter Benutzer ein neues festlegen.",
+  "auth.forgotServer": "Für das Administratorkonto auf dem Server ausführen:",
+  "error.too_many_wait": "Zu viele Versuche. Verbleibende Zeit: {time}.",
+  "setup.stepReview": "Übersicht",
+  "setup.reviewTitle": "Vor dem Anlegen prüfen",
+  "setup.goToPanel": "Zum Panel"
 }

@@ -14,6 +14,8 @@ export class ApiError extends Error {
      *  language the reader chose, and a message composed there would be the one
      *  string on the screen that stayed English. */
     readonly key: string,
+    /** Seconds until it is worth asking again, when the server says. */
+    readonly retryAfter = 0,
   ) {
     super(key);
   }
@@ -133,7 +135,7 @@ async function request<T>(method: string, path: string, body?: unknown, extra?: 
     const key = typeof payload.error === "string" ? payload.error : "error.internal";
     // Another tab signed in as somebody else: draw the page again for them.
     if (key === "error.other_account") window.location.reload();
-    throw new ApiError(res.status, key);
+    throw new ApiError(res.status, key, Number(res.headers.get("Retry-After")) || 0);
   }
   return payload as T;
 }
@@ -190,6 +192,8 @@ export const api = {
 
 export interface Status {
   needs_setup: boolean;
+  /** Whether any account has a passkey to offer at the entrance. */
+  passkeys?: boolean;
 }
 
 export interface Me {

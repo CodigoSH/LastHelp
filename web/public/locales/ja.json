@@ -1281,5 +1281,15 @@
   "update.stillOn": "引き続き {version} で動作しています",
   "error.update_running": "更新はすでにインストール中です。",
   "error.update_disk_full": "更新に必要なディスクの空き容量がありません。空き容量を確保してからもう一度お試しください。",
-  "error.update_download": "ダウンロードが完了しませんでした。何も変更されていません。もう一度お試しください。"
+  "error.update_download": "ダウンロードが完了しませんでした。何も変更されていません。もう一度お試しください。",
+  "auth.remember": "ログイン状態を保持",
+  "auth.orWith": "または次の方法でログイン",
+  "auth.passkey": "パスキー",
+  "auth.forgot": "パスワードをお忘れですか？",
+  "auth.forgotUsers": "管理者は「ユーザー」から新しいパスワードを設定できます。",
+  "auth.forgotServer": "管理者アカウントの場合は、サーバーで次を実行してください:",
+  "error.too_many_wait": "試行回数が多すぎます。残り時間: {time}。",
+  "setup.stepReview": "確認",
+  "setup.reviewTitle": "作成する前に確認",
+  "setup.goToPanel": "パネルへ移動"
 }

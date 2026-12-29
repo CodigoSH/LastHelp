@@ -1281,5 +1281,15 @@
   "update.stillOn": "仍在使用 {version}，运行正常",
   "error.update_running": "正在安装更新。",
   "error.update_disk_full": "磁盘空间不足，无法更新。请释放空间后重试。",
-  "error.update_download": "下载未完成。未做任何更改，请重试。"
+  "error.update_download": "下载未完成。未做任何更改，请重试。",
+  "auth.remember": "记住我",
+  "auth.orWith": "或使用以下方式登录",
+  "auth.passkey": "通行密钥",
+  "auth.forgot": "忘记密码？",
+  "auth.forgotUsers": "管理员可以在“用户”中设置新密码。",
+  "auth.forgotServer": "管理员账户请在服务器上运行：",
+  "error.too_many_wait": "尝试次数过多。剩余时间：{time}。",
+  "setup.stepReview": "摘要",
+  "setup.reviewTitle": "创建前请确认",
+  "setup.goToPanel": "前往面板"
 }

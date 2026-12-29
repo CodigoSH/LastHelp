@@ -1281,5 +1281,15 @@
   "update.stillOn": "Masih di {version}, tetap berjalan",
   "error.update_running": "Pembaruan sedang dipasang.",
   "error.update_disk_full": "Ruang disk tidak cukup untuk memperbarui. Kosongkan ruang lalu coba lagi.",
-  "error.update_download": "Unduhan tidak selesai. Tidak ada yang berubah; coba lagi."
+  "error.update_download": "Unduhan tidak selesai. Tidak ada yang berubah; coba lagi.",
+  "auth.remember": "Ingat saya",
+  "auth.orWith": "Atau masuk dengan",
+  "auth.passkey": "Passkey",
+  "auth.forgot": "Lupa kata sandi?",
+  "auth.forgotUsers": "Administrator dapat menetapkan yang baru dari Pengguna.",
+  "auth.forgotServer": "Untuk akun administrator, jalankan ini di server:",
+  "error.too_many_wait": "Terlalu banyak percobaan. Sisa waktu: {time}.",
+  "setup.stepReview": "Ringkasan",
+  "setup.reviewTitle": "Periksa sebelum membuat",
+  "setup.goToPanel": "Buka panel"
 }

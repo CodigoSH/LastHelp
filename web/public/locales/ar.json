@@ -1281,5 +1281,15 @@
   "update.stillOn": "ما زال الإصدار {version} يعمل",
   "error.update_running": "يجري تثبيت تحديث بالفعل.",
   "error.update_disk_full": "لا توجد مساحة كافية على القرص للتحديث. حرّر بعض المساحة وحاول مرة أخرى.",
-  "error.update_download": "لم يكتمل التنزيل. لم يتغير شيء؛ حاول مرة أخرى."
+  "error.update_download": "لم يكتمل التنزيل. لم يتغير شيء؛ حاول مرة أخرى.",
+  "auth.remember": "تذكّرني",
+  "auth.orWith": "أو سجّل الدخول بواسطة",
+  "auth.passkey": "مفتاح المرور",
+  "auth.forgot": "هل نسيت كلمة المرور؟",
+  "auth.forgotUsers": "يمكن للمسؤول تعيين كلمة جديدة من صفحة المستخدمين.",
+  "auth.forgotServer": "لحساب المسؤول، نفّذ هذا على الخادم:",
+  "error.too_many_wait": "محاولات كثيرة جدًا. الوقت المتبقي: {time}.",
+  "setup.stepReview": "الملخّص",
+  "setup.reviewTitle": "راجِع قبل الإنشاء",
+  "setup.goToPanel": "الذهاب إلى اللوحة"
 }

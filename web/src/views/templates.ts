@@ -1385,18 +1385,19 @@ export function itemView(
  * width under it. The eye on the password comes from the service that puts one
  * on every password field in the product.
  */
-export function signInForm(text: Text, instance?: { name?: string; logo?: string }): string {
+export function signInForm(text: Text, instance?: { name?: string; logo?: string }, passkeys = false): string {
   // One card holding all of it — mark, where you are, the fields, the way in —
   // which is what the setup does and what the reference's own entrance does.
   // The mark and the name used to float above the card with the button hanging
   // below it: three groups on two consecutive screens answering the same
   // question two different ways.
+  const mark = `<img class="wizard-mark" src="${escapeAttr(
+    instance?.logo && instance.logo.trim() !== "" ? instance.logo : "/logo.svg",
+  )}" alt="" width="64" height="64" />`;
   return `<section class="signin">
     <form class="auth">
       <div class="wizard-card">
-        <img class="wizard-mark" src="${escapeAttr(
-          instance?.logo && instance.logo.trim() !== "" ? instance.logo : "/logo.svg",
-        )}" alt="" width="64" height="64" />
+        ${mark}
         <header class="signin-head">
           <h1>${escapeHTML(instance?.name || text.t("app.name"))}</h1>
         </header>
@@ -1404,18 +1405,34 @@ export function signInForm(text: Text, instance?: { name?: string; logo?: string
           ${field({ id: "auth-username", name: "username", label: text.t("auth.username"), required: true, autocomplete: "username" }, text)}
           ${field({ id: "auth-password", name: "password", label: text.t("auth.password"), type: "password", required: true, autocomplete: "current-password" }, text)}
         </div>
+        <label class="signin-remember" for="auth-remember">
+          <input type="checkbox" id="auth-remember" name="remember" class="tick" checked />
+          <span>${escapeHTML(text.t("auth.remember"))}</span>
+        </label>
         <p class="form-error" role="alert" hidden></p>
         <div class="wizard-actions">
-          <div class="signin-row">
-            <button class="button primary signin-go" type="submit">${escapeHTML(text.t("nav.signIn"))}</button>
-            <!-- A passkey, beside the way in and quieter than it: shown only where one can work. -->
-            <button class="button passkey-go" type="button" data-passkey-signin hidden
-              aria-label="${escapeAttr(text.t("passkey.signIn"))}" title="${escapeAttr(text.t("passkey.signIn"))}">${icons.key(18)}</button>
-          </div>
+          <button class="button primary signin-go" type="submit">${escapeHTML(text.t("nav.signIn"))}</button>
         </div>
+        ${
+          // Only when some account has one, and shown only where one can work.
+          passkeys
+            ? `<div class="signin-other" data-passkey-row hidden>
+          <p class="signin-or">${escapeHTML(text.t("auth.orWith"))}</p>
+          <button class="button with-icon signin-go" type="button" data-passkey-signin>${icons.key(18)}<span>${escapeHTML(
+            text.t("auth.passkey"),
+          )}</span></button>
+        </div>`
+            : ""
+        }
+        <details class="signin-forgot">
+          <summary>${escapeHTML(text.t("auth.forgot"))}</summary>
+          <p>${escapeHTML(text.t("auth.forgotUsers"))}</p>
+          <p>${escapeHTML(text.t("auth.forgotServer"))}</p>
+          <p><code dir="ltr">lasthelp password reset &lt;username&gt;</code></p>
+        </details>
       </div>
     </form>
-    ${secondStepForm(text)}
+    ${secondStepForm(text, mark)}
   </section>`;
 }
 
@@ -1424,9 +1441,10 @@ export function signInForm(text: Text, instance?: { name?: string; logo?: string
  * card, the code from the app — or, one press away, a recovery code — and the
  * way back to the password. Hidden until the password asks for it.
  */
-export function secondStepForm(text: Text): string {
+export function secondStepForm(text: Text, mark = ""): string {
   return `<form class="auth-code" hidden>
       <div class="wizard-card">
+        ${mark}
         <header class="signin-head">
           <h1>${escapeHTML(text.t("twoStep.title"))}</h1>
           <p class="lead" data-code-hint>${escapeHTML(text.t("twoStep.enterCode"))}</p>
@@ -1555,7 +1573,7 @@ function pictureField(text: Text, picture = ""): string {
   );
 }
 
-function accountFields(text: Text, picture = ""): string {
+function accountFields(text: Text, picture = "", typed: { username?: string; password?: string } = {}): string {
   return (
     // The picture first, because it is the one optional thing here and putting
     // it after two required fields makes it look like a third.
@@ -1566,6 +1584,7 @@ function accountFields(text: Text, picture = ""): string {
       label: text.t("auth.username"),
       required: true,
       autocomplete: "username",
+      value: typed.username,
     }, text) +
     field({
       id: "password",
@@ -1575,6 +1594,7 @@ function accountFields(text: Text, picture = ""): string {
       required: true,
       autocomplete: "new-password",
       hint: text.t("auth.passwordHelp"),
+      value: typed.password,
     }, text) +
     // Confirm password, spelled the way every application spells it. A second
     // box is what stops the first install being locked out by a typo nobody
@@ -1584,6 +1604,7 @@ function accountFields(text: Text, picture = ""): string {
       name: "password_again",
       label: text.t("auth.passwordAgain"),
       type: "password",
+      value: typed.password,
       required: true,
       autocomplete: "new-password",
     }, text)
@@ -1886,17 +1907,16 @@ export function setupWizard(
     theme: string;
     picture?: string;
     logo?: string;
+    username?: string;
+    password?: string;
+    instance?: string;
   } = {
     languages: [],
     language: "en",
     theme: "system",
   },
 ): string {
-  const names = [
-    text.t("setup.stepLanguage"),
-    text.t("setup.stepAccount"),
-    text.t("setup.stepInstance"),
-  ];
+  const names = setupSteps(text);
 
   if (step === 1) {
     return wizard(
@@ -1923,7 +1943,7 @@ export function setupWizard(
         names,
         mark: prefs.logo || "/logo.svg",
         title: text.t("auth.setupTitle"),
-          body: accountFields(text, prefs.picture ?? ""),
+        body: accountFields(text, prefs.picture ?? "", prefs),
         submit: text.t("wizard.continue"),
         back: { href: "/setup", label: text.t("wizard.back") },
         formClass: "setup-account",
@@ -1955,12 +1975,46 @@ export function setupWizard(
             name: "name",
             label: text.t("setup.instanceName"),
             hint: text.t("setup.instanceNameHelp"),
+            value: prefs.instance,
           },
           text,
         ),
-      submit: text.t("wizard.finish"),
+      submit: text.t("wizard.continue"),
       back: { href: "/setup/account", label: text.t("wizard.back") },
       formClass: "setup-instance",
+    },
+    text,
+  );
+}
+
+function setupSteps(text: Text): string[] {
+  return [text.t("setup.stepLanguage"), text.t("setup.stepAccount"), text.t("setup.stepInstance"), text.t("setup.stepReview")];
+}
+
+/** What the first run is about to make, read before it is made. */
+export function setupReview(
+  text: Text,
+  chosen: { username: string; instance: string; language: string; theme: string; picture: string; logo: string },
+): string {
+  const theme = chosen.theme === "light" ? "shell.themeLight" : chosen.theme === "dark" ? "shell.themeDark" : "shell.themeSystem";
+  const image = (src: string) => (src ? `<img class="setup-thumb" src="${escapeAttr(src)}" alt="" width="24" height="24" />` : "");
+  const row = (label: string, value: string, picture = "") =>
+    `<div><dt>${escapeHTML(text.t(label))}</dt><dd>${picture}<bdi>${escapeHTML(value)}</bdi></dd></div>`;
+  return wizard(
+    {
+      step: 4,
+      names: setupSteps(text),
+      mark: chosen.logo || "/logo.svg",
+      title: text.t("setup.reviewTitle"),
+      body: `<dl class="setup-summary">
+        ${row("shell.language", chosen.language)}
+        ${row("shell.theme", text.t(theme))}
+        ${row("auth.username", chosen.username, image(chosen.picture))}
+        ${row("setup.instanceName", chosen.instance || text.t("app.name"), image(chosen.logo))}
+      </dl>`,
+      submit: text.t("auth.create"),
+      back: { href: "/setup/instance", label: text.t("wizard.back") },
+      formClass: "setup-review",
     },
     text,
   );
@@ -2056,6 +2110,7 @@ export function setupDone(text: Text, logo?: string): string {
         <p class="wizard-next">${escapeHTML(text.t("setup.doneNext"))}</p>
         <div class="wizard-actions">
           <a class="button primary" href="/panel/new">${escapeHTML(text.t("panel.newOrganization"))}</a>
+          <a class="button ghost" href="/panel">${escapeHTML(text.t("setup.goToPanel"))}</a>
         </div>
       </div>
     </div>

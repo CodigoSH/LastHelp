@@ -1281,5 +1281,15 @@
   "update.stillOn": "اب بھی {version} چل رہا ہے",
   "error.update_running": "ایک اپ ڈیٹ پہلے ہی انسٹال ہو رہی ہے۔",
   "error.update_disk_full": "اپ ڈیٹ کے لیے ڈسک میں کافی جگہ نہیں۔ کچھ جگہ خالی کرکے دوبارہ کوشش کریں۔",
-  "error.update_download": "ڈاؤن لوڈ مکمل نہیں ہوا۔ کچھ نہیں بدلا؛ دوبارہ کوشش کریں۔"
+  "error.update_download": "ڈاؤن لوڈ مکمل نہیں ہوا۔ کچھ نہیں بدلا؛ دوبارہ کوشش کریں۔",
+  "auth.remember": "مجھے یاد رکھیں",
+  "auth.orWith": "یا اس سے سائن اِن کریں",
+  "auth.passkey": "پاس کی",
+  "auth.forgot": "پاس ورڈ بھول گئے؟",
+  "auth.forgotUsers": "منتظم صارفین کے صفحے سے نیا پاس ورڈ رکھ سکتا ہے۔",
+  "auth.forgotServer": "منتظم کے اکاؤنٹ کے لیے سرور پر یہ چلائیں:",
+  "error.too_many_wait": "بہت زیادہ کوششیں۔ باقی وقت: {time}۔",
+  "setup.stepReview": "خلاصہ",
+  "setup.reviewTitle": "بنانے سے پہلے جانچ لیں",
+  "setup.goToPanel": "پینل پر جائیں"
 }

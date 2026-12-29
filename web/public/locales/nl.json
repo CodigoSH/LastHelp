@@ -1281,5 +1281,15 @@
   "update.stillOn": "Nog steeds op {version}, en actief",
   "error.update_running": "Er wordt al een update geïnstalleerd.",
   "error.update_disk_full": "Niet genoeg schijfruimte om bij te werken. Maak ruimte vrij en probeer het opnieuw.",
-  "error.update_download": "De download is niet voltooid. Er is niets gewijzigd; probeer het opnieuw."
+  "error.update_download": "De download is niet voltooid. Er is niets gewijzigd; probeer het opnieuw.",
+  "auth.remember": "Onthoud mij",
+  "auth.orWith": "Of meld aan met",
+  "auth.passkey": "Passkey",
+  "auth.forgot": "Wachtwoord vergeten?",
+  "auth.forgotUsers": "De beheerder kan onder Gebruikers een nieuw wachtwoord instellen.",
+  "auth.forgotServer": "Voor het beheerdersaccount voer je dit uit op de server:",
+  "error.too_many_wait": "Te veel pogingen. Resterende tijd: {time}.",
+  "setup.stepReview": "Overzicht",
+  "setup.reviewTitle": "Controleer voordat je aanmaakt",
+  "setup.goToPanel": "Naar het paneel"
 }

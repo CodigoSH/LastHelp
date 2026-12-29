@@ -1281,5 +1281,15 @@
   "update.stillOn": "{version} hâlâ yüklü ve çalışıyor",
   "error.update_running": "Bir güncelleme zaten yükleniyor.",
   "error.update_disk_full": "Güncelleme için yeterli disk alanı yok. Yer açıp yeniden deneyin.",
-  "error.update_download": "İndirme tamamlanmadı. Hiçbir şey değişmedi; yeniden deneyin."
+  "error.update_download": "İndirme tamamlanmadı. Hiçbir şey değişmedi; yeniden deneyin.",
+  "auth.remember": "Beni hatırla",
+  "auth.orWith": "Ya da şununla giriş yap",
+  "auth.passkey": "Geçiş anahtarı",
+  "auth.forgot": "Parolanızı mı unuttunuz?",
+  "auth.forgotUsers": "Yönetici, Kullanıcılar bölümünden yenisini belirleyebilir.",
+  "auth.forgotServer": "Yönetici hesabı için sunucuda şunu çalıştırın:",
+  "error.too_many_wait": "Çok fazla deneme. Kalan süre: {time}.",
+  "setup.stepReview": "Özet",
+  "setup.reviewTitle": "Oluşturmadan önce kontrol edin",
+  "setup.goToPanel": "Panele git"
 }

@@ -1281,5 +1281,15 @@
   "update.stillOn": "Ancora alla {version}, in funzione",
   "error.update_running": "Un aggiornamento è già in fase di installazione.",
   "error.update_disk_full": "Spazio su disco insufficiente per l’aggiornamento. Libera spazio e riprova.",
-  "error.update_download": "Il download non è terminato. Non è cambiato nulla; riprova."
+  "error.update_download": "Il download non è terminato. Non è cambiato nulla; riprova.",
+  "auth.remember": "Ricordami",
+  "auth.orWith": "Oppure accedi con",
+  "auth.passkey": "Passkey",
+  "auth.forgot": "Password dimenticata?",
+  "auth.forgotUsers": "L’amministratore può impostarne una nuova da Utenti.",
+  "auth.forgotServer": "Per l’account amministratore, esegui questo sul server:",
+  "error.too_many_wait": "Troppi tentativi. Tempo rimanente: {time}.",
+  "setup.stepReview": "Riepilogo",
+  "setup.reviewTitle": "Controlla prima di creare",
+  "setup.goToPanel": "Vai al pannello"
 }

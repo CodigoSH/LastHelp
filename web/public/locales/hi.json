@@ -1281,5 +1281,15 @@
   "update.stillOn": "अब भी {version} पर, और चल रहा है",
   "error.update_running": "एक अपडेट पहले से इंस्टॉल हो रहा है।",
   "error.update_disk_full": "अपडेट के लिए डिस्क में पर्याप्त जगह नहीं है। कुछ जगह खाली करके फिर कोशिश करें।",
-  "error.update_download": "डाउनलोड पूरा नहीं हुआ। कुछ भी नहीं बदला; फिर कोशिश करें।"
+  "error.update_download": "डाउनलोड पूरा नहीं हुआ। कुछ भी नहीं बदला; फिर कोशिश करें।",
+  "auth.remember": "मुझे याद रखें",
+  "auth.orWith": "या इससे साइन इन करें",
+  "auth.passkey": "पासकी",
+  "auth.forgot": "पासवर्ड भूल गए?",
+  "auth.forgotUsers": "व्यवस्थापक उपयोगकर्ता पेज से नया पासवर्ड तय कर सकता है।",
+  "auth.forgotServer": "व्यवस्थापक खाते के लिए सर्वर पर यह चलाएँ:",
+  "error.too_many_wait": "बहुत अधिक प्रयास। शेष समय: {time}।",
+  "setup.stepReview": "सारांश",
+  "setup.reviewTitle": "बनाने से पहले जाँचें",
+  "setup.goToPanel": "पैनल पर जाएँ"
 }

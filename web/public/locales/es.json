@@ -1281,5 +1281,15 @@
   "update.stillOn": "Sigues en la {version}, funcionando",
   "error.update_running": "Ya se está instalando una actualización.",
   "error.update_disk_full": "No hay espacio en disco para actualizar. Libera espacio e inténtalo de nuevo.",
-  "error.update_download": "La descarga no terminó. No se ha cambiado nada; inténtalo de nuevo."
+  "error.update_download": "La descarga no terminó. No se ha cambiado nada; inténtalo de nuevo.",
+  "auth.remember": "Recordarme",
+  "auth.orWith": "O entra con",
+  "auth.passkey": "Passkey",
+  "auth.forgot": "¿Has olvidado la contraseña?",
+  "auth.forgotUsers": "El administrador puede poner una nueva desde Usuarios.",
+  "auth.forgotServer": "Para la cuenta de administrador, ejecuta esto en el servidor:",
+  "error.too_many_wait": "Demasiados intentos. Tiempo restante: {time}.",
+  "setup.stepReview": "Resumen",
+  "setup.reviewTitle": "Revisa antes de crear",
+  "setup.goToPanel": "Ir al panel"
 }

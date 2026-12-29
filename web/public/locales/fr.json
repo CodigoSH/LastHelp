@@ -1281,5 +1281,15 @@
   "update.stillOn": "Toujours en {version}, en fonctionnement",
   "error.update_running": "Une mise à jour est déjà en cours d’installation.",
   "error.update_disk_full": "Espace disque insuffisant pour la mise à jour. Libérez de la place et réessayez.",
-  "error.update_download": "Le téléchargement n’a pas abouti. Rien n’a été modifié ; réessayez."
+  "error.update_download": "Le téléchargement n’a pas abouti. Rien n’a été modifié ; réessayez.",
+  "auth.remember": "Se souvenir de moi",
+  "auth.orWith": "Ou se connecter avec",
+  "auth.passkey": "Clé d’accès",
+  "auth.forgot": "Mot de passe oublié ?",
+  "auth.forgotUsers": "L’administrateur peut en définir un nouveau depuis Utilisateurs.",
+  "auth.forgotServer": "Pour le compte administrateur, exécutez ceci sur le serveur :",
+  "error.too_many_wait": "Trop de tentatives. Temps restant : {time}.",
+  "setup.stepReview": "Résumé",
+  "setup.reviewTitle": "Vérifiez avant de créer",
+  "setup.goToPanel": "Aller au panneau"
 }

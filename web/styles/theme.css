@@ -7801,17 +7801,6 @@ a.ov-row:hover { background: var(--surface-dim); }
 }
 /* The way in and, beside it, a passkey: a square key as tall as the button, outlined rather than
    filled, so it reads as the second way and not a rival to the first. */
-.signin-row { display: flex; gap: 8px; align-items: stretch; }
-.signin-row .signin-go { flex: 1; inline-size: auto; min-inline-size: 0; }
-.passkey-go {
-  flex: none;
-  inline-size: 2.75rem;
-  padding: 0;
-  justify-content: center;
-  color: var(--text-dim);
-}
-.passkey-go[hidden] { display: none; }
-.passkey-go:hover, .passkey-go:focus-visible { color: var(--accent-text); border-color: var(--accent-line); }
 .sessions-modal .ov-modal-body { gap: 0; }
 /* One grid for the head and every line, each line a subgrid of it, so a column is as wide as its widest
    cell from the head to the last line and the heads stand over what they name. */
@@ -10776,3 +10765,26 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 @media (prefers-reduced-motion: reduce) {
   .about-hero:has(.checking) .um-piece { animation: none; }
 }
+
+/* ------------------------------------------------- the entrance and the first run */
+
+.signin-remember { display: flex; align-items: center; gap: 0.55rem; justify-self: start; cursor: pointer; font-weight: 400; }
+.signin-other { display: grid; gap: 0.75rem; inline-size: 100%; }
+.signin-other[hidden] { display: none; }
+.signin-or { display: flex; align-items: center; gap: 0.75rem; margin: 0; font-size: 12px; color: var(--text-dim); }
+.signin-or::before, .signin-or::after { content: ""; flex: 1; border-block-start: 1px solid var(--border); }
+.signin-forgot { inline-size: 100%; font-size: 13px; color: var(--text-dim); text-align: center; }
+.signin-forgot summary { cursor: pointer; }
+.signin-forgot p { margin: 0.5rem 0 0; text-wrap: balance; }
+.signin-forgot code { overflow-wrap: anywhere; user-select: all; }
+
+.setup-summary { display: grid; margin: 0; inline-size: 100%; }
+.setup-summary > div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 0.6rem; }
+.setup-summary > div + div { border-block-start: 1px solid var(--border); }
+.setup-summary dt { color: var(--text-dim); }
+.setup-summary dd { display: flex; align-items: center; gap: 0.5rem; margin: 0; min-inline-size: 0; font-weight: 600; overflow-wrap: anywhere; }
+.setup-thumb { border-radius: var(--radius); object-fit: cover; }
+.signin .auth-code .wizard-card { align-content: center; justify-content: center; }
+.signin .auth-code .signin-head { gap: 0.5rem; }
+.signin .auth-code .signin-head h1 { font-size: 1.25rem; }
+.signin .auth-code .signin-head .lead { font-size: 13px; line-height: 1.5; }

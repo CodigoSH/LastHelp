@@ -1281,5 +1281,15 @@
   "update.stillOn": "여전히 {version}(으)로 실행 중",
   "error.update_running": "이미 업데이트를 설치하는 중입니다.",
   "error.update_disk_full": "업데이트할 디스크 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요.",
-  "error.update_download": "다운로드가 끝나지 않았습니다. 변경된 것은 없습니다. 다시 시도하세요."
+  "error.update_download": "다운로드가 끝나지 않았습니다. 변경된 것은 없습니다. 다시 시도하세요.",
+  "auth.remember": "로그인 상태 유지",
+  "auth.orWith": "또는 다음으로 로그인",
+  "auth.passkey": "패스키",
+  "auth.forgot": "비밀번호를 잊으셨나요?",
+  "auth.forgotUsers": "관리자가 사용자 메뉴에서 새 비밀번호를 설정할 수 있습니다.",
+  "auth.forgotServer": "관리자 계정은 서버에서 다음을 실행하세요:",
+  "error.too_many_wait": "시도 횟수가 너무 많습니다. 남은 시간: {time}.",
+  "setup.stepReview": "요약",
+  "setup.reviewTitle": "만들기 전에 확인하세요",
+  "setup.goToPanel": "패널로 이동"
 }

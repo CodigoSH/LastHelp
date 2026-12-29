@@ -1281,5 +1281,15 @@
   "update.stillOn": "Nadal działa wersja {version}",
   "error.update_running": "Aktualizacja jest już instalowana.",
   "error.update_disk_full": "Za mało miejsca na dysku, aby zaktualizować. Zwolnij miejsce i spróbuj ponownie.",
-  "error.update_download": "Pobieranie nie zostało ukończone. Nic nie zmieniono; spróbuj ponownie."
+  "error.update_download": "Pobieranie nie zostało ukończone. Nic nie zmieniono; spróbuj ponownie.",
+  "auth.remember": "Zapamiętaj mnie",
+  "auth.orWith": "Lub zaloguj się przez",
+  "auth.passkey": "Klucz dostępu",
+  "auth.forgot": "Nie pamiętasz hasła?",
+  "auth.forgotUsers": "Administrator może ustawić nowe w sekcji Użytkownicy.",
+  "auth.forgotServer": "Dla konta administratora uruchom to na serwerze:",
+  "error.too_many_wait": "Zbyt wiele prób. Pozostały czas: {time}.",
+  "setup.stepReview": "Podsumowanie",
+  "setup.reviewTitle": "Sprawdź przed utworzeniem",
+  "setup.goToPanel": "Przejdź do panelu"
 }
