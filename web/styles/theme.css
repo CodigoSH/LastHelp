@@ -9373,8 +9373,8 @@ button.project:first-child { border-width: 0; }
 .settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-block-start: 24px; }
 .settings-actions .button { min-inline-size: 160px; }
 
-/* Buttons. */
-.admin-main .button:not(.wizard .button) {
+/* Buttons. One look for them in the panel and in the report beside the list, which is the same report. */
+:is(.admin-main, .rev-detail) .button:not(.wizard .button) {
   block-size: var(--control-h);
   padding: 0 16px;
   border: 1px solid var(--border);
@@ -9387,7 +9387,7 @@ button.project:first-child { border-width: 0; }
   transform: none;
 }
 
-.admin-main .button:not(.wizard .button):hover {
+:is(.admin-main, .rev-detail) .button:not(.wizard .button):hover {
   border-color: var(--border-strong);
   background: var(--panel);
   color: var(--text-main);
@@ -9395,27 +9395,27 @@ button.project:first-child { border-width: 0; }
   transform: none;
 }
 
-.admin-main .button:not(.wizard .button):active { transform: translateY(1px); }
+:is(.admin-main, .rev-detail) .button:not(.wizard .button):active { transform: translateY(1px); }
 
-.admin-main .button.primary:not(.wizard .button) {
+:is(.admin-main, .rev-detail) .button.primary:not(.wizard .button) {
   border: 2px solid var(--accent);
   background: transparent;
   color: var(--accent-text);
 }
 
-.admin-main .button.primary:not(.wizard .button):hover {
+:is(.admin-main, .rev-detail) .button.primary:not(.wizard .button):hover {
   border-color: var(--accent);
   background: rgba(var(--accent-rgb), 0.1);
   color: var(--accent-text);
 }
 
-.admin-main .button.danger:not(.wizard .button):hover {
+:is(.admin-main, .rev-detail) .button.danger:not(.wizard .button):hover {
   background: rgba(var(--danger-rgb), 0.1);
   border-color: var(--danger-color);
   color: var(--danger-text);
 }
 
-.admin-main .button .icon { inline-size: 14px; block-size: 14px; }
+:is(.admin-main, .rev-detail) .button .icon { inline-size: 14px; block-size: 14px; }
 
 /* A dialog's buttons sit together at the end of its foot, each as wide as its word and no less than 120px. */
 .admin-main .modal-foot .button { flex: none; justify-content: center; }
