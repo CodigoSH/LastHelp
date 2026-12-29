@@ -53,7 +53,7 @@ will stay, in three steps:
    see it, and whether the team is told. A project must receive problems,
    ideas or both: the summary says so before the server refuses.
 
-The project's **Settings** card shows the same groups, open, so anything chosen
+The project's **Settings** page shows the same groups, open, so anything chosen
 here can be changed there.
 
 Both an organization and a project can carry an **icon**: a project's is shown
@@ -140,7 +140,7 @@ turns down are both *declined*.
 
 ## The project's own questions
 
-Under **Questions on the form**, in a project's settings, the team adds up to
+Under **Questions on the form**, on a project's page, the team adds up to
 **ten** questions of its own beside the title and the description: a line of
 text, a paragraph, a choice from a list or a date. Each is asked of problems, of
 ideas or of both, and each is required or not. They can be edited, moved and
@@ -163,9 +163,9 @@ public page, into the export, and into the forge issue under the description.
 | Project | **Collaborator** | Triage that project: moderate, edit, change status, reply, edit and delete comments and replies, create and link issues. **Never sees the token** |
 
 Accounts are created by the administrator, under **Users**. Who works where is
-given where the work is, in the **Team** card: on the organization's page,
+given where the work is, under **Team**: on the organization's page,
 **Add to team** opens a dialog to make somebody a lead or a collaborator on one
-of its projects, and the pencil on a member changes what they are; on a
+of its projects, and the pencil on a member changes what they are; under **Team** on a
 project's page, **Add collaborator** does the same for that project. The
 administrator and any lead of that organization can do both. Each member's role
 is shown beside their name.

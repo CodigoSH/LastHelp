@@ -53,7 +53,7 @@ to be typed again. The username and password are checked first and with the
 usual limits (see [Passwords and locked accounts](passwords.md)).
 
 **A lost phone.** Whoever kept a recovery code signs in with it. Otherwise the
-administrator removes the second step from **Users**: the pencil on the account,
+administrator removes the second step from **Users**: open the account,
 then **Remove two-step sign-in**, and the person signs in with the password
 alone until they turn it on again. The list of users marks the accounts that
 have it with **2FA**. The administrator's own account is cleared from a terminal

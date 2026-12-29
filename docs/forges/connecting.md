@@ -30,7 +30,7 @@ not anybody wanted a second level.
 ## 2. Store it
 
 In the panel, open **Organizations** and then the organization. If it has a
-forge, its **Forge connection** section says whether it is connected, asks for
+forge, its **Forge connection** page says whether it is connected, asks for
 the token and a webhook secret, and gives the address to configure:
 
 ```

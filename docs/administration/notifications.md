@@ -26,7 +26,7 @@ or pick none. If the server has no channel when a project is made, the project h
 Projects that existed before are not moved.
 
 Choose it in the panel, on the project's page (**Organizations**, the
-organization, then the project): pick a channel, and it asks only for what
+organization, the project, then **Notifications**): pick a channel, and it asks only for what
 that channel needs. The address and the recipient are shown again once saved,
 so you can check them. A saved token is shown as dots: it is there, and which one
 it is cannot be seen. Type a new token over the dots to replace it, or empty the
@@ -123,7 +123,7 @@ and `POST /api/push/test`.
 ### One channel for the whole server
 
 An administrator can set a channel once, under **Notifications** in the **Your account**
-group of the menu, in the card **The server's channel**, and projects that want it pick
+group of the menu, on the page **The server's channel**, and projects that want it pick
 **The server's channel** in their own list. For a project that already exists it is still
 opt-in: one that does not choose it is not touched, and one that does is told where its
 messages go. A project made after the channel was set starts on it, as described above.

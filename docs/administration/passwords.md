@@ -30,7 +30,7 @@ It signs in with the password alone until two-step sign-in is turned on again. F
 
 ## Seeing where you are signed in
 
-**Profile**, under **Your account**, says how many browsers the account is signed in on, and **View sessions** opens them in a window: one line for each, with the browser and the system (*Firefox · Linux*), the address it was last used from and when. A green dot marks one used in the last five minutes; yours is marked **This device**.
+**Profile**, under **Your account**, says on its **Active sessions** row how many browsers the account is signed in on. The row opens their page: one line for each, with the browser and the system (*Firefox · Linux*), the address it was last used from and when. A green dot marks one used in the last five minutes; yours is marked **This device**.
 
 A new password, set by the person or by the administrator, signs out the other
 sessions, and so does turning on two-step sign-in or disabling the account.
