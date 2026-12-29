@@ -85,7 +85,7 @@ export function openUpdateDialog(found: UpdateInfo): void {
     phase = "restarting";
     steps = { ...steps, restart: "running" };
     apply();
-    void waitForRestart(found.current);
+    void waitForRestart(found.current, true);
   }
 }
 
@@ -382,7 +382,7 @@ async function start(): Promise<void> {
  * to the binary being replaced; a changed version is the one signal that the
  * new build is serving.
  */
-async function waitForRestart(previous: string): Promise<void> {
+async function waitForRestart(previous: string, joined = false): Promise<void> {
   const deadline = Date.now() + RESTART_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, RESTART_POLL_INTERVAL_MS));
@@ -390,10 +390,18 @@ async function waitForRestart(previous: string): Promise<void> {
       const res = await fetch("/healthz", { cache: "no-store" });
       const version = ((await res.json()) as { version?: string }).version ?? "";
       if (res.ok && version && version !== previous) {
+        // Joined halfway, the version that came is the only name it has.
+        if (info && !info.latest) info = { ...info, latest: version };
         steps = { ...steps, restart: "ok" };
         phase = "done";
         apply();
         return;
+      }
+      // Joined halfway there are no events to tell of a failure: the server
+      // saying it is no longer updating, on the same version, is it.
+      if (joined && res.ok) {
+        const now = (await (await fetch("/api/update", { cache: "no-store" })).json()) as { updating?: boolean };
+        if (!now.updating) break;
       }
     } catch {
       // Refused while the process is being replaced: expected.
@@ -401,6 +409,6 @@ async function waitForRestart(previous: string): Promise<void> {
   }
   steps = { ...steps, restart: "error" };
   phase = "error";
-  errorKey = "update.restartTimeout";
+  errorKey = joined ? "error.update_failed" : "update.restartTimeout";
   apply();
 }

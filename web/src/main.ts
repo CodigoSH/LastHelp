@@ -357,6 +357,8 @@ function noteUpdate(status: views.UpdateStatus): void {
     updating: status.updating === true,
   };
   renderNav();
+  // One already under way, started before this page was loaded: it is waited for.
+  if (updateFound.updating) openUpdateDialog(updateFound);
   const info = root?.querySelector<HTMLAnchorElement>('.side-item[href="/panel/about"]');
   const badge = info?.querySelector(".side-update");
   if (updateFound.available && info && !badge) info.insertAdjacentHTML("beforeend", views.sideUpdateBadge(text));

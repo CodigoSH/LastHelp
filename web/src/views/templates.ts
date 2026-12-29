@@ -5594,6 +5594,10 @@ export function updateZone(status: UpdateStatus | "checking" | null, text: Text)
   if (status === null) {
     return `<p class="about-state warn" role="status">${icons.warning(16)}<span>${escapeHTML(text.t("error.update_unreachable"))}</span></p>${again}`;
   }
+  if (status.updating) {
+    return `<p class="about-state checking" role="status"><span class="about-spin" aria-hidden="true"></span>
+      <span>${escapeHTML(text.t("update.modalTitle"))}</span></p>`;
+  }
   if (status.available) {
     // The window it opens has the notes, and the way to do it from outside where
     // this process cannot.

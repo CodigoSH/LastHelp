@@ -187,6 +187,12 @@ describe("the update zone", () => {
     expect(zone).not.toContain("data-check");
   });
 
+  test("an update under way is said as one, not as a server that cannot be reached", () => {
+    const zone = updateZone({ current: "v1", updating: true }, text);
+    expect(zone).toContain("update.modalTitle");
+    expect(zone).not.toContain("error.update_unreachable");
+  });
+
   test("a check that could not be made offers to check again, unless that changes nothing", () => {
     expect(updateZone({ current: "v1", reason: "error.update_unreachable" }, text)).toContain("data-check");
     expect(updateZone({ current: "v1", reason: "error.update_offline" }, text)).not.toContain("data-check");
