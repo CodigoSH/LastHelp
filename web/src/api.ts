@@ -45,6 +45,19 @@ export function setPasswordAsker(asker: Asker): void {
   ask = asker;
 }
 
+/** The password typed during an action of several writes, forgotten when it ends. */
+let action: { password: string | null } | null = null;
+
+/** Runs one action made of several writes, asking for the password once for all of them. */
+export async function askingOnce<T>(run: () => Promise<T>): Promise<T> {
+  action = { password: null };
+  try {
+    return await run();
+  } finally {
+    action = null;
+  }
+}
+
 /**
  * Sends a request again with the password, as long as the server asks for one.
  * Closing the question ends it with the error that asked.
@@ -57,7 +70,8 @@ async function withPassword(
 ): Promise<Response> {
   const cancelled = () => new Response(JSON.stringify({ error: "error.password_required" }), { status: 403 });
   const headers = async (wrong: boolean) => {
-    const password = await ask(wrong);
+    const password = (!wrong && action?.password) || (await ask(wrong));
+    if (action) action.password = password;
     return password === null ? null : { "X-Password": encodeURIComponent(password) };
   };
   let typed = false;

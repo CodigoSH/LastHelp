@@ -6,7 +6,7 @@
  * entrance animations replay, a focused field loses focus, and a list that was
  * scrolled jumps back to the top. This house has measured that three times.
  */
-import { api, ApiError, setAccountSource, setPasswordAsker } from "./api";
+import { api, ApiError, setAccountSource, setPasswordAsker, askingOnce } from "./api";
 import { askConfirm, askPassword, askSpamWord } from "./confirm";
 import type {
   ItemDetail,
@@ -225,21 +225,32 @@ async function voteFromFront(button: HTMLButtonElement): Promise<void> {
 
 const moduleOf = (id: string) => landing.bands.flatMap((b) => b.cells.flat()).find((x) => x.id === id);
 
+/** The state each design has been asked for and not yet drawn: the last press is the one that counts. */
+const stateAsked: Record<string, string> = {};
+
 /** Leaves a design with one state of its list, or with all of it again. */
 async function showState(id: string, state: string): Promise<void> {
   const m = moduleOf(id);
-  if (!m || (landingStates[id] ?? "") === state) return;
+  if (!m || (stateAsked[id] ?? landingStates[id] ?? "") === state) return;
+  stateAsked[id] = state;
   const before = landingContent[id];
   landingWhole[id] ??= (before ?? []) as landingViews.LandingReport[];
   let rows = landingWhole[id];
   if (state) {
-    const answer = await api.get<SheetAnswer>(
-      sheetURL({ id, board: landingProject || undefined }, { state, limit: Math.max(landingWhole[id].length, m.rows ?? 0, 1) }),
-    );
+    let answer: SheetAnswer | null = null;
+    try {
+      answer = await api.get<SheetAnswer>(
+        sheetURL({ id, board: landingProject || undefined }, { state, limit: Math.max(landingWhole[id].length, m.rows ?? 0, 1) }),
+      );
+    } finally {
+      // Failed, or the page was read again meanwhile: the same button asks again.
+      if (stateAsked[id] === state && (!answer || landingContent[id] !== before)) delete stateAsked[id];
+    }
     // Another state was chosen, or the page left, while this one was on its way.
-    if (landingContent[id] !== before) return;
+    if (stateAsked[id] !== state || landingContent[id] !== before) return;
     rows = answer.items;
   }
+  delete stateAsked[id];
   landingContent[id] = rows;
   landingStates[id] = state;
   const at = root?.querySelector<HTMLElement>(`[data-module="${CSS.escape(id)}"]`);
@@ -1054,7 +1065,10 @@ function applyAccent(accent: string): void {
 }
 
 function openModal(id: string): void {
-  root?.querySelector<HTMLDialogElement>("#" + id)?.showModal();
+  const dialog = root?.querySelector<HTMLDialogElement>("#" + id);
+  // Not the reason it was refused last time.
+  dialog?.querySelectorAll<HTMLElement>(".form-error").forEach((line) => (line.hidden = true));
+  dialog?.showModal();
 }
 
 /**
@@ -1125,22 +1139,29 @@ function wireDialogs(): void {
 /**
  * Submit handling for a form, whether it is in a modal or on the page.
  *
- * A form inside <dialog method="dialog"> closes the dialog on submit, which is
- * why the work happens first and the close is left to the browser: closing by
- * hand as well means closing twice, and the second one throws.
+ * A form in a dialog is not left to the browser, which closes it on submit: it
+ * closes once the work is done, and stays open with the reason and what was
+ * typed when the server refuses.
  */
 function onSubmit(selector: string, handler: (data: FormData) => Promise<void>): void {
   root?.querySelector<HTMLFormElement>(selector)?.addEventListener("submit", async (event) => {
+    event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
+    // One at a time: the dialog is still there to be pressed again.
+    if (form.dataset.busy) return;
+    form.dataset.busy = "true";
     const data = new FormData(form);
     const dialog = form.closest("dialog");
-    if (!dialog) event.preventDefault();
+    const line = form.querySelector<HTMLParagraphElement>(".form-error");
+    if (line) line.hidden = true;
     try {
       await handler(data);
+      if (dialog?.open) dialog.close();
     } catch (err) {
-      // The dialog has already closed itself by the time this runs, so the
-      // message goes where the screen can show it.
-      showFormError(err);
+      // Leaving the question for the password is not something that went wrong.
+      if (!(err instanceof ApiError && err.key === "error.password_required")) showFormError(err, form);
+    } finally {
+      delete form.dataset.busy;
     }
   });
 }
@@ -2053,6 +2074,31 @@ async function showOrganizations(): Promise<void> {
   drawLanding();
 }
 
+const searchBox = () => root?.querySelector<HTMLInputElement>("[data-ll-search]");
+
+/** Says whether the reader has gone somewhere else since a list was opened: what arrives after that is not drawn. */
+function leftList(): () => boolean {
+  const path = location.pathname;
+  return () => location.pathname !== path;
+}
+
+/**
+ * Carries the search box over a redraw: what has been typed by now, which can be
+ * more than what was asked, and where the cursor is.
+ */
+function keepSearch(): () => void {
+  const before = searchBox();
+  const typing = !!before && document.activeElement === before;
+  const [value, from, to] = [before?.value, before?.selectionStart ?? null, before?.selectionEnd ?? null];
+  return () => {
+    const box = searchBox();
+    if (!box || value === undefined || !typing) return;
+    box.value = value;
+    box.focus();
+    box.setSelectionRange(from, to);
+  };
+}
+
 /** Rows each column of a list of the front page opens with, and how many more a press on its button reads. */
 /** The page "More" opens on a list of projects: every one, grouped by organisation, found by name. */
 async function showProjectsList(id: string, first: Omit<listViews.ProjectsView, "query">): Promise<void> {
@@ -2060,32 +2106,31 @@ async function showProjectsList(id: string, first: Omit<listViews.ProjectsView, 
   let query = q.get("q") ?? "";
   let answer = first;
   let seq = 0;
+  const gone = leftList();
   const draw = () => {
-    const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.hasAttribute("data-ll-search");
+    const kept = keepSearch();
     show(listViews.projectsPage({ ...answer, query }, text));
+    kept();
     const box = root?.querySelector<HTMLInputElement>("[data-ll-search]");
     box?.addEventListener(
       "input",
       debounce(() => {
-        query = box.value;
+        if (gone()) return;
+        query = searchBox()?.value ?? box.value;
         history.replaceState({}, "", location.pathname + (query.trim() ? `?q=${encodeURIComponent(query)}` : ""));
         void load();
       }, 250),
     );
-    if (typing && box) {
-      box.focus();
-      box.setSelectionRange(box.value.length, box.value.length);
-    }
   };
   const load = async () => {
     const mine = ++seq;
     try {
       const body = await api.get<typeof answer>(`/api/landing/lists/${encodeURIComponent(id)}?q=${encodeURIComponent(query.trim())}`);
-      if (mine !== seq) return;
+      if (mine !== seq || gone()) return;
       answer = body;
       draw();
     } catch {
-      if (mine === seq) toastError(i18n.t("error.internal"));
+      if (mine === seq && !gone()) toastError(i18n.t("error.internal"));
     }
   };
   if (query.trim()) await load();
@@ -2115,6 +2160,8 @@ async function showList(id: string): Promise<void> {
   let seq = 0;
   let groups: listViews.ListGroup[] = [];
   let answer: Answer | null = null;
+  const gone = leftList();
+  const reading = new Set<string>();
 
   const write = () => {
     const next = new URLSearchParams();
@@ -2138,16 +2185,12 @@ async function showList(id: string): Promise<void> {
   };
   const draw = () => {
     if (!answer) return;
-    const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.hasAttribute("data-ll-search");
+    const kept = keepSearch();
     const top = window.scrollY;
     show(listViews.landingList({ ...answer, groups, query, board, kind, status }, text));
     window.scrollTo({ top, behavior: "instant" });
+    kept();
     wire();
-    if (typing) {
-      const box = root?.querySelector<HTMLInputElement>("[data-ll-search]");
-      box?.focus();
-      box?.setSelectionRange(box.value.length, box.value.length);
-    }
   };
   // A new question starts again from the first rows of every column; an answer that arrives after a newer question
   // was asked is dropped.
@@ -2155,12 +2198,12 @@ async function showList(id: string): Promise<void> {
     const mine = ++seq;
     try {
       const body = await api.get<Answer & { groups?: listViews.ListGroup[] }>(params({ groups: "1" }));
-      if (mine !== seq) return;
+      if (mine !== seq || gone()) return;
       answer = body;
       groups = body.groups ?? [];
       draw();
     } catch (err) {
-      if (mine !== seq) return;
+      if (mine !== seq || gone()) return;
       if (answer) toastError(i18n.t("error.internal"));
       else throw err;
     }
@@ -2168,17 +2211,21 @@ async function showList(id: string): Promise<void> {
   // One column asks for its next rows alone, so the others keep their place.
   const more = async (key: string) => {
     const group = groups.find((g) => `${g.org}/${g.slug}` === key);
-    if (!group) return;
+    // Pressed again before the rows arrived: they are already on their way.
+    if (!group || reading.has(key)) return;
+    reading.add(key);
     const mine = seq;
     try {
       const body = await api.get<{ items?: landingViews.LandingReport[] }>(
         params({ board: key, offset: String(group.items.length) }),
       );
-      if (mine !== seq) return;
+      if (mine !== seq || gone()) return;
       group.items = [...group.items, ...(body.items ?? [])];
       draw();
     } catch {
-      toastError(i18n.t("error.internal"));
+      if (!gone()) toastError(i18n.t("error.internal"));
+    } finally {
+      reading.delete(key);
     }
   };
   const change = (next: { query?: string; board?: string; kind?: string; status?: string; sort?: string }) => {
@@ -2210,7 +2257,12 @@ async function showList(id: string): Promise<void> {
       b.addEventListener("click", () => void more(b.dataset.llMore ?? "")),
     );
     const search = page?.querySelector<HTMLInputElement>("[data-ll-search]");
-    search?.addEventListener("input", debounce(() => void change({ query: search.value }), 250));
+    search?.addEventListener(
+      "input",
+      debounce(() => {
+        if (!gone()) void change({ query: searchBox()?.value ?? search.value });
+      }, 250),
+    );
   };
 
   await load();
@@ -3199,6 +3251,17 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
     }
   };
 
+  // The pane is drawn again after a change: what was being written goes back into
+  // the box, in the mode it was in, so that a note is never offered as a reply.
+  const keepingWhatIsWritten = async (change: () => Promise<void>) => {
+    const box = () => root?.querySelector<HTMLTextAreaElement>("#team-reply-body");
+    const typed = box()?.value ?? "";
+    if (typed && box()?.form?.classList.contains("noting")) notingOn = publicID;
+    await change();
+    const again = box();
+    if (typed && again && !again.value) again.value = typed;
+  };
+
   scope?.querySelectorAll<HTMLButtonElement>("[data-moderate]").forEach((button) =>
     button.addEventListener("click", async () => {
       const state = button.dataset.moderate ?? "";
@@ -3234,7 +3297,7 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
   );
 
   scope?.querySelector<HTMLSelectElement>("#assignee-select")?.addEventListener("change", (e) =>
-    act(() => api.put(`${base}/assignee`, { user: Number((e.target as HTMLSelectElement).value) }), "toast.assigned"),
+    keepingWhatIsWritten(() => act(() => api.put(`${base}/assignee`, { user: Number((e.target as HTMLSelectElement).value) }), "toast.assigned")),
   );
 
   // Deleting, for whoever runs the organisation. Afterwards there is no
@@ -3254,7 +3317,7 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
   });
 
   scope?.querySelector<HTMLSelectElement>("#status-select")?.addEventListener("change", (e) =>
-    act(() => api.post(`${base}/status`, { status: (e.target as HTMLSelectElement).value }), "toast.statusChanged"),
+    keepingWhatIsWritten(() => act(() => api.post(`${base}/status`, { status: (e.target as HTMLSelectElement).value }), "toast.statusChanged")),
   );
 
   // Rewriting, where the words stand: the pencil swaps them for a form, and
@@ -3640,6 +3703,7 @@ const draft: {
   username: string;
   password: string;
   instance: string;
+  claimed: boolean;
 } = {
   forge: "none",
   orgSlug: "",
@@ -3652,13 +3716,23 @@ const draft: {
   username: "",
   password: "",
   instance: "",
+  claimed: false,
 };
 
-/** The error line under a wizard card, which every step has one of. */
-function showFormError(err: unknown): void {
-  const line = root?.querySelector<HTMLParagraphElement>(".form-error");
-  if (!line) return;
-  line.textContent = i18n.t(err instanceof ApiError ? err.key : "error.internal");
+/**
+ * Says what went wrong where it can be seen: the form's own line, else the first
+ * on the screen that is not inside a closed dialog, else a notice.
+ */
+function showFormError(err: unknown, form?: HTMLFormElement): void {
+  const line =
+    form?.querySelector<HTMLParagraphElement>(".form-error") ??
+    [...(root?.querySelectorAll<HTMLParagraphElement>(".form-error") ?? [])].find((l) => !l.closest("dialog:not([open])"));
+  const words = i18n.t(err instanceof ApiError ? err.key : "error.internal");
+  if (!line || !line.isConnected) {
+    toastError(words);
+    return;
+  }
+  line.textContent = words;
   line.hidden = false;
 }
 
@@ -3784,16 +3858,16 @@ function showSetupReview(): void {
     }),
   );
   const form = root?.querySelector<HTMLFormElement>("form.setup-review");
-  // Once the account exists, pressing again only finishes what is left.
-  let claimed = false;
   form?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     if (button) button.disabled = true;
     try {
-      if (!claimed) {
+      // Once the account exists, pressing again only finishes what is left, also
+      // after going back to put right what was refused.
+      if (!draft.claimed) {
         await api.post("/api/setup", { username: draft.username, password: draft.password });
-        claimed = true;
+        draft.claimed = true;
       }
       if (draft.picture) await api.post("/api/me/avatar", { avatar: draft.picture }).catch(() => undefined);
       await api.post("/api/instance", { name: draft.instance, logo: draft.logo, accent: "" });
@@ -4982,14 +5056,17 @@ function keyboardFor(on: {
         break;
       case "p":
       case "P":
+        event.preventDefault(); // or the letter is typed into the question it opens
         void on.decide("published");
         break;
       case "r":
       case "R":
+        event.preventDefault(); // or the letter is typed into the question it opens
         void on.decide("rejected");
         break;
       case "s":
       case "S":
+        event.preventDefault(); // or the letter is typed into the question it opens
         void on.decide("spam");
         break;
       case "Escape":
@@ -5417,8 +5494,10 @@ async function showPanelOrganization(orgSlug: string, page = ""): Promise<void> 
     const want = formData.getAll("roles").map(String);
     // Given before taken: an owner turned into a collaborator is never, for a
     // moment, nobody on the team.
-    for (const role of want.filter((r) => !memberHad.includes(r))) await setRole(member, role, true);
-    for (const role of memberHad.filter((r) => !want.includes(r))) await setRole(member, role, false);
+    await askingOnce(async () => {
+      for (const role of want.filter((r) => !memberHad.includes(r))) await setRole(member, role, true);
+      for (const role of memberHad.filter((r) => !want.includes(r))) await setRole(member, role, false);
+    });
     await render();
   });
 
@@ -5427,7 +5506,9 @@ async function showPanelOrganization(orgSlug: string, page = ""): Promise<void> 
       const username = button.dataset.removeMember ?? "";
       if (!(await askConfirm(i18n.t("org.removeMember"), i18n.t("org.confirmRemove", { name: username, organization: data.organization.name })))) return;
       try {
-        for (const role of rolesOf(button)) await setRole(username, role, false);
+        await askingOnce(async () => {
+          for (const role of rolesOf(button)) await setRole(username, role, false);
+        });
         await render();
       } catch (err) {
         report(err);

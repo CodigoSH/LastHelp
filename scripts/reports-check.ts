@@ -830,11 +830,48 @@ async function main() {
     await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key: k, code, windowsVirtualKeyCode: vk, ...(text ? { text } : {}) });
     await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk });
   };
-  const queue = () => evaluate(`return { rows: document.querySelectorAll("[data-pick]").length, dialog: !!document.querySelector("#spam-dialog[open]"), focus: document.activeElement?.id ?? "" }`);
+  const queue = () => evaluate(`return { rows: document.querySelectorAll("[data-pick]").length, dialog: !!document.querySelector("#spam-dialog[open]"), focus: document.activeElement?.id ?? "", word: document.querySelector("#spam-word")?.value ?? "" }`);
   await signIn("alex");
+  // A form in a dialog that the server refuses keeps the dialog, with the
+  // reason in it and what was typed still there.
+  await goTo("/panel/acme", "[data-add-repo]");
+  await evaluate(`document.querySelector("[data-add-repo]").click()`);
+  await waitFor("#repo-modal[open]");
+  await evaluate(`
+    const form = document.querySelector("#repo-modal form");
+    for (const [name, value] of [["name", "Atlas again"], ["slug", "atlas"]]) {
+      const input = form.querySelector('[name="' + name + '"]');
+      input.value = value; input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    form.querySelector('[type="submit"]').click();
+  `);
+  await sleep(1500);
+  const refused = await evaluate(`
+    const d = document.querySelector("#repo-modal"), line = d?.querySelector(".form-error");
+    return { open: !!d?.open, error: line && !line.hidden ? line.textContent : "", name: d?.querySelector('[name="name"]')?.value ?? "" };
+  `);
+  check("a refused new project keeps its dialog and says why", refused.open && refused.error !== "" && refused.name === "Atlas again", JSON.stringify(refused));
   await goTo("/review?mode=pending", ".rev-row");
   await evaluate(`document.querySelector('[data-what="report"]').click()`);
   await waitFor(".rev-detail [data-moderate='spam']");
+  // A note half written is still there, and still a note, after the report is
+  // given to somebody.
+  const note = await evaluate(`
+    const wait = async (fn) => { for (let i = 0; i < 50 && !fn(); i++) await new Promise(r => setTimeout(r, 100)); };
+    document.querySelector('.rev-detail [data-write="note"]').click();
+    document.querySelector("#team-reply-body").value = "half a note";
+    const select = document.querySelector(".rev-detail #assignee-select");
+    const old = document.querySelector("#team-reply-body");
+    select.value = select.options[1].value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => !old.isConnected && document.querySelector("#team-reply-body"));
+    await new Promise(r => setTimeout(r, 300));
+    const box = document.querySelector("#team-reply-body");
+    const got = { redrawn: !old.isConnected, text: box.value, noting: box.form.classList.contains("noting") };
+    box.value = "";
+    return got;
+  `);
+  check("giving a report to somebody keeps the note being written, as a note", note.redrawn && note.text === "half a note" && note.noting, JSON.stringify(note));
   await sleep(300);
   const antes = await queue();
   await enter("s", "KeyS", 83, "s");
@@ -849,7 +886,7 @@ async function main() {
   const dejado = await queue();
   check(
     "S asks for the word with the cursor in it, no letter decides behind the question, and leaving it leaves the report",
-    preguntado.dialog && preguntado.focus === "spam-word" && detras.dialog && detras.rows === antes.rows && !dejado.dialog && dejado.rows === antes.rows,
+    preguntado.dialog && preguntado.focus === "spam-word" && preguntado.word === "" && detras.dialog && detras.rows === antes.rows && !dejado.dialog && dejado.rows === antes.rows,
     JSON.stringify({ antes, preguntado, detras, dejado }),
   );
   await evaluate(`document.querySelector(".rev-detail [data-moderate='spam']").click()`);
@@ -898,6 +935,8 @@ async function main() {
   `);
   check("an owner, whose list it is not, marks as spam without being asked", !sinPregunta.asked && sinPregunta.state === "spam", JSON.stringify(sinPregunta));
 
+  // The walk has spent the requests one address has in a minute: a new one starts here.
+  await sleep(61_000);
   // The search is reached with Ctrl+K and not with "/", and the legend under the
   // list says so.
   await signIn("alex");
@@ -984,6 +1023,7 @@ async function main() {
   // and the rows are the ones the server counts as that side.
   // The pass up to here is close to the server's 240 requests a minute, and this
   // part asks for a few dozen more; a minute's wait is cheaper than a second pass.
+  // The walk has spent the requests one address has in a minute: a new one starts here.
   await sleep(61_000);
   await goTo("/review?mode=all", ".rev-row");
   const sides = await evaluate(`

@@ -337,6 +337,25 @@ async function main() {
     review.path === "/setup/review" && review.needsSetup === true && review.says.includes("alex") && review.says.includes("CodigoSH"),
     JSON.stringify(review),
   );
+  // A name the server refuses, found out only once the account exists: going
+  // back to put it right must finish the job, not meet "already set up".
+  const nameIt = async (name: string) => {
+    await evaluate(`history.pushState({}, "", "/setup/instance"); dispatchEvent(new PopStateEvent("popstate"));`);
+    await sleep(700);
+    await evaluate(`
+      const f = document.querySelector("form.setup-instance");
+      f.querySelector('[name=name]').value = ${JSON.stringify(name)};
+      f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    `);
+    await sleep(700);
+  };
+  await nameIt("x".repeat(61));
+  await evaluate(`document.querySelector("form.setup-review").requestSubmit();`);
+  await sleep(1500);
+  const refusedName = await evaluate(`return { path: location.pathname, said: document.querySelector(".form-error:not([hidden])")?.textContent ?? "" };`);
+  check("a name too long is said on the summary", refusedName.path === "/setup/review" && refusedName.said !== "", JSON.stringify(refusedName));
+  await nameIt("CodigoSH");
+
   await evaluate(`document.querySelector("form.setup-review").requestSubmit();`);
   await sleep(1500);
   const ending = await evaluate(`
@@ -3749,6 +3768,16 @@ async function main() {
   // is left as it was, because later checks count on Ana as a collaborator.
   const equipoOrg = await evaluate(`
     const esperar = (ms) => new Promise(r => setTimeout(r, ms));
+    // Giving or taking a role asks for the password again.
+    let pedidas = 0;
+    const contraseña = async () => {
+      await esperar(400);
+      const d = document.querySelector("#password-dialog[open]");
+      if (!d) return;
+      pedidas++;
+      d.querySelector("input").value = "una contraseña larga de verdad";
+      d.querySelector("form").requestSubmit();
+    };
     const rol = (u) => document.querySelector('.team [data-member="' + u + '"] [data-role]')?.dataset.role ?? "";
     const iconos = !!document.querySelector('[data-edit-member="ana"]') && !!document.querySelector('[data-remove-member="ana"]');
 
@@ -3758,11 +3787,13 @@ async function main() {
     const marcadas = cajas.filter(c => c.checked).map(c => c.value);
     cajas.forEach(c => { c.checked = c.value === "owner"; });
     document.querySelector("form.member-form").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    await contraseña();
     await esperar(1300);
     const ahora = rol("ana");
 
     document.querySelector('[data-remove-member="ana"]').click();
     await new Promise(r => setTimeout(r, 300)); document.querySelector('#confirm-dialog [data-confirm="yes"]')?.click();
+    await contraseña();
     await esperar(1300);
     const fuera = rol("ana");
 
@@ -3777,15 +3808,16 @@ async function main() {
     f.querySelector("#member-who").value = "ana";
     f.querySelector("#member-role").value = "repo:lastboard";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    await contraseña();
     await esperar(1300);
-    return { iconos, marcadas, ahora, fuera, opciones, vuelta: rol("ana"), unaLinea };
+    return { pedidas, iconos, marcadas, ahora, fuera, opciones, vuelta: rol("ana"), unaLinea };
   `);
   check("adding to the team asks who and which role on one line", equipoOrg.unaLinea === true, String(equipoOrg.unaLinea));
   check(
     "every member but yourself is edited and taken off from the organisation's page, and added back with either role",
     equipoOrg.iconos === true && JSON.stringify(equipoOrg.marcadas) === '["repo:lastboard"]' && equipoOrg.ahora === "owner" &&
       equipoOrg.fuera === "" && equipoOrg.opciones[0] === "owner" && equipoOrg.opciones.includes("repo:lastboard") &&
-      equipoOrg.vuelta === "collaborator",
+      equipoOrg.vuelta === "collaborator" && equipoOrg.pedidas >= 3,
     JSON.stringify(equipoOrg),
   );
   await goTo("/panel/codigosh", ".repositories");
@@ -3839,21 +3871,32 @@ async function main() {
 
   // Taking a collaborator off and putting them back, from the page.
   const equipo = await evaluate(`
+    let pedidas = 0;
+    const contraseña = async () => {
+      await new Promise(r => setTimeout(r, 400));
+      const d = document.querySelector("#password-dialog[open]");
+      if (!d) return;
+      pedidas++;
+      d.querySelector("input").value = "una contraseña larga de verdad";
+      d.querySelector("form").requestSubmit();
+    };
     document.querySelector('[data-revoke="ana"]').click();
     await new Promise(r => setTimeout(r, 300)); document.querySelector('#confirm-dialog [data-confirm="yes"]')?.click();
+    await contraseña();
     await new Promise(r => setTimeout(r, 1100));
     const fuera = !document.querySelector('[data-member="ana"]');
     const ofrecida = [...document.querySelectorAll("#team-who option")].map(o => o.value).includes("ana");
     const f = document.querySelector("form.team-add");
     f.querySelector("#team-who").value = "ana";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    await contraseña();
     await new Promise(r => setTimeout(r, 1100));
-    return { fuera, ofrecida,
+    return { pedidas, fuera, ofrecida,
              vuelta: document.querySelector('[data-member="ana"] [data-role]')?.dataset.role ?? "" };
   `);
   check(
     "a collaborator is taken off and added back from the repository's page",
-    equipo.fuera === true && equipo.ofrecida === true && equipo.vuelta === "collaborator",
+    equipo.fuera === true && equipo.ofrecida === true && equipo.vuelta === "collaborator" && equipo.pedidas >= 2,
     JSON.stringify(equipo),
   );
 

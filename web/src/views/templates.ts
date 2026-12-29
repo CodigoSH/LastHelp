@@ -1958,6 +1958,7 @@ export function setupWizard(
             id: "instance-name",
             name: "name",
             label: text.t("setup.instanceName"),
+            maxlength: 60,
             hint: text.t("setup.instanceNameHelp"),
             value: prefs.instance,
           },
@@ -4254,7 +4255,7 @@ export function personalizationScreen(
               { what: "logo", current: instance.logo, label: text.t("personalization.logo") },
               text,
             )}
-            <input type="text" id="instance-name" name="name" value="${escapeAttr(instance.name)}" placeholder="Acme" />
+            <input type="text" id="instance-name" name="name" maxlength="60" value="${escapeAttr(instance.name)}" placeholder="Acme" />
           </div>
           <p class="hint">${escapeHTML(text.t("setup.instanceNameHelp"))} ${escapeHTML(text.t("personalization.logoHelp"))}</p>
         </div>

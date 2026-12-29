@@ -383,7 +383,7 @@ async function start(): Promise<void> {
  * new build is serving.
  */
 async function waitForRestart(previous: string, joined = false): Promise<void> {
-  const deadline = Date.now() + RESTART_TIMEOUT_MS;
+  let deadline = Date.now() + RESTART_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, RESTART_POLL_INTERVAL_MS));
     try {
@@ -402,6 +402,9 @@ async function waitForRestart(previous: string, joined = false): Promise<void> {
       if (joined && res.ok) {
         const now = (await (await fetch("/api/update", { cache: "no-store" })).json()) as { updating?: boolean };
         if (!now.updating) break;
+        // Still downloading for whoever started it: the wait is for the server
+        // to finish, which bounds itself, and not for a restart yet.
+        deadline = Date.now() + RESTART_TIMEOUT_MS;
       }
     } catch {
       // Refused while the process is being replaced: expected.
