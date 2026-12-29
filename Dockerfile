@@ -80,6 +80,8 @@ COPY --from=bins /out/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=bins /out/lasthelp /usr/local/bin/lasthelp
 COPY --from=bins /out/healthcheck /usr/local/bin/healthcheck
 COPY --from=bins --chown=10001:10001 /out/data /data
+# Whoever pulls the image gets the program without the repository around it.
+COPY LICENSE NOTICE /usr/share/doc/lasthelp/
 
 USER 10001:10001
 WORKDIR /data
