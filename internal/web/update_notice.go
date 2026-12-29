@@ -61,7 +61,7 @@ func (s *Server) WatchUpdates(ctx context.Context) {
 			return
 		case <-timer.C:
 		}
-		s.notifyUpdate(ctx)
+		guarded("the version notice", func() { s.notifyUpdate(ctx) })
 		timer.Reset(noticeEvery)
 	}
 }
@@ -73,7 +73,7 @@ func (s *Server) notifyUpdateSoon() {
 	if !s.watching.Load() {
 		return
 	}
-	go s.notifyUpdate(context.Background())
+	go guarded("the version notice", func() { s.notifyUpdate(context.Background()) })
 }
 
 // notifyUpdate tells the administrators about the newest version if they asked

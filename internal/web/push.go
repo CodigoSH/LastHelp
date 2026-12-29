@@ -235,7 +235,11 @@ func (s *Server) pushTo(ctx context.Context, msg notify.Message) error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			outcomes[i] = s.sendPushOne(ctx, sub, payloads[langs[i]], priv, urgency)
+			// What it stays at if the send panics.
+			outcomes[i] = pushFailed
+			guarded("a push message", func() {
+				outcomes[i] = s.sendPushOne(ctx, sub, payloads[langs[i]], priv, urgency)
+			})
 		}()
 	}
 	wg.Wait()
