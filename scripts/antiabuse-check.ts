@@ -107,9 +107,9 @@ async function main() {
     const row = [...document.querySelectorAll(".settings-list.words .settings-item")].find(r => r.dataset.word === "Casino");
     return row?.querySelector(".mono-tag")?.textContent ?? "";
   `);
-  await goTo("/panel/antiabuse/refusals", ".settings-list.layers");
+  await goTo("/panel/antiabuse/refusals", "[data-layer-row]");
   const layer = await evaluate(`
-    const row = [...document.querySelectorAll(".settings-list.layers .settings-item")].find(r => r.textContent.includes("Atlas"));
+    const row = [...document.querySelectorAll("[data-layer-row]")].find(r => r.textContent.includes("Atlas"));
     return row?.textContent.replace(/\\s+/g, " ").trim() ?? "";
   `);
   const counted = { word: word as string, layer: layer as string };
@@ -183,7 +183,7 @@ async function main() {
   // The same card as every other screen of the panel, not a wider one.
   const widthOf = async (path: string, marker: string) => {
     await goTo(path, marker);
-    return evaluate(`return Math.round(document.querySelector(".settings-card").getBoundingClientRect().width)`);
+    return evaluate(`return Math.round(document.querySelector(".set-box").getBoundingClientRect().width)`);
   };
   const reference = await widthOf("/panel/personalization/name", "form.instance-settings");
   const anti = await widthOf("/panel/antiabuse/words", "form.word-add");

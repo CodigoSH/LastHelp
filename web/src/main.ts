@@ -1329,12 +1329,20 @@ async function loadPasskeys(): Promise<views.PasskeysView | null> {
 }
 
 /** Adding a passkey on this device and removing one, drawn again in place from the server's list. */
+/** Draws a settings page again inside the element it already has, so the listeners on it stay. */
+function redrawPage(host: HTMLElement, html: string): void {
+  const next = document.createElement("template");
+  next.innerHTML = html.trim();
+  host.replaceChildren(...(next.content.firstElementChild?.childNodes ?? []));
+  paintTiles(host);
+}
+
 function wirePasskeys(): void {
   const host = root?.querySelector<HTMLElement>("[data-passkeys-host]");
   if (!host) return;
   const redraw = async () => {
     const view = await loadPasskeys();
-    if (view) host.innerHTML = views.passkeysCard(view, text);
+    if (view) redrawPage(host, views.passkeysPage(view, text));
   };
   host.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
@@ -1397,7 +1405,7 @@ function wireTwoStep(initial: views.TwoStepView): void {
   let pending: "off" | "new-codes" = "off";
 
   const draw = () => {
-    host.innerHTML = views.twoStepCard(view, text);
+    redrawPage(host, views.twoStepPage(view, text));
   };
   const fail = (err: unknown) => {
     const line = host.querySelector<HTMLParagraphElement>(".form-error");
@@ -1538,7 +1546,7 @@ function wireTwoStep(initial: views.TwoStepView): void {
  * the dialog's head, so what is left is what the list shows.
  */
 function wireSessions(): void {
-  const body = root?.querySelector<HTMLElement>("[data-sessions-body]");
+  const body = root?.querySelector<HTMLElement>("[data-sessions-host]");
   if (!body) return;
   const fail = (err: unknown) => {
     const line = body.querySelector<HTMLParagraphElement>("[data-sessions-error]");
@@ -1548,9 +1556,7 @@ function wireSessions(): void {
   };
   const redraw = async () => {
     const { sessions } = await api.get<{ sessions: views.SessionRow[] }>("/api/sessions");
-    body.innerHTML = views.sessionsList(sessions, text);
-    const note = root?.querySelector<HTMLElement>(".set-head p span");
-    if (note) note.textContent = i18n.t("sessions.count", { count: String(sessions.length) });
+    redrawPage(body, views.sessionsPage(sessions, text));
   };
   // One listener on the dialog's body, so a list drawn again needs no wiring of its own.
   body.addEventListener("click", async (event) => {
@@ -1626,36 +1632,19 @@ async function showPeople(personId?: number): Promise<void> {
 
   const people = body.people ?? [];
   if (personId !== undefined) return showPerson(people.find((p) => p.id === personId), places);
+  await showInShell(views.peopleScreen(people, text, me?.username ?? ""), "/panel/people");
+}
 
+/** A new account, on its own page. */
+async function showNewPerson(): Promise<void> {
+  if (!(await requireAdministrator())) return;
   await showInShell(
-    views.peopleScreen(people, text) +
-      views.modal(
-        {
-          id: "person-modal",
-          title: text.t("people.add"),
-          lead: text.t("people.addHelp"),
-          body:
-            views.field({ id: "person-username", name: "username", label: text.t("auth.username"), required: true, example: "ana" }, text) +
-            views.field({ id: "person-password", name: "password", label: text.t("auth.password"), type: "password", required: true, hint: text.t("auth.passwordHelp") }, text) +
-            // Chosen here rather than left to whatever their browser asks for:
-            // otherwise somebody's first sign-in lands in a language they did
-            // not pick, and the setting to change it is in that language.
-            views.choiceField({
-              id: "person-language",
-              name: "language",
-              label: text.t("people.language"),
-              hint: text.t("people.languageHelp"),
-              options: availableLocales.map((l) => [l.code, `${l.flag} ${l.name}`] as [string, string]),
-              selected: "en",
-            }),
-          submit: text.t("auth.create"),
-          formClass: "person-form",
-        },
-        text,
-      ),
+    views.personNewScreen(
+      availableLocales.map((l) => [l.code, `${l.flag} ${l.name}`]),
+      text,
+    ),
     "/panel/people",
   );
-
   onSubmit("form.person-form", async (data) => {
     await api.post("/api/people", {
       username: String(data.get("username") ?? ""),
@@ -1663,7 +1652,7 @@ async function showPeople(personId?: number): Promise<void> {
       language: String(data.get("language") ?? ""),
     });
     toast(i18n.t("toast.personAdded"));
-    await render();
+    go("/panel/people");
   });
 }
 
@@ -1732,9 +1721,10 @@ async function showPerson(
   });
 }
 
-async function showBackups(): Promise<void> {
+async function showBackups(page = ""): Promise<void> {
   if (!(await requireAdministrator())) return;
-  await showInShell(views.backupScreen(text), "/panel/backups");
+  if (page && page !== "save" && page !== "restore") return go("/panel/backups");
+  await showInShell(views.backupScreen(text, page), "/panel/backups");
   const takeBackup = async () => {
     try {
       const { blob, name } = await api.download("/api/backup");
@@ -1803,7 +1793,6 @@ async function showAbout(): Promise<void> {
       .catch(() => null),
   ]);
   await showInShell(views.aboutScreen(facts, attention, text), "/panel/about");
-  wireAttention(facts);
   if (root) paintTiles(root);
 
   const zone = root?.querySelector<HTMLElement>("[data-update-zone]");
@@ -1851,21 +1840,30 @@ async function showAbout(): Promise<void> {
   await ask();
 }
 
-/**
- * The attention card opens its dialog from the keyboard too (the click is the shared dialog opener's),
- * and the server dialog copies what support asks for.
- */
-function wireAttention(facts: views.ServerFacts): void {
-  root?.addEventListener("keydown", (event) => {
-    const card = (event.target as HTMLElement).closest<HTMLElement>("[data-attention][data-open-modal]");
-    if (!card || (!isEnter(event) && event.key !== " ")) return;
-    event.preventDefault();
-    root?.querySelector<HTMLDialogElement>("#attention-modal")?.showModal();
-  });
-  // Each command or setting to type has a button that copies exactly it, and says so on the button itself: a
-  // toast would sit under the dialog the button is in. Where the clipboard cannot be written (plain HTTP, which is
+/** The server's facts, on their own page, which copies what support asks for. */
+async function showServer(): Promise<void> {
+  if (!(await requireAdministrator())) return;
+  const facts = await api.get<views.ServerFacts>("/api/server").catch(() => ({}) as views.ServerFacts);
+  await showInShell(views.serverScreen(facts, text), "/panel/about");
+  wireCopySupport(facts);
+}
+
+/** Everything that needs the administrator, on its own page. */
+async function showNeeds(): Promise<void> {
+  if (!(await requireAdministrator())) return;
+  const attention = await api
+    .get<{ items: views.AttentionItem[] }>("/api/attention")
+    .then((r) => r.items ?? [])
+    .catch(() => null);
+  await showInShell(views.needsScreen(attention, text), "/panel/about");
+  wireCopyCode();
+}
+
+function wireCopyCode(): void {
+  // Each command or setting to type has a button that copies exactly it, and says so on the button itself,
+  // next to where the eye already is. Where the clipboard cannot be written (plain HTTP, which is
   // how many servers at home are reached) the text is selected instead, ready for Ctrl+C.
-  root?.querySelector("#attention-modal")?.addEventListener("click", async (event) => {
+  root?.querySelector(".set-page")?.addEventListener("click", async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>("[data-copy-code]");
     if (!button) return;
     try {
@@ -1892,6 +1890,9 @@ function wireAttention(facts: views.ServerFacts): void {
       button.title = was;
     }, 1600);
   });
+}
+
+function wireCopySupport(facts: views.ServerFacts): void {
   root?.querySelector<HTMLButtonElement>("[data-copy-support]")?.addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     try {
@@ -1999,9 +2000,11 @@ async function draw(): Promise<void> {
     if (path === "/panel/updates") return go("/panel/about");
     if (path === "/panel/account") return await showProfile();
     if (parts[0] === "panel" && parts[1] === "account" && parts.length === 3) return await showProfile(parts[2]);
+    if (path === "/panel/people/new") return await showNewPerson();
     if (parts[0] === "panel" && parts[1] === "people" && parts.length === 3) return await showPeople(Number(parts[2]));
     if (parts[0] === "panel" && parts[1] === "antiabuse" && parts.length === 3) return await showAntiabuse(false, parts[2]);
-    if (parts[0] === "panel" && parts[1] === "notifications" && parts.length === 3) return await showNotifications(parts[2]);
+    // The list of channels is on Notifications itself; its old address leads there.
+    if (path === "/panel/notifications/channel") return go("/panel/notifications");
     if (parts[0] === "panel" && parts[1] === "notifications" && parts[2] === "channel" && parts.length === 4) {
       return await showNotifications(parts[3]);
     }
@@ -2013,7 +2016,10 @@ async function draw(): Promise<void> {
     if (path === "/panel/notifications") return await showNotifications();
     if (path === "/panel/antiabuse") return await showAntiabuse();
     if (path === "/panel/backups") return await showBackups();
+    if (parts[0] === "panel" && parts[1] === "backups" && parts.length === 3) return await showBackups(parts[2]);
     if (path === "/panel/about") return await showAbout();
+    if (path === "/panel/about/server") return await showServer();
+    if (path === "/panel/about/needs") return await showNeeds();
     // Before the generic /panel/{org}: "new" is a screen, not an organisation
     // anybody would be able to open.
     if (path === "/panel/new") return await showOrganizationWizard(1);
@@ -3603,7 +3609,8 @@ function wireChannel(
   const pushNote = form.querySelector<HTMLParagraphElement>("[data-channel-push]");
   const errorLine = form.querySelector<HTMLParagraphElement>(".form-error");
   const result = form.querySelector<HTMLParagraphElement>(".channel-result");
-  const testButton = form.querySelector<HTMLButtonElement>("[data-channel-test]");
+  // On a page of its own the test is in the head, outside the form.
+  const testButton = form.querySelector<HTMLButtonElement>("[data-channel-test]") ?? root?.querySelector<HTMLButtonElement>("[data-channel-test]");
 
   // Only the fields the chosen channel needs. Asking for a URL for an email
   // channel is a form arguing with the person filling it in; and the server's
@@ -5282,7 +5289,7 @@ async function showNotifications(page = ""): Promise<void> {
     ? ((await api.get<views.ServerChannels>("/api/notifications").catch(() => null)) ?? { channels: [], updates: false })
     : null;
 
-  const known = page === "channel" || page === "new" || channels?.channels.some((c) => String(c.id) === page);
+  const known = page === "new" || channels?.channels.some((c) => String(c.id) === page);
   if (page && (!channels || !known)) return go("/panel/notifications");
   // What the server gave up on sending, which is the administrator's to try again.
   const failed =
@@ -5291,24 +5298,22 @@ async function showNotifications(page = ""): Promise<void> {
       : [];
   await showInShell(views.notificationsScreen(channels, push, text, page, failed), "/panel/notifications");
   const again = () => showNotifications(page);
-  if (!page) {
-    wirePush(push, again);
-    wireFailedJobs(again);
+  if (page) {
+    wireChannelForm("/api/notifications/channels", "/api/notifications/test", () => go("/panel/notifications"));
+    return;
   }
-  if (page === "channel") {
-    const box = root?.querySelector<HTMLInputElement>('[data-channel-updates] input[name="updates"]');
-    box?.addEventListener("change", async () => {
-      try {
-        await api.put("/api/notifications", { updates: box.checked });
-        toast(i18n.t("panel.saved"));
-      } catch (err) {
-        report(err);
-        await again();
-      }
-    });
-  } else if (page) {
-    wireChannelForm("/api/notifications/channels", "/api/notifications/test", () => go("/panel/notifications/channel"));
-  }
+  wirePush(push, again);
+  wireFailedJobs(again);
+  const box = root?.querySelector<HTMLInputElement>('[data-channel-updates] input[name="updates"]');
+  box?.addEventListener("change", async () => {
+    try {
+      await api.put("/api/notifications", { updates: box.checked });
+      toast(i18n.t("panel.saved"));
+    } catch (err) {
+      report(err);
+      await again();
+    }
+  });
 }
 
 /** The name, the logo and the accent of this installation. */

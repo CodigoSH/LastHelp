@@ -6,7 +6,6 @@ import {
   aboutScreen,
   antiabuseScreen,
   appearanceScreen,
-  backupScreen,
   notificationsScreen,
   peopleScreen,
   personalizationScreen,
@@ -38,15 +37,15 @@ describe("the panel's pages", () => {
     const html = appearanceScreen([{ code: "en", name: "English" }], "en", "dark", text);
     expect(boxes(html)).toEqual(["[shell.theme]", "[shell.language]"]);
     expect(html).toContain("[appearance.themeNow [shell.themeDark]]");
-    expect(html.match(/class="theme-thumb/g)).toHaveLength(3);
+    expect(html.match(/class="theme-pick__board/g)).toHaveLength(3);
   });
 
   test("notifications count the channels and add one from the head", () => {
     const html = notificationsScreen({ channels: [], updates: false }, null, text);
-    expect(html).toContain("<h1>[channels.count 0]</h1>");
+    expect(html).toContain("<h1>[shell.notifications]</h1>");
+    expect(html).toContain("[channels.none]");
     expect(html).toContain('data-tone="warn"');
     expect(html).toContain('href="/panel/notifications/channel/new"');
-    expect(html).toContain("[channels.first]");
   });
 
   test("personalization is rows: the name has its own page and the colour is picked in the row", () => {
@@ -72,7 +71,6 @@ describe("the panel's pages", () => {
     const words = antiabuseScreen({ words: [], layers: [{ count: 3, repo_name: "r", org_name: "o", layer: "l" }], max_words: 5, max_length: 9 } as never, text);
     expect(words).toContain("<h1>[antiabuse.count 0]</h1>");
     expect(words).toContain('href="/panel/antiabuse/words"');
-    expect(backupScreen(text).match(/data-backup/g)).toHaveLength(2);
   });
 
   test("Info is a card across, one box about this server and the links", () => {
@@ -80,7 +78,7 @@ describe("the panel's pages", () => {
     const html = aboutScreen(facts as never, [], text);
     expect(boxes(html)).toEqual(["[shell.groupSystem]"]);
     expect(html).toContain("[about.cpu]: 37 % · [about.hostMemory]: 60 % · [about.diskLabel]: 57 %");
-    expect(html).toContain('data-open-modal="server-modal"');
+    expect(html).toContain('href="/panel/about/server"');
   });
 
   test("a form dialog has one action, and the cross is the way out", () => {

@@ -1094,29 +1094,37 @@ async function main() {
   //      the machine's health behind one button, each fact with its value, and
   //      how full the disk is as a bar that is an attribute rather than a style.
   await goTo("/panel/about", ".about-server-button");
-  await evaluate(`document.querySelector(".about-server-button").click();`);
   await sleep(500);
-  const about = await evaluate(`
-    const dialog = document.querySelector("#server-modal");
-    const rows = [...(dialog?.querySelectorAll(".about-kv") ?? [])];
-    const meter = dialog?.querySelector(".about-meter");
-    const r = meter?.getBoundingClientRect();
+  const hero = await evaluate(`
     return {
-      open: dialog?.open === true,
-      rows: rows.length,
-      values: rows.map(r => r.querySelector(".about-v")?.textContent?.trim() ?? ""),
-      meter: meter ? { value: meter.value, max: meter.max, ancho: Math.round(r.width), alto: Math.round(r.height) } : null,
       links: [...document.querySelectorAll(".about-links a")].map(a => a.getAttribute("href")),
       // Under the version, nothing about the build: the platform and the
       // compiler were a line nobody opening this page came for.
-      plataforma: /linux|darwin|windows|go1\./.test(document.querySelector(".about-hero")?.textContent ?? ""),
+      plataforma: /linux|darwin|windows|go1\\./.test(document.querySelector(".about-hero")?.textContent ?? ""),
       // The name sits beside its mark: the card is read across.
       junto: Math.round(
         (document.querySelector(".about-name")?.getBoundingClientRect().left ?? 0) -
         (document.querySelector(".about-logo")?.getBoundingClientRect().right ?? 999)),
+      ventanas: document.querySelectorAll(".admin-main dialog[open]").length,
     };
   `);
-  check("About reports the state of the server", about.open && about.rows >= 4, `open=${about.open}, ${about.rows} rows`);
+  await evaluate(`document.querySelector(".about-server-button").click();`);
+  await sleep(700);
+  const about = await evaluate(`
+    const rows = [...document.querySelectorAll(".about-facts > div")];
+    const bar = [...document.querySelectorAll(".about-kpi__track")].at(-1);
+    const r = bar?.getBoundingClientRect();
+    return {
+      path: location.pathname,
+      rows: rows.length,
+      values: rows.map(r => r.querySelector("dd")?.textContent?.trim() ?? ""),
+      figures: document.querySelectorAll(".about-kpi").length,
+      bar: bar ? { used: Number(bar.querySelector("rect")?.getAttribute("width")), ancho: Math.round(r.width), alto: Math.round(r.height) } : null,
+    };
+  `);
+  check("About reports the state of the server on a page of its own",
+    about.path === "/panel/about/server" && hero.ventanas === 0 && about.rows >= 4 && about.figures >= 3,
+    `${about.path}, ${about.rows} rows, ${about.figures} figures`);
   check(
     "and every row has a value to report",
     about.values.every((v: string) => v.length > 0 && v !== "—"),
@@ -1124,18 +1132,16 @@ async function main() {
   );
   check(
     "About sits together: the name beside its mark, no build line, the disk as a bar with a real length, the links out",
-    about.meter !== null && about.meter.max > 0 && about.meter.value >= 0 &&
-      about.meter.value <= about.meter.max && about.meter.ancho > 100 && about.meter.alto >= 4 &&
+    about.bar !== null && about.bar.used >= 0 && about.bar.used <= 100 && about.bar.ancho > 60 && about.bar.alto >= 3 &&
       // Source code, support and donations — the three the house's Info has.
-      JSON.stringify(about.links) === JSON.stringify([
+      JSON.stringify(hero.links) === JSON.stringify([
         "https://git.codigosh.com/CodigoSH/LastHelp",
         "https://support.codigosh.com/codigosh/lasthelp",
         "https://opencollective.com/codigosh",
-      ]) && about.junto >= 20 && about.junto <= 40 &&
-      about.plataforma === false,
-    JSON.stringify({ meter: about.meter, links: about.links, junto: about.junto, plataforma: about.plataforma }),
+      ]) && hero.junto >= 20 && hero.junto <= 40 &&
+      hero.plataforma === false,
+    JSON.stringify({ bar: about.bar, ...hero }),
   );
-  await evaluate(`document.querySelector("#server-modal [data-close]").click();`);
 
   // 11c. The panel on a phone: its menu is a strip across the top that scrolls
   //      sideways, every link on the one line. The links live inside a <nav>
@@ -1179,8 +1185,8 @@ async function main() {
   //      own read as a different product, and nothing but a screenshot said so.
   const receta: string[] = [];
   let piezas = 0;
-  for (const ruta of ["/panel", "/panel/organizations", "/panel/codigosh", "/panel/people",
-    "/panel/backups", "/panel/account", "/panel/appearance", "/panel/personalization",
+  for (const ruta of ["/panel", "/panel/organizations", "/panel/codigosh", "/panel/people", "/panel/people/new",
+    "/panel/backups", "/panel/account", "/panel/account/password", "/panel/appearance", "/panel/personalization",
     // About too: it was the one screen left in pieces of its own after the
     // rest had been redone, and nothing measured it.
     "/panel/about"]) {
@@ -1190,8 +1196,9 @@ async function main() {
       const fallos = [];
       let n = 0;
       for (const b of document.querySelectorAll(".admin-main .button.primary")) {
-        // The one action a page's head offers is filled; what commits a form is outlined.
-        if (b.closest(".wizard, dialog, .set-head__act, .about-hero")) continue;
+        // On a settings page what commits is filled, in its head, at a form's foot or beside its one box;
+        // everywhere else a form is committed by an outlined button.
+        if (b.closest(".wizard, dialog, .set-head__act, .set-foot, .set-form, .about-hero")) continue;
         n++;
         const c = getComputedStyle(b);
         if (c.backgroundImage !== "none" || !/rgba\\(0, 0, 0, 0\\)|transparent/.test(c.backgroundColor) || c.borderTopWidth !== "2px" || c.textTransform !== "none")
@@ -1237,7 +1244,7 @@ async function main() {
     for (const f of r.fallos) receta.push(`${ruta}: ${f}`);
   }
   check(
-    "every panel screen wears the settings recipe: its sheet, outlined buttons below the head, small titles on the border, no card icons, flags beside languages",
+    "every panel screen wears the settings recipe: its sheet, outlined buttons outside the settings pages, small titles on the border, no card icons, flags beside languages",
     piezas > 15 && receta.length === 0,
     JSON.stringify({ piezas, receta: receta.slice(0, 6) }),
   );
@@ -1261,7 +1268,7 @@ async function main() {
       entradas: document.querySelectorAll('.side-item[href="/panel/notifications"]').length,
       tarjetas: document.querySelectorAll(".settings .settings-card, .settings > section").length,
       dispositivos: !!document.querySelector("[data-push-toggle], [data-push-state]"),
-      canal: !!document.querySelector('a.set-row[href^="/panel/notifications/channel"]'),
+      canal: !!document.querySelector('a[href^="/panel/notifications/channel"]'),
     };
   `);
   await goTo("/panel/account/password", ".profile-password");
@@ -1342,33 +1349,16 @@ async function main() {
   const langPicker = await evaluate(`return !!document.querySelector("body > nav select");`);
   check("no language picker rides along in the top bar", langPicker === false);
 
-  // The same control on the screens that are not the wizard, which is the half
-  // that kept being forgotten: a change made in one place and nowhere else is
-  // work handed back to whoever has to find the other three.
-  const imagePickers: Array<[string, string]> = [
-    ["profile", "/panel/account/name"],
-    ["personalisation", "/panel/personalization/name"],
-  ];
-  for (const [name, path] of imagePickers) {
-    await goTo(path, ".avatar-pick");
-    // Counted inside the field that holds the image, and outside the common
-    // control within it. It used to count every button on the page with that
-    // wording, which caught the thing it was written for and also anything else
-    // that ever says "Remove" — the front page editor says it once per module.
-    // The question it is asking is "did this image picker get migrated", and
-    // that question lives in that field.
-    const same = await evaluate(`
-      const pick = document.querySelector(".avatar-pick");
-      const field = pick?.closest(".field") ?? document.body;
-      return {
-        pick: !!pick,
-        old: [...field.querySelectorAll("button")]
-          .filter(b => /Elige|Choose|Quitar|Remove/.test(b.textContent))
-          .filter(b => !b.closest(".avatar-pick")).length,
-      };
-    `);
-    check(`${name} picks an image the same way the wizard does`, same.pick === true && same.old === 0,
-      JSON.stringify(same));
+  // Outside the wizard a picture is changed from the head of its page, inside the frame, and nowhere else.
+  for (const [name, path, pick] of [
+    ["profile", "/panel/account", "[data-pick-avatar]"],
+    ["personalisation", "/panel/personalization", "[data-pick-logo]"],
+  ] as const) {
+    await goTo(path, ".set-head");
+    const head = await evaluate(`return document.querySelectorAll(".set-head__act ${pick}").length;`);
+    await goTo(path + "/name", ".set-form");
+    const inner = await evaluate(`return document.querySelectorAll("${pick}, .avatar-pick").length;`);
+    check(`${name} changes its picture from the head of its page`, head === 1 && inner === 0, JSON.stringify({ head, inner }));
   }
 
   // The panel uses the window rather than a column on the left of it.

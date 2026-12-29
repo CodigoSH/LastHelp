@@ -65,33 +65,29 @@ describe("the page", () => {
     const html = notificationsScreen(channel, ready, text);
     expect(html).toContain("[push.title]");
     expect(html).toContain("data-push-toggle");
-    expect(html).toContain('href="/panel/notifications/channel"');
-    const inner = notificationsScreen(channel, ready, text, "channel");
-    expect(inner).toContain('href="/panel/notifications/channel/7"');
-    expect(inner).toContain('href="/panel/notifications/channel/new"');
-    expect(inner).toContain('class="set-back" href="/panel/notifications"');
-    expect(inner).not.toContain("data-push-toggle");
+    expect(html).toContain('href="/panel/notifications/channel/7"');
+    expect(html).toContain('href="/panel/notifications/channel/new"');
 
     const saved = notificationsScreen(channel, ready, text, "7");
     expect(saved).toContain('class="channel"');
     expect(saved).toContain('data-id="7"');
     expect(saved).toContain("data-channel-delete");
-    expect(saved).toContain('class="set-back" href="/panel/notifications/channel"');
+    expect(saved).toContain('class="set-back" href="/panel/notifications"');
     const fresh = notificationsScreen(channel, ready, text, "new");
     expect(fresh).toContain('class="channel"');
     expect(fresh).not.toContain("data-channel-delete");
   });
 
   test("a list says how each channel did, and stops at ten", () => {
-    const failed = notificationsScreen({ channels: [{ id: 1, kind: "ntfy", last_at: 5, error: "error.channel_denied" }], updates: false }, null, text, "channel");
+    const failed = notificationsScreen({ channels: [{ id: 1, kind: "ntfy", last_at: 5, error: "error.channel_denied" }], updates: false }, null, text);
     expect(failed).toContain('<span class="is-warn">when · [error.channel_denied]</span>');
-    const sent = notificationsScreen({ channels: [{ id: 1, kind: "ntfy", last_at: 5 }], updates: true }, null, text, "channel");
+    const sent = notificationsScreen({ channels: [{ id: 1, kind: "ntfy", last_at: 5 }], updates: true }, null, text);
     expect(sent).toContain('<span class="is-ok">[channels.sentAt]</span>');
     expect(sent).toContain('name="updates" checked');
-    const none = notificationsScreen({ channels: [], updates: false }, null, text, "channel");
+    const none = notificationsScreen({ channels: [], updates: false }, null, text);
     expect(none).not.toContain("data-channel-updates");
     const full = { channels: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, kind: "ntfy" })), updates: false };
-    expect(notificationsScreen(full, null, text, "channel")).not.toContain("data-channel-add");
+    expect(notificationsScreen(full, null, text)).not.toContain("/panel/notifications/channel/new");
   });
 
   test("a kind that points nowhere of its own is not offered twice", () => {
@@ -104,7 +100,7 @@ describe("the page", () => {
     const html = notificationsScreen(null, ready, text);
     expect(html).toContain("[push.title]");
     expect(html).toContain("data-push-toggle");
-    expect(html).not.toContain("[panel.channelServer]");
+    expect(html).not.toContain("[channels.box]");
     expect(html).not.toContain("/panel/notifications/channel");
   });
 

@@ -7,8 +7,8 @@ those tokens**: keep it on another machine, where only you can read it.
 
 ## Making one
 
-As the administrator, open **Backups**, under **This server**, and press **Download a
-backup**, which asks for your password. LastHelp takes a consistent snapshot of the running database and offers it
+As the administrator, open **Backups**, under **This server**, then **Create a backup**,
+and press **Download a backup**, which asks for your password. LastHelp takes a consistent snapshot of the running database and offers it
 as `lasthelp-<date>-<time>.db`, with the time in UTC. There is nothing to stop first.
 
 Backups and restores run one at a time: a second one asked for meanwhile is told to wait.
@@ -25,8 +25,8 @@ since the copy was made does not come back.
 
 ### From the panel
 
-As the administrator, open **Backups**, under **This server**, press **Choose backup
-file** and pick the copy. LastHelp checks that it is one of its own backups, from a
+As the administrator, open **Backups**, under **This server**, then **Restore a backup**,
+press **Choose backup file** and pick the copy. LastHelp checks that it is one of its own backups, from a
 version no newer than the one installed, and leaves it waiting. **Restart the server
 to apply it** (`sudo systemctl restart lasthelp`, or `docker restart lasthelp`):
 until then everything carries on as before.

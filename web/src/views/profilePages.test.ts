@@ -34,6 +34,6 @@ describe("the profile", () => {
     expect(html).toContain('class="set-back" href="/panel/account"');
     expect(html).toContain("profile-password");
     expect(html).not.toContain("profile-username");
-    expect(profileScreen(me, text, [], two, passkeys, "name")).toContain("data-pick-avatar");
+    expect(profileScreen(me, text, [], two, passkeys, "name")).toContain("profile-username");
   });
 });

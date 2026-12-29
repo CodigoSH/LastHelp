@@ -1853,7 +1853,7 @@ dialog .modal-foot .button.danger[type="submit"] { background: #b91c1c; border-c
 
 /* The fields keep their measure; the buttons run to the card's edge, where every action ends. */
 .credentials > :not(.settings-actions),
-.channel > :not(.settings-actions) { max-inline-size: 28rem; }
+.channel > :not(.settings-actions, .set-pad, .set-foot) { max-inline-size: 28rem; }
 .channel-fields, .channel-mail { display: grid; gap: 0.35rem; }
 
 .exports { font-size: 0.875rem; margin-block: 0.5rem 0; }
@@ -5675,31 +5675,6 @@ a.bento-card:hover {
 }
 
 /* The roles somebody holds, one per row with the way to take it back. */
-.grants {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 1rem;
-  display: grid;
-  gap: 0.4rem;
-}
-
-.grants li {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.grants li span:nth-child(2) {
-  flex: 1;
-}
-
-.grants-title {
-  margin: 1.25rem 0 0.5rem;
-  font-size: 0.95rem;
-}
 
 /* The kind, as a shape plus a word: the icon is what the eye finds in a list of
    twenty, the word is what makes it nameable. */
@@ -6303,7 +6278,6 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
 /* The light behind the mark: the product is what this card is about, so it
    is lit from behind that. */
 
-
 .about-state {
   display: inline-flex;
   align-items: center;
@@ -6405,42 +6379,16 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
 /* How full the disk is. A <meter>, so its length is an attribute and not a
    style; accent while there is room, amber past three quarters, red past
    nine tenths — the element's own low, high and optimum. */
-.about-meter {
-  appearance: none;
-  inline-size: 100%;
-  block-size: 6px;
-  margin: 0.15rem 0 0;
-  border: 0;
-  border-radius: var(--radius-detail);
-  background: rgba(127, 127, 127, 0.18);
-}
-
-.about-meter::-webkit-meter-bar { block-size: 6px; border: 0; border-radius: var(--radius-detail); background: rgba(127, 127, 127, 0.18); }
-.about-meter::-webkit-meter-optimum-value { border-radius: var(--radius-detail); background: var(--accent); }
-.about-meter::-webkit-meter-suboptimum-value { border-radius: var(--radius-detail); background: var(--warning-color); }
-.about-meter::-webkit-meter-even-less-good-value { border-radius: var(--radius-detail); background: var(--danger-color); }
-.about-meter::-moz-meter-bar { border-radius: var(--radius-detail); background: var(--accent); }
-.about-meter:-moz-meter-sub-optimum::-moz-meter-bar { background: var(--warning-color); }
-.about-meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: var(--danger-color); }
 
 /* What needs the administrator: one card under the product. Amber when anything is wrong, blue when
    all there is to say is information, green and quiet when there is nothing; the count in the tone,
    the worst three by name beside it, and the way to all of them at the foot. */
 /* A state as a dot: the tone of an item, or whether a setting is on. Off is grey, not red: off is a choice. */
-.about-dot { display: inline-block; inline-size: 7px; block-size: 7px; margin-inline-end: 8px; border-radius: 50%; vertical-align: 1px; background: var(--text-dim); opacity: 0.45; }
-.about-dot.bad { background: var(--danger-color); opacity: 1; }
-.about-dot.warn { background: var(--warning-color); opacity: 1; }
-.about-dot.info { background: var(--hue-open); opacity: 1; }
-.about-dot.ok { background: var(--success-color); opacity: 1; }
 
 /* The discreet way to the server's facts: a small pill in the product card's corner. */
 
 /* In the attention dialog: each line's mark in its tone, and the fix under the reason. */
-.about-modal .ov-need { align-items: flex-start; padding: 12px; }
-.about-modal .ov-need.bad .ov-need-mark { color: var(--danger-text); border-color: rgba(var(--danger-rgb), 0.4); background: rgba(var(--danger-rgb), 0.08); }
-.about-modal .ov-need.warn .ov-need-mark { color: var(--warning-text); border-color: rgba(var(--warning-rgb), 0.4); background: rgba(var(--warning-rgb), 0.08); }
-.about-modal .ov-need.info .ov-need-mark { color: var(--hue-open); }
-.about-modal .ov-need-text .about-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 6px; }
+
 .about-fix .ov-more { align-self: auto; margin: 0; }
 .about-fix .about-code { display: inline-flex; align-items: center; gap: 4px; max-inline-size: 100%; }
 .about-code-copy {
@@ -6475,33 +6423,7 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
 /* The dialogs of About — what needs the administrator, and the server's details. They are drawn on paper: the sheet
    half see-through over a blur, 640 wide inside a padding of 24, a title in the page's own type over a rule, a group's
    name over a card of label and value lines, a bar under a value that has one. */
-.modal.ov-modal.about-modal {
-  inline-size: min(690px, calc(100vw - 2rem));
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--sheet) 50%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-.about-modal .ov-modal-body { gap: 0; }
-.about-modal .ov-sub { margin: 16px 0 6px; font: 600 10.5px/1.4 var(--font-mono); letter-spacing: 0.06em; }
-.about-modal .ov-modal-foot { margin-block-start: 16px; }
-.about-modal .ov-modal-foot .button { min-inline-size: 160px; }
-.about-kvs { border: 1px solid var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 70%, transparent); }
-.about-kv {
-  display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
-  align-items: center;
-  column-gap: 16px;
-  padding: 10px 14px;
-  border-block-start: 1px solid var(--border);
-  font-size: 13px;
-  line-height: normal;
-}
-.about-kv:first-child { border-block-start: 0; }
-.about-k { color: var(--text-dim); }
-.about-v { min-inline-size: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.about-v small { margin-inline-start: 6px; font-weight: 400; color: var(--text-dim); }
-.about-kv .about-meter { grid-column: 2; margin-block-start: 6px; }
+
 .about-support {
   inline-size: 100%;
   margin-block-start: 12px;
@@ -6512,12 +6434,6 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
   color: var(--text-main);
   font: 500 12px/1.5 var(--font-mono);
   resize: none;
-}
-
-@media (max-width: 40rem) {
-
-  .about-kv { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
-  .about-kv .about-meter { grid-column: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7534,7 +7450,7 @@ a.ov-row:hover { background: var(--surface-dim); }
    gives way, so the button and the tag at the end keep their words whole in any language. */
 /* The second step's card is drawn again in place, step by step; the box that holds it has none of its
    own, so the card sits in the settings grid like the others. */
-.two-step-host { display: contents; }
+
 /* White behind the QR in both themes: a code on a dark ground is one some cameras will not read. */
 .two-step-qr { inline-size: fit-content; margin-block: 16px; padding: 8px; border-radius: var(--radius); background: #fff; line-height: 0; }
 .two-step-secret {
@@ -7566,50 +7482,25 @@ a.ov-row:hover { background: var(--surface-dim); }
 .two-step-low { color: var(--warning-text); }
 
 /* A passkey in the list: a key in the round place a person's picture takes in the other lists. */
-.passkey-mark {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 36px;
-  block-size: 36px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--accent-wash);
-  color: var(--accent-text);
-}
+
 /* The way in and, beside it, a passkey: a square key as tall as the button, outlined rather than
    filled, so it reads as the second way and not a rival to the first. */
 /* One grid for the head and every line, each line a subgrid of it, so a column is as wide as its widest
    cell from the head to the last line and the heads stand over what they name. */
-.sessions-list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 18px; row-gap: 6px; }
-.sessions-head,
-.sessions-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
-.sessions-head { padding: 4px 13px 2px; font: 600 10.5px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
-.sessions-row { min-block-size: 52px; padding: 6px 12px; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--panel); }
-.sessions-row.is-current { border-color: var(--accent-line); background: var(--accent-wash); }
-.sessions-row__who { display: flex; align-items: center; gap: 10px; min-inline-size: 0; }
-.sessions-dot { flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--text-dim); opacity: 0.35; }
-.sessions-dot--on { background: var(--success-color); opacity: 1; box-shadow: 0 0 0 3px rgba(var(--success-rgb), 0.16); }
-.sessions-row__device { min-inline-size: 0; overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.sessions-row__ip { overflow: hidden; font: 500 12px/1.3 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+
 /* The address is a run of digits read left to right; in a right-to-left page it still sits at its column's start. */
-[dir="rtl"] .sessions-row__ip { text-align: end; }
-.sessions-row__seen { font-size: 12.5px; color: var(--text-dim); white-space: nowrap; }
-.sessions-row__act { display: flex; justify-content: flex-end; }
-.sessions-row__act .button,
-.sessions-row__act .mono-tag { min-inline-size: 128px; text-align: center; white-space: nowrap; box-sizing: border-box; }
+
 [data-sessions-body] .ov-modal-foot { margin-block-start: 16px; }
 [data-sessions-body] .form-error { margin: 10px 0 0; }
 
 @media (max-width: 40rem) {
-  .sessions-head { display: none; }
-  .sessions-list { display: flex; flex-direction: column; gap: 6px; }
-  .sessions-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; row-gap: 2px; padding-block: 8px; }
-  .sessions-row__who { grid-column: 1 / -1; }
-  .sessions-row__ip,
-  .sessions-row__seen { grid-column: 1; }
-  .sessions-row__act { grid-column: 2; grid-row: 2 / span 2; }
-  .sessions-row__act .button,
-  .sessions-row__act .mono-tag { min-inline-size: 0; }
+  
+  
+  
+  
+  
+  
+  
   [data-sessions-body] .ov-modal-foot .button { inline-size: 100%; }
 }
 .ov-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
@@ -9016,8 +8907,7 @@ button.project:first-child { border-width: 0; }
 
 .admin-main :not(.wizard) .field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),
 .admin-main :not(.wizard) .field textarea,
-.admin-main .input-row input,
-.admin-main .logo-row input {
+.admin-main .input-row input {
   box-sizing: border-box;
   inline-size: 100%;
   max-inline-size: var(--field);
@@ -9134,11 +9024,8 @@ button.project:first-child { border-width: 0; }
 }
 
 /* The word list: an add form on one line, the hint under it, and the rows. */
-.word-add { display: flex; align-items: flex-end; gap: 12px; margin-block-start: 12px; }
-.settings-card .word-add .field { flex: 1; min-inline-size: 0; margin: 0; }
 .word-add .button { flex: none; }
-.word-help { margin: 8px 0 4px; }
-.settings-card .word-help + .settings-list { margin-block-start: 16px; }
+.set-pad .word-help { margin-block: 8px 4px; }
 .word-edit { display: flex; align-items: center; gap: 6px; flex: 1; min-inline-size: 0; }
 .word-edit input { flex: 1; min-inline-size: 0; }
 /* The decision row wraps: in the reports pane the buttons do not fit beside the
@@ -9151,7 +9038,6 @@ button.project:first-child { border-width: 0; }
 .pager-prev svg { transform: scaleX(calc(-1 * var(--rtl-flip))); }
 .pager-next svg { transform: scaleX(var(--rtl-flip)); }
 .pager .icon-button[disabled] { opacity: 0.35; cursor: default; pointer-events: none; }
-@media (max-width: 480px) { .word-add { flex-direction: column; align-items: stretch; } }
 
 .settings-item:hover { border-color: rgba(var(--accent-rgb), 0.4); background: rgba(var(--accent-rgb), 0.04); }
 
@@ -9207,13 +9093,6 @@ button.project:first-child { border-width: 0; }
 .state-mark b { font-weight: 600; }
 
 /* The profile header: the picture, and the name with its tags beside it. */
-.profile-head { display: flex; align-items: center; gap: 20px; margin: 8px 0 32px; }
-.profile-who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.profile-name { font-size: 17.5px; font-weight: 600; }
-.profile-role { font-size: 16px; color: var(--text-main); }
-
-.logo-row { display: flex; align-items: center; gap: 12px; }
-.logo-row input { flex: 1; }
 
 /* A segmented control, for the theme: small, one line, the chosen segment
    raised. */
@@ -9262,20 +9141,12 @@ button.project:first-child { border-width: 0; }
   .settings-row { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
   /* A switch is small enough to stay at the end of its line. */
   .settings-row:has(> .toggle) { grid-template-columns: minmax(0, 1fr) auto; }
-  .profile-head { flex-direction: column; align-items: flex-start; }
+  
   .si-tags { display: none; }
 }
 
 /* The logo is a square tile with a border beside the name, not a round
    portrait: a mark is not a face. */
-.logo-row .avatar,
-.logo-row .logo-preview {
-  inline-size: 48px;
-  block-size: 48px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  object-fit: contain;
-}
 
 /* The accent swatches: 32px squares with a 4px
    radius and a faint border, growing a little under the pointer; the chosen
@@ -10214,8 +10085,7 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
    ring: whoever got there with the keyboard saw nothing. */
 .admin-main :not(.wizard) .field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):focus-visible,
 .admin-main :not(.wizard) .field textarea:focus-visible,
-.admin-main .input-row input:focus-visible,
-.admin-main .logo-row input:focus-visible {
+.admin-main .input-row input:focus-visible {
   border-color: var(--accent);
   box-shadow: var(--ring);
 }
@@ -10457,6 +10327,79 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 .set-row__ctl .field label:not(.accent-swatch) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .set-row__lead:has(.avatar) { inline-size: 36px; }
 .set-row__lead .avatar { inline-size: 36px; block-size: 36px; }
+/* Inside a box, around what is not a row. */
+.set-pad { padding: 20px 18px 16px; }
+.set-pad p { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); overflow-wrap: anywhere; text-wrap: pretty; }
+.set-pad > p:first-child { margin-block-start: 0; }
+.set-about { margin: 0 4px; font-size: 13px; line-height: 1.5; color: var(--text-dim); text-wrap: pretty; }
+.set-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+.set-fields--three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.set-fields > .channel-fields:not([hidden]), .set-fields > .channel-mail:not([hidden]) { display: contents; }
+.set-form { display: flex; align-items: flex-end; gap: 10px; }
+.set-form > .field { flex: 1; min-inline-size: 0; }
+.admin-main :is(.set-fields, .set-form) .field { margin: 0; min-inline-size: 0; }
+.admin-main :is(.set-fields, .set-form) :is(input, select, .select) { inline-size: 100%; max-inline-size: none; }
+.set-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-block-start: 1px solid var(--border); }
+.set-foot__two { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-tag { margin-inline-start: 7px; padding: 1px 7px; border: 1px solid var(--border); border-radius: var(--radius-tag); font: normal 500 11px/1.5 var(--font-sans); color: var(--text-dim); }
+.set-row__ctl .set-tag { margin: 0; }
+.set-dot { flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--text-dim); opacity: 0.45; }
+.set-dot--ok { background: var(--success-color); opacity: 1; }
+.set-head__icon .avatar { inline-size: 46px; block-size: 46px; }
+.set-head__logo { inline-size: 40px; block-size: 40px; object-fit: contain; }
+
+/* A board in small for each theme; the chosen one is ringed. */
+.theme-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 22px 18px 14px; }
+.theme-pick { display: grid; gap: 9px; min-inline-size: 0; padding: 4px; border: 0; background: none; color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.theme-pick[aria-pressed="true"] { color: var(--text-main); }
+.theme-pick__board { position: relative; display: block; border-radius: var(--radius); outline: 2px solid transparent; outline-offset: 2px; transition: outline-color 0.2s; }
+.theme-pick:hover .theme-pick__board { outline-color: var(--border); }
+.theme-pick[aria-pressed="true"] .theme-pick__board { outline-color: var(--accent); }
+.theme-pick__name { display: flex; align-items: center; justify-content: center; gap: 7px; min-inline-size: 0; }
+.theme-pick__name svg { flex: none; }
+.mini { --mini-bg: #121212; --mini-tile: #232120; --mini-line: rgba(255, 255, 255, 0.1); display: block; block-size: 98px; padding: 7px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--mini-bg); overflow: hidden; }
+.mini--light { --mini-bg: #eef0f4; --mini-tile: #fff; --mini-line: rgba(0, 0, 0, 0.08); }
+.mini + .mini { position: absolute; inset: 0; clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%); }
+.mini__bar { display: block; block-size: 8px; margin-block-end: 6px; border: 1px solid var(--mini-line); border-radius: var(--radius-detail); background: var(--mini-tile); }
+.mini__grid { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 19px; grid-auto-flow: dense; gap: 4px; }
+.mini__grid i { border: 1px solid var(--mini-line); border-radius: var(--radius-detail); background: var(--mini-tile); }
+.mini__grid i.on { background: var(--accent); border-color: transparent; }
+.mini__w2 { grid-column: span 2; }
+.mini__w3 { grid-column: span 3; }
+
+/* The machine in figures, and the installation in two columns. */
+.about-kpis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-block-size: 62px; padding: 22px 6px 14px; }
+.about-kpi { min-inline-size: 0; padding: 0 12px; }
+.about-kpi + .about-kpi { border-inline-start: 1px solid var(--border); }
+.about-kpi__k { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 10.5px/1.5 var(--font-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-dim); }
+.about-kpi b { display: block; block-size: 31px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 23px; font-weight: 700; line-height: 31px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text-main); }
+.about-kpi b small { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text-dim); }
+.about-kpi b.about-kpi__words { font-size: 17px; }
+.about-kpi__track, .about-kpi__gap { display: block; inline-size: 100%; block-size: 3px; margin: 3px 0 8px; border-radius: 2px; overflow: hidden; }
+.about-kpi__track { background: var(--border); fill: var(--text-dim); }
+.about-kpi__track:dir(rtl) { transform: scaleX(-1); }
+.about-kpi--warn .about-kpi__track { fill: var(--warning-color); }
+.about-kpi--bad .about-kpi__track { fill: var(--danger-color); }
+.about-kpi__s { display: block; font-size: 12px; line-height: 1.5; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.about-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin: 0; padding: 18px 18px 10px; font-size: 12.5px; }
+.about-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.about-facts dt { color: var(--text-dim); }
+.about-facts dd { min-inline-size: 0; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: anywhere; color: var(--text-main); }
+
+@media (max-width: 560px) {
+  .set-fields, .set-fields--three, .about-facts { grid-template-columns: minmax(0, 1fr); }
+  .set-form, .set-foot { flex-direction: column; align-items: stretch; }
+  .set-foot { flex-direction: column-reverse; }
+  .set-foot > span:empty { display: none; }
+  .set-back ~ .set-head__act { padding-inline-start: 22px; }
+  .admin-main :is(.set-foot, .set-form) .button { justify-content: center; }
+  .theme-picks { gap: 10px; padding-inline: 14px; }
+  .mini { block-size: 76px; }
+  .mini__grid { grid-auto-rows: 13px; gap: 3px; }
+  .about-kpis { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+  .about-kpi:nth-child(odd) { border: 0; }
+}
+
 .set-page .instance-settings { display: grid; }
 .set-head__fig > .ph-mark { inline-size: 100%; block-size: 100%; margin: 0; }
 .set-page > .ph-tags { margin: -8px 4px; }
@@ -10466,11 +10409,11 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 .admin-main:has(> .set-page, > .settings.about) { background: var(--sheet); }
 .set-page .bento-card, .settings.about .bento-card { background: transparent; box-shadow: none; }
 .set-page .set-head { background: linear-gradient(110deg, var(--sheet), var(--panel) 70%); }
-.admin-main .set-head .set-head__act .button.primary { background: var(--accent-alt); border-color: var(--accent); color: #fff; box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.28); }
+.admin-main .set-head .set-head__act .button.primary,
+.admin-main .set-page :is(.set-foot, .set-form) .button.primary { background: var(--accent-alt); border-color: var(--accent); color: #fff; box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.28); }
 /* A box wears its name on its border. */
 .set-box > :last-child { border-end-start-radius: var(--radius-window); border-end-end-radius: var(--radius-window); }
-.set-box__body { display: grid; gap: 10px; padding: 4px 18px 14px; }
-.set-box__body:empty { display: none; }
+
 .set-row > .icon { flex: none; opacity: 0.7; transform: scaleX(var(--rtl-flip)); }
 button.set-row { inline-size: 100%; border: 0; background: none; font: inherit; font-size: 12.5px; line-height: 1.45; text-align: start; cursor: pointer; }
 .set-box button.set-row + button.set-row, .set-box button.set-row + .set-row, .set-box [data-attention-host] + .set-row { border-block-start: 1px solid var(--border); }
@@ -10478,20 +10421,6 @@ button.set-row { inline-size: 100%; border: 0; background: none; font: inherit; 
 .set-row__ctl [data-accent-row] .field-head { display: none; }
 
 /* Themes, each drawn as what it looks like. */
-.theme-pictures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 14px 18px 16px; }
-.theme-pictures button { display: grid; gap: 10px; justify-items: center; padding: 0; border: 0; background: none; color: var(--text-dim); font: inherit; font-size: 13px; cursor: pointer; }
-.theme-pictures button[aria-pressed="true"] { color: var(--text-main); }
-.theme-thumb { position: relative; display: block; inline-size: 100%; aspect-ratio: 1.85; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.theme-thumb::before, .theme-thumb::after { content: ""; position: absolute; inset-inline: 8%; inset-block-start: 12%; block-size: 10%; border-radius: 3px; }
-.theme-thumb::after { inset-inline-start: 58%; inset-block-start: 30%; block-size: 52%; background: var(--accent); }
-.theme-thumb.is-light { background: #eef0f4; }
-.theme-thumb.is-light::before { background: #fff; }
-.theme-thumb.is-dark { background: #121212; }
-.theme-thumb.is-dark::before { background: #2c2c2c; }
-.theme-thumb.is-system { background: linear-gradient(105deg, #eef0f4 50%, #121212 50%); }
-.theme-thumb.is-system::before { background: rgba(136, 136, 136, 0.5); }
-.theme-pictures button[aria-pressed="true"] .theme-thumb { border: 2px solid var(--accent); }
-.theme-pictures button:focus-visible .theme-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Info: the product in a card across, then what is about this server, then the links. */
 .settings.about { gap: 23px; }
@@ -10519,7 +10448,7 @@ button.set-row { inline-size: 100%; border: 0; background: none; font: inherit; 
   .about-hero .um-tiles { inset-inline-start: 50%; }
   .about-state { justify-self: center; }
   .about-update > .button { align-self: stretch; justify-content: center; margin-block-start: 8px; }
-  .theme-pictures { gap: 8px; padding: 12px; }
+  
 }
 
 /* A form's dialog has one action, across it; the cross is the way out. */
