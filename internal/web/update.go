@@ -397,6 +397,10 @@ var (
 
 func keyForUpdateError(err error) string {
 	switch {
+	case errors.Is(err, syscall.ENOSPC):
+		return "error.update_disk_full"
+	case errors.Is(err, updater.ErrDownload):
+		return "error.update_download"
 	case errors.Is(err, updater.ErrNoKeys):
 		return "error.update_unverifiable"
 	case errors.Is(err, updater.ErrUnsigned), errors.Is(err, updater.ErrBadSignature):

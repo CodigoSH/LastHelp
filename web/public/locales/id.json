@@ -1279,5 +1279,7 @@
   "update.stepOf": "Langkah {step} dari {total}",
   "update.doneTitle": "Kini Anda memakai {version}",
   "update.stillOn": "Masih di {version}, tetap berjalan",
-  "error.update_running": "Pembaruan sedang dipasang."
+  "error.update_running": "Pembaruan sedang dipasang.",
+  "error.update_disk_full": "Ruang disk tidak cukup untuk memperbarui. Kosongkan ruang lalu coba lagi.",
+  "error.update_download": "Unduhan tidak selesai. Tidak ada yang berubah; coba lagi."
 }

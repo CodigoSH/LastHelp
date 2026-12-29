@@ -2,11 +2,16 @@ package web
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/updater"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -347,5 +352,19 @@ func TestOnlyOneUpdateRunsAtATime(t *testing.T) {
 	raw, _ := io.ReadAll(status.Body)
 	if !strings.Contains(string(raw), `"updating":true`) || forge.asked() != before {
 		t.Errorf("an update under way was not said, or the forge was asked meanwhile: %s", raw)
+	}
+}
+
+// A failure says what happened: a full disk and a download that broke are not
+// "the update failed".
+func TestAFailedUpdateSaysWhatHappened(t *testing.T) {
+	for err, want := range map[error]string{
+		fmt.Errorf("writing the candidate: %w", &os.PathError{Op: "write", Path: "x", Err: syscall.ENOSPC}): "error.update_disk_full",
+		fmt.Errorf("%w: unexpected EOF", updater.ErrDownload):                                               "error.update_download",
+		errors.New("anything else"): "error.update_failed",
+	} {
+		if got := keyForUpdateError(err); got != want {
+			t.Errorf("%v is said as %s, want %s", err, got, want)
+		}
 	}
 }

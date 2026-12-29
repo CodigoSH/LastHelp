@@ -1279,5 +1279,7 @@
   "update.stepOf": "Passo {step} di {total}",
   "update.doneTitle": "Ora hai la {version}",
   "update.stillOn": "Ancora alla {version}, in funzione",
-  "error.update_running": "Un aggiornamento è già in fase di installazione."
+  "error.update_running": "Un aggiornamento è già in fase di installazione.",
+  "error.update_disk_full": "Spazio su disco insufficiente per l’aggiornamento. Libera spazio e riprova.",
+  "error.update_download": "Il download non è terminato. Non è cambiato nulla; riprova."
 }

@@ -1279,5 +1279,7 @@
   "update.stepOf": "مرحلہ {step} از {total}",
   "update.doneTitle": "اب آپ کے پاس {version} ہے",
   "update.stillOn": "اب بھی {version} چل رہا ہے",
-  "error.update_running": "ایک اپ ڈیٹ پہلے ہی انسٹال ہو رہی ہے۔"
+  "error.update_running": "ایک اپ ڈیٹ پہلے ہی انسٹال ہو رہی ہے۔",
+  "error.update_disk_full": "اپ ڈیٹ کے لیے ڈسک میں کافی جگہ نہیں۔ کچھ جگہ خالی کرکے دوبارہ کوشش کریں۔",
+  "error.update_download": "ڈاؤن لوڈ مکمل نہیں ہوا۔ کچھ نہیں بدلا؛ دوبارہ کوشش کریں۔"
 }

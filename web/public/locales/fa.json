@@ -1279,5 +1279,7 @@
   "update.stepOf": "گام {step} از {total}",
   "update.doneTitle": "اکنون {version} را دارید",
   "update.stillOn": "همچنان روی {version} و در حال اجرا",
-  "error.update_running": "یک به‌روزرسانی در حال نصب است."
+  "error.update_running": "یک به‌روزرسانی در حال نصب است.",
+  "error.update_disk_full": "فضای دیسک برای به‌روزرسانی کافی نیست. کمی فضا آزاد کنید و دوباره تلاش کنید.",
+  "error.update_download": "بارگیری کامل نشد. چیزی تغییر نکرده است؛ دوباره تلاش کنید."
 }

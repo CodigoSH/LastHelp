@@ -1279,5 +1279,7 @@
   "update.stepOf": "Шаг {step} из {total}",
   "update.doneTitle": "Теперь у вас {version}",
   "update.stillOn": "По-прежнему работает {version}",
-  "error.update_running": "Обновление уже устанавливается."
+  "error.update_running": "Обновление уже устанавливается.",
+  "error.update_disk_full": "Недостаточно места на диске для обновления. Освободите место и повторите попытку.",
+  "error.update_download": "Загрузка не завершилась. Ничего не изменено; повторите попытку."
 }

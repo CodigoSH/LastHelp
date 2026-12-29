@@ -1279,5 +1279,7 @@
   "update.stepOf": "Adım {step} / {total}",
   "update.doneTitle": "Artık {version} yüklü",
   "update.stillOn": "{version} hâlâ yüklü ve çalışıyor",
-  "error.update_running": "Bir güncelleme zaten yükleniyor."
+  "error.update_running": "Bir güncelleme zaten yükleniyor.",
+  "error.update_disk_full": "Güncelleme için yeterli disk alanı yok. Yer açıp yeniden deneyin.",
+  "error.update_download": "İndirme tamamlanmadı. Hiçbir şey değişmedi; yeniden deneyin."
 }

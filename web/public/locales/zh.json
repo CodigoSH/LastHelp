@@ -1279,5 +1279,7 @@
   "update.stepOf": "第 {step} 步，共 {total} 步",
   "update.doneTitle": "现在是 {version}",
   "update.stillOn": "仍在使用 {version}，运行正常",
-  "error.update_running": "正在安装更新。"
+  "error.update_running": "正在安装更新。",
+  "error.update_disk_full": "磁盘空间不足，无法更新。请释放空间后重试。",
+  "error.update_download": "下载未完成。未做任何更改，请重试。"
 }

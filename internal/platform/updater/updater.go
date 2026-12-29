@@ -63,6 +63,9 @@ var (
 	// ErrBadChecksum means the binary is not the one that was signed.
 	ErrBadChecksum = errors.New("the downloaded binary does not match the signed checksums")
 
+	// ErrDownload means the binary did not arrive whole.
+	ErrDownload = errors.New("the download did not finish")
+
 	// ErrWontRun means the candidate could not start here.
 	ErrWontRun = errors.New("the downloaded binary did not run on this machine")
 
@@ -253,7 +256,7 @@ func (u Updater) Apply(ctx context.Context, release Release, dbPath string, prog
 	report(StepDownload, assetName)
 	binary, err := u.fetch(ctx, base+"/"+assetName, MaxBinaryBytes)
 	if err != nil {
-		return fmt.Errorf("downloading %s: %w", assetName, err)
+		return fmt.Errorf("%w: %s: %w", ErrDownload, assetName, err)
 	}
 
 	report(StepVerify, assetName)

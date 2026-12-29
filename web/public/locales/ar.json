@@ -1279,5 +1279,7 @@
   "update.stepOf": "الخطوة {step} من {total}",
   "update.doneTitle": "لديك الآن {version}",
   "update.stillOn": "ما زال الإصدار {version} يعمل",
-  "error.update_running": "يجري تثبيت تحديث بالفعل."
+  "error.update_running": "يجري تثبيت تحديث بالفعل.",
+  "error.update_disk_full": "لا توجد مساحة كافية على القرص للتحديث. حرّر بعض المساحة وحاول مرة أخرى.",
+  "error.update_download": "لم يكتمل التنزيل. لم يتغير شيء؛ حاول مرة أخرى."
 }

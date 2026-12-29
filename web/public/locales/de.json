@@ -1279,5 +1279,7 @@
   "update.stepOf": "Schritt {step} von {total}",
   "update.doneTitle": "Jetzt läuft {version}",
   "update.stillOn": "Weiterhin auf {version}, läuft normal",
-  "error.update_running": "Ein Update wird bereits installiert."
+  "error.update_running": "Ein Update wird bereits installiert.",
+  "error.update_disk_full": "Nicht genügend Speicherplatz für das Update. Schaffe Platz und versuche es erneut.",
+  "error.update_download": "Der Download wurde nicht abgeschlossen. Nichts wurde geändert; versuche es erneut."
 }

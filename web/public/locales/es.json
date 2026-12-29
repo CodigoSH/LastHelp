@@ -1279,5 +1279,7 @@
   "update.stepOf": "Paso {step} de {total}",
   "update.doneTitle": "Ya tienes la {version}",
   "update.stillOn": "Sigues en la {version}, funcionando",
-  "error.update_running": "Ya se está instalando una actualización."
+  "error.update_running": "Ya se está instalando una actualización.",
+  "error.update_disk_full": "No hay espacio en disco para actualizar. Libera espacio e inténtalo de nuevo.",
+  "error.update_download": "La descarga no terminó. No se ha cambiado nada; inténtalo de nuevo."
 }
