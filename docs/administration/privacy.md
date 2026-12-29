@@ -46,6 +46,13 @@ All three are needed for something the visitor asked for or for security, and
 none carries personal data. In general that kind of cookie does not need a
 consent banner; confirm it for your own country.
 
+## What stays in their browser
+
+The theme and the language somebody picks are kept in their browser's own storage, so the next
+visit looks the same. What somebody starts typing on the front page is carried to the report
+form in the tab's storage, and dropped once the form reads it or the tab is closed. None of it
+is sent anywhere else.
+
 ## Where your visitors find your notice
 
 Add a link to it in the footer of the front page, from the front page editor.

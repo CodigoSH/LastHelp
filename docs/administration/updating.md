@@ -19,7 +19,7 @@ newer version is out.
 
 **Update** opens a window with the two versions and what changes, counted by
 kind, each of which opens its notes. A copy of the database is made first. Press
-**Update** there and the mark fills in as the seven steps below go by; the page
+**Update** there and the mark fills in as its seven steps go by; the page
 reloads once the new version answers. If a step fails, the window says what
 happened, that the previous version is still running, and offers **Retry**. It
 does not close halfway, and somebody who opens the panel while it runs, or
