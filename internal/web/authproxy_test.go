@@ -153,3 +153,36 @@ func TestSigningOutGoesOnToTheProxy(t *testing.T) {
 		t.Errorf("sign-out with no proxy: %d", got)
 	}
 }
+
+// A proxy that adds its header instead of replacing the visitor's sends two,
+// and the first is the visitor's choice. Two names are no name.
+func TestAHeaderSentTwiceSignsNobodyIn(t *testing.T) {
+	team := newInstanceWith(t, behindProxy("127.0.0.1/32", ""))
+	team.claim()
+
+	ask := func(names ...string) int {
+		req, err := http.NewRequest(http.MethodGet, team.server.URL+"/api/me", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range names {
+			req.Header.Add("Remote-User", name)
+		}
+		return status(t, mustDo(t, team.anonymous(), req))
+	}
+	if got := ask("owner"); got != http.StatusOK {
+		t.Fatalf("one name answered %d, so this proves nothing", got)
+	}
+	if got := ask("owner", "somebody"); got != http.StatusUnauthorized {
+		t.Errorf("two names answered %d, so one of them was believed", got)
+	}
+}
+
+func mustDo(t *testing.T, i *instance, req *http.Request) *http.Response {
+	t.Helper()
+	res, err := i.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}

@@ -23,12 +23,14 @@
 package outbound
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -75,6 +77,9 @@ func New(offline bool, timeout time.Duration) *Client {
 				}
 				if len(via) >= 5 {
 					return errors.New("too many redirects")
+				}
+				if via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+					return fmt.Errorf("refusing to follow a redirect from https to %s", req.URL.Scheme)
 				}
 				if req.URL.Host != via[0].URL.Host {
 					return fmt.Errorf("refusing to follow a redirect from %s to another host (%s)",
@@ -158,7 +163,8 @@ func allowed(u *url.URL) error {
 	// A name is resolved by the dialler, later and possibly to something else.
 	// Blocking by name here would be theatre; what this catches is the literal
 	// address, which is how the metadata endpoints are always reached.
-	ip := net.ParseIP(host)
+	literal, _, _ := strings.Cut(host, "%") // an IPv6 zone does not change the address
+	ip := net.ParseIP(literal)
 	if ip == nil {
 		return nil
 	}
@@ -176,10 +182,30 @@ var metadataAddresses = []net.IP{
 	net.ParseIP("169.254.169.254"), // AWS, GCP, Azure, DigitalOcean, OpenStack
 	net.ParseIP("169.254.170.2"),   // AWS ECS task metadata
 	net.ParseIP("fd00:ec2::254"),   // AWS IMDS over IPv6
+	net.ParseIP("fd20:ce::254"),    // GCP over IPv6
 	net.ParseIP("100.100.100.200"), // Alibaba Cloud
 }
 
+// embedsIPv4 are the IPv6 forms that carry an IPv4 address inside, as the
+// prefix before it and where its four bytes sit.
+var embedsIPv4 = []struct {
+	prefix []byte
+	at     int
+}{
+	{[]byte{0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0}, 12}, // NAT64
+	{[]byte{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 12},          // IPv4-compatible
+	{[]byte{0x20, 0x02}, 2},                                   // 6to4
+}
+
 func isMetadata(ip net.IP) bool {
+	if long := ip.To16(); long != nil && ip.To4() == nil {
+		for _, form := range embedsIPv4 {
+			if bytes.HasPrefix(long, form.prefix) && isMetadata(net.IPv4(
+				long[form.at], long[form.at+1], long[form.at+2], long[form.at+3])) {
+				return true
+			}
+		}
+	}
 	for _, blocked := range metadataAddresses {
 		if blocked != nil && blocked.Equal(ip) {
 			return true

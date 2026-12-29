@@ -54,9 +54,15 @@ func TestCloudMetadataIsRefused(t *testing.T) {
 		"http://169.254.169.254/latest/meta-data/",
 		"http://[fd00:ec2::254]/",
 		"http://100.100.100.200/",
+		"http://[::ffff:169.254.169.254]/",
+		"http://[::169.254.169.254]/",
+		"http://[64:ff9b::a9fe:a9fe]/",
+		"http://[2002:a9fe:a9fe::]/",
+		"http://[fd20:ce::254]/",
+		"http://[fd00:ec2::254%25eth0]/",
 	} {
-		if _, err := get(t, c, addr); err == nil {
-			t.Errorf("%s was allowed; no forge lives there and what does live there hands out credentials", addr)
+		if _, err := get(t, c, addr); err == nil || !strings.Contains(err.Error(), "metadata") {
+			t.Errorf("%s was not refused as metadata (%v); no forge lives there and what does live there hands out credentials", addr, err)
 		}
 	}
 }
@@ -199,5 +205,22 @@ func TestAReplyPastTheBoundIsAnErrorNotAShorterReply(t *testing.T) {
 	_ = resp.Body.Close()
 	if !errors.Is(err, ErrTooLarge) {
 		t.Errorf("a reply one byte past the bound read as %v, want ErrTooLarge", err)
+	}
+}
+
+// The same host over plain HTTP is not the same place: the token would travel
+// in the clear.
+func TestARedirectFromHTTPSToHTTPIsRefused(t *testing.T) {
+	c := New(false, time.Second)
+	hop := func(from, to string) error {
+		first, _ := http.NewRequest(http.MethodGet, from, nil)
+		next, _ := http.NewRequest(http.MethodGet, to, nil)
+		return c.http.CheckRedirect(next, []*http.Request{first})
+	}
+	if hop("https://forge.example/a", "http://forge.example/b") == nil {
+		t.Error("followed a redirect from https to http")
+	}
+	if err := hop("http://forge.example/a", "https://forge.example/b"); err != nil {
+		t.Errorf("refused the upgrade to https: %v", err)
 	}
 }

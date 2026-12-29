@@ -57,7 +57,13 @@ func proxiedName(p config.AuthProxy, r *http.Request) string {
 	if !FromAuthProxy(p, r) {
 		return ""
 	}
-	name := strings.TrimSpace(r.Header.Get(p.Header))
+	// Two values are a proxy that added its header after the visitor's instead
+	// of replacing it, and there is no telling which is which.
+	values := r.Header.Values(p.Header)
+	if len(values) != 1 {
+		return ""
+	}
+	name := strings.TrimSpace(values[0])
 	if name == "" || utf8.RuneCountInString(name) > maxProxyName || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		return ""
 	}

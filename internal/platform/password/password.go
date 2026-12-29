@@ -75,6 +75,13 @@ func Hash(plain string) (string, error) {
 	), nil
 }
 
+// within bounds the cost a stored hash may ask for, well above what Hash writes
+// so that it can be raised, and far below what would stop the server.
+func within(memory, time uint32, threads uint8, salt, key int) bool {
+	return memory <= 4*memoryCost && time >= 1 && time <= 4*timeCost &&
+		threads >= 1 && threads <= 16 && salt <= 64 && key >= 16 && key <= 64
+}
+
 // Verify checks a password against a stored hash.
 //
 // The comparison is constant-time. The parameters come from the stored string
@@ -104,6 +111,10 @@ func Verify(plain, encoded string) error {
 	}
 	want, err := base64.RawStdEncoding.DecodeString(parts[5])
 	if err != nil {
+		return ErrMismatch
+	}
+
+	if !within(memory, time, threads, len(salt), len(want)) {
 		return ErrMismatch
 	}
 

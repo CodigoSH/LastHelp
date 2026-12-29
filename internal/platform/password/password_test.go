@@ -139,3 +139,30 @@ func TestOnlyTwoHashesAreComputedAtOnce(t *testing.T) {
 		t.Fatal("the waiting hash never ran once the slots were free")
 	}
 }
+
+// The cost is read from the stored hash, and a restored copy is a file somebody
+// may have edited. A cost this server never wrote is refused, not paid: these
+// would ask for terabytes, run for hours or panic.
+func TestAStoredCostOutOfRangeIsRefused(t *testing.T) {
+	salt := base64.RawStdEncoding.EncodeToString(make([]byte, 16))
+	key := base64.RawStdEncoding.EncodeToString(make([]byte, 32))
+	for name, encoded := range map[string]string{
+		"memory":  "$argon2id$v=19$m=4294967295,t=3,p=2$" + salt + "$" + key,
+		"time":    "$argon2id$v=19$m=65536,t=4294967295,p=2$" + salt + "$" + key,
+		"no time": "$argon2id$v=19$m=65536,t=0,p=2$" + salt + "$" + key,
+		"threads": "$argon2id$v=19$m=65536,t=3,p=0$" + salt + "$" + key,
+		"length":  "$argon2id$v=19$m=65536,t=3,p=2$" + salt + "$" + strings.Repeat("A", 4096),
+		"empty":   "$argon2id$v=19$m=65536,t=3,p=2$" + salt + "$",
+	} {
+		done := make(chan error, 1)
+		go func() { done <- Verify("anything", encoded) }()
+		select {
+		case err := <-done:
+			if !errors.Is(err, ErrMismatch) {
+				t.Errorf("%s: got %v", name, err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: still computing", name)
+		}
+	}
+}
