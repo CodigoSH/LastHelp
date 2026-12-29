@@ -24,6 +24,7 @@ One binary, one SQLite file, no external services.
 - [Private organizations and projects](administration/private-boards.md)
 - [Updating](administration/updating.md)
 - [Backups](administration/backups.md)
+- [Full disk and damaged database](administration/troubleshooting.md)
 - [Keeping the queue readable](administration/anti-abuse.md)
 - [Search engines](administration/search-engines.md)
 - [What a visitor leaves behind](administration/privacy.md)
