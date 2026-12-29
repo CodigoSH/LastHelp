@@ -681,8 +681,10 @@ function wireLandingSearch(): void {
           .get<{ items: landingViews.LandingSearchHit[]; boards: landingViews.LandingBoard[] }>(
             `/api/search?q=${encodeURIComponent(q)}`,
           )
-          .catch(() => ({ items: [], boards: [] }));
+          .catch(() => null);
         if (mine !== asked) return;
+        // A search that could not be made is not one that found nothing.
+        if (!found) return close();
         results.innerHTML = landingViews.searchResults(found.items ?? [], found.boards ?? [], q, text);
         results.hidden = false;
       }, 250);
@@ -1824,10 +1826,11 @@ async function showAbout(): Promise<void> {
     api
       .get<{ items: views.AttentionItem[] }>("/api/attention")
       .then((r) => r.items ?? [])
-      .catch(() => [] as views.AttentionItem[]),
+      // Not read is not the same as nothing to do.
+      .catch(() => null),
   ]);
   await showInShell(views.aboutScreen(facts, attention, text), "/panel/about");
-  wireAttention(attention, facts);
+  wireAttention(attention ?? [], facts);
 
   const zone = root?.querySelector<HTMLElement>("[data-update-zone]");
   const check = root?.querySelector<HTMLButtonElement>("[data-check]");
@@ -1847,7 +1850,7 @@ async function showAbout(): Promise<void> {
     if (status) noteUpdate(status);
     // And a newer version is one more thing on the administrator's list.
     showAttention([
-      ...attention,
+      ...(attention ?? []),
       ...(status?.available && status.latest ? [{ key: "update", tone: "info" as const, params: { version: status.latest } }] : []),
     ]);
     if (beta && status) {
@@ -2132,7 +2135,7 @@ async function showProjectsList(id: string, first: Omit<listViews.ProjectsView, 
       answer = body;
       draw();
     } catch {
-      if (mine === seq) toast(i18n.t("error.internal"));
+      if (mine === seq) toastError(i18n.t("error.internal"));
     }
   };
   if (query.trim()) await load();
@@ -2208,7 +2211,7 @@ async function showList(id: string): Promise<void> {
       draw();
     } catch (err) {
       if (mine !== seq) return;
-      if (answer) toast(i18n.t("error.internal"));
+      if (answer) toastError(i18n.t("error.internal"));
       else throw err;
     }
   };
@@ -2225,7 +2228,7 @@ async function showList(id: string): Promise<void> {
       group.items = [...group.items, ...(body.items ?? [])];
       draw();
     } catch {
-      toast(i18n.t("error.internal"));
+      toastError(i18n.t("error.internal"));
     }
   };
   const change = (next: { query?: string; board?: string; kind?: string; status?: string; sort?: string }) => {
@@ -2406,7 +2409,7 @@ async function showBoard(orgSlug: string, repoSlug: string): Promise<void> {
         ask.total = answer.total;
         draw_();
       } catch {
-        if (seq === ask.seq) toast(i18n.t("error.internal"));
+        if (seq === ask.seq) toastError(i18n.t("error.internal"));
       }
     };
 
@@ -2726,7 +2729,7 @@ function wireRoadmapDialog(page: HTMLElement, orgSlug: string, repoSlug: string)
       ask.total = answer.total;
       draw();
     } catch {
-      if (seq === ask.seq) toast(i18n.t("error.internal"));
+      if (seq === ask.seq) toastError(i18n.t("error.internal"));
     }
   };
 
@@ -4079,7 +4082,7 @@ async function overviewDetail(name: string, board: string): Promise<detail.Fille
       // on the review screen, and "waiting" is both of them.
       const [queue, messages] = await Promise.all([
         reports("moderation=pending&limit=50"),
-        api.get<{ comments: views.WaitingComment[] }>("/api/panel/comments").catch(() => ({ comments: [] as views.WaitingComment[] })),
+        api.get<{ comments: views.WaitingComment[] }>("/api/panel/comments"),
       ]);
       queue.comments = messages.comments ?? [];
       return detail.waitingDetail(queue, now, text);
@@ -4160,7 +4163,7 @@ function wireOverview(): void {
         content.innerHTML = filled.body;
         dialog.showModal();
       } catch {
-        toast(i18n.t("error.internal"));
+        toastError(i18n.t("error.internal"));
       }
       return;
     }

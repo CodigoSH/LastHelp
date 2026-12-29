@@ -64,3 +64,32 @@ func TestNothingToPressAndNoTitleShouts(t *testing.T) {
 		}
 	}
 }
+
+// Delete buttons are quiet until pointed at: solid red belongs to the window
+// that asks before doing it.
+func TestSolidRedIsOnlyWhereItIsConfirmed(t *testing.T) {
+	for _, r := range panelRules(t) {
+		if strings.Contains(r.selector, ".button.danger") && strings.Contains(r.body, "background: #b91c1c") &&
+			!strings.HasPrefix(r.selector, "dialog ") {
+			t.Errorf("%s paints a delete button red before it is confirmed", r.selector)
+		}
+	}
+}
+
+// A message about a failure is an error: it stays longer and is announced.
+func TestAFailureIsSaidAsOne(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join(repoRoot(t), "web/src/*.ts"))
+	if err != nil || len(files) == 0 {
+		t.Fatal("no sources to read", err)
+	}
+	quiet := regexp.MustCompile(`\btoast\(i18n\.t\("error\.`)
+	for _, file := range files {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if quiet.Match(source) {
+			t.Errorf("%s says a failure as if it had worked: use toastError", filepath.Base(file))
+		}
+	}
+}

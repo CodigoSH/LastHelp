@@ -143,3 +143,9 @@ describe("the server dialog", () => {
     expect(html).not.toContain("about-stats");
   });
 });
+
+test("a list that could not be read is not shown as nothing to do", () => {
+  const card = attentionCard(null, { t: (k: string) => k } as never);
+  expect(card).toContain("error.internal");
+  expect(card).not.toContain("attention.allGood");
+});

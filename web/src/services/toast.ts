@@ -19,6 +19,8 @@
  * has to be read and acted on.
  */
 import { i18n } from "./i18n";
+import { lifeOf } from "./toastLife";
+import { icons } from "../views/icons";
 
 type Kind = "success" | "error" | "info" | "warning";
 
@@ -30,9 +32,6 @@ interface Options {
 }
 
 const MAX_VISIBLE = 3;
-const DEFAULT_MS = 3000;
-/** With an action, longer: it has to be reachable before it leaves. */
-const ACTION_MS = 6000;
 /** Must match the CSS leave transition. */
 import { setRule } from "./dynamicStyles";
 
@@ -84,7 +83,7 @@ export function toast(input: string | Options, kind: Kind = "success"): void {
       (t) => t.dataset.key === keyOf(opts),
     );
     if (existing) {
-      restart(existing, opts.duration ?? DEFAULT_MS);
+      restart(existing, lifeOf(opts));
       return;
     }
   }
@@ -103,7 +102,7 @@ export function toastError(message: string): void {
 
 function draw(opts: Options): void {
   const kind = opts.kind ?? "success";
-  const duration = opts.duration ?? (opts.action ? ACTION_MS : DEFAULT_MS);
+  const duration = lifeOf(opts);
 
   const el = document.createElement("div");
   el.className = `toast toast-${kind}`;
@@ -115,6 +114,11 @@ function draw(opts: Options): void {
   // id, which is what the rule is keyed on.
   el.dataset.toast = String(++drawn);
   drain(el, duration);
+
+  const mark = document.createElement("span");
+  mark.className = "toast-mark";
+  mark.innerHTML = { success: icons.check, error: icons.warning, warning: icons.warning, info: icons.info }[kind](18);
+  el.appendChild(mark);
 
   const message = document.createElement("span");
   message.className = "toast-message";
@@ -154,6 +158,9 @@ function draw(opts: Options): void {
   // while its own countdown says it has not.
   el.addEventListener("mouseenter", () => pause(el));
   el.addEventListener("mouseleave", () => resume(el));
+  // The same for whoever got to it with the keyboard.
+  el.addEventListener("focusin", () => pause(el));
+  el.addEventListener("focusout", () => resume(el));
 
   surface().appendChild(el);
   requestAnimationFrame(() => el.classList.add("toast-visible"));
@@ -166,14 +173,15 @@ function start(el: HTMLElement, remaining: number): void {
 
 function pause(el: HTMLElement): void {
   const t = timers.get(el);
-  if (!t) return;
+  if (!t || !t.handle) return;
   clearTimeout(t.handle);
+  t.handle = 0;
   t.remaining = Math.max(0, t.remaining - (Date.now() - t.startedAt));
 }
 
 function resume(el: HTMLElement): void {
   const t = timers.get(el);
-  if (!t) return;
+  if (!t || t.handle) return;
   t.startedAt = Date.now();
   t.handle = window.setTimeout(() => dismiss(el), t.remaining);
 }

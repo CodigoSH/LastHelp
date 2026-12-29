@@ -5336,7 +5336,13 @@ function attentionWords(item: AttentionItem, text: Text): AttentionWords | null 
  * The card on About that holds whatever needs the administrator: how many, the worst three by name, and
  * the way to all of them. With nothing to say it says so, in green, and is not a button.
  */
-export function attentionCard(items: AttentionItem[], text: Text): string {
+export function attentionCard(items: AttentionItem[] | null, text: Text): string {
+  if (items === null) {
+    return `<div class="ov-kpi about-attn warn" data-attention>
+      <div class="ov-kpi-top"><span class="ov-lbl">${escapeHTML(text.t("overview.needsYou"))}</span>${icons.warning()}</div>
+      <div class="ov-kpi-sub"><span>${escapeHTML(text.t("error.internal"))}</span></div>
+    </div>`;
+  }
   const known = attentionInOrder(items).filter((i) => attentionWords(i, text) !== null);
   if (known.length === 0) {
     return `<div class="ov-kpi about-attn ok" data-attention>
@@ -5507,7 +5513,7 @@ export function attentionDialog(items: AttentionItem[], text: Text): string {
  * update, what needs them, and the beta switch. The facts about the machine are one discreet button
  * away, in a dialog, rather than a wall of numbers on the page.
  */
-export function aboutScreen(facts: ServerFacts, attention: AttentionItem[], text: Text): string {
+export function aboutScreen(facts: ServerFacts, attention: AttentionItem[] | null, text: Text): string {
   const link = (href: string, icon: string, label: string) =>
     `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${icon}<span>${escapeHTML(label)}</span></a>`;
 
@@ -5548,7 +5554,7 @@ export function aboutScreen(facts: ServerFacts, attention: AttentionItem[], text
         ${link("https://opencollective.com/codigosh", icons.heart(15), text.t("about.donate"))}
       </nav>
     </div>
-    ${attentionDialog(attention, text)}
+    ${attentionDialog(attention ?? [], text)}
     ${serverDialog(facts, text)}`;
 }
 

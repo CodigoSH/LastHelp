@@ -1163,7 +1163,7 @@ async function main() {
         if (b.closest(".wizard, dialog")) continue;
         n++;
         const c = getComputedStyle(b);
-        if (c.backgroundImage !== "none" || !/rgba\\(0, 0, 0, 0\\)|transparent/.test(c.backgroundColor) || c.borderTopWidth !== "2px" || c.textTransform !== "uppercase")
+        if (c.backgroundImage !== "none" || !/rgba\\(0, 0, 0, 0\\)|transparent/.test(c.backgroundColor) || c.borderTopWidth !== "2px" || c.textTransform !== "none")
           fallos.push("button " + b.textContent.trim().slice(0, 20) + ": " + c.backgroundColor + " " + c.borderTopWidth);
       }
       for (const t of document.querySelectorAll(".admin-main .card-top h3, .admin-main .bento-card .card-head h3")) {

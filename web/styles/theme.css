@@ -1276,11 +1276,14 @@ summary:focus-visible,
 
 /* Merged from two: the later one made it a solid red button, which meant the
    earlier one's text colour never applied. */
-.button.danger { background: #b91c1c; color: #fff; }
+.button.danger { color: var(--text-main); }
+/* Red only in the window that asks before doing it. */
+dialog .confirm-actions .button.danger,
+dialog .modal-foot .button.danger[type="submit"] { background: #b91c1c; border-color: #b91c1c; color: #fff; }
 .button.danger:hover { border-color: rgba(var(--danger-rgb), 0.5); }
 /* The quiet form: outlined, red in the text, for a change that is easy to take back or that sits beside the work. */
-.button.ghost.danger { background: transparent; color: var(--danger-text); border-color: rgba(var(--danger-rgb), 0.4); }
-.button.ghost.danger:hover { background: rgba(var(--danger-rgb), 0.1); border-color: var(--danger-color); }
+.button.ghost.danger { background: transparent; }
+.button.danger:not([type="submit"]):hover { color: var(--danger-text); background: rgba(var(--danger-rgb), 0.1); border-color: var(--danger-color); }
 .button .count { font-variant-numeric: tabular-nums; font-weight: 700; }
 .button.small { padding: 0.35rem 0.75rem; font-size: 0.875rem; }
 
@@ -6884,6 +6887,13 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
 .toast-warning { border-inline-start-color: #d97706; }
 .toast-info { border-inline-start-color: var(--accent); }
 
+.toast:focus-within .toast-bar { animation-play-state: paused; }
+.toast-mark { flex: none; display: inline-flex; }
+.toast-success .toast-mark { color: var(--success-text); }
+.toast-error .toast-mark { color: var(--danger-text); }
+.toast-warning .toast-mark { color: var(--warning-text); }
+.toast-info .toast-mark { color: var(--accent-text); }
+
 .toast-message { flex: 1 1 auto; line-height: 1.35; overflow-wrap: anywhere; }
 
 .toast-action {
@@ -9510,14 +9520,9 @@ button.project:first-child { border-width: 0; }
   color: var(--accent-text);
 }
 
-.admin-main .button.danger:not(.wizard .button) {
-  border: 2px solid var(--danger-color);
-  background: transparent;
-  color: var(--danger-text);
-}
-
 .admin-main .button.danger:not(.wizard .button):hover {
   background: rgba(var(--danger-rgb), 0.1);
+  border-color: var(--danger-color);
   color: var(--danger-text);
 }
 
