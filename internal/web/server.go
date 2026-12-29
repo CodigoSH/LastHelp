@@ -578,18 +578,17 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 
 // HTTPServer builds the net/http server.
 //
-// Only ReadHeaderTimeout is set, on purpose. WriteTimeout and IdleTimeout are
-// absolute deadlines that cut long-lived connections — a feed being streamed, a
-// slow forge call being awaited — and they have cut them before in this house.
-// ReadHeaderTimeout is what actually covers slow-loris, and it is not affected.
-// The write deadline comes back later as middleware that re-arms it on every
-// write, which protects against a client that stops reading without punishing
-// a response that legitimately takes a while to produce.
+// ReadTimeout and WriteTimeout are absent on purpose: they are absolute, and
+// cut a long upload, a streamed update or a slow forge call that is going fine.
+// What a caller may not do is stop: ReadHeaderTimeout covers the headers,
+// middleware.Stalls the body and the answer, IdleTimeout the gap between two
+// requests on one connection.
 func HTTPServer(cfg config.Config, h http.Handler) *http.Server {
 	return &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           h,
+		Handler:           middleware.Stalls(middleware.DefaultStallLimits)(h),
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelWarn),
 	}
 }
