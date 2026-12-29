@@ -10938,3 +10938,13 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
     --dark-accent-text: oklch(from var(--accent) max(l, 0.74) min(c, 0.15) h);
   }
 }
+
+/* The panel draws its fields with a shadow of their own, which outweighed the
+   ring: whoever got there with the keyboard saw nothing. */
+.admin-main :not(.wizard) .field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):focus-visible,
+.admin-main :not(.wizard) .field textarea:focus-visible,
+.admin-main .input-row input:focus-visible,
+.admin-main .logo-row input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
