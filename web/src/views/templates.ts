@@ -132,23 +132,6 @@ export function initials(name: string): string {
     .join("");
 }
 
-export function organizationList(orgs: OrganizationSummary[], text: Text): string {
-  if (orgs.length === 0) return emptyState(text.t("portal.empty"), icons.organization(28));
-
-  return `<ul class="cards">${orgs
-    .map(
-      (o) => `<li><a class="card" href="/${escapeAttr(o.slug)}">
-        ${markOf(o.name, o.icon, "card-mark")}
-        <span class="card-body">
-          <span class="card-title">${escapeHTML(o.name)}</span>
-          <span class="card-sub">/${escapeHTML(o.slug)}</span>
-        </span>
-        <span class="card-go" aria-hidden="true">${icons.chevron(18)}</span>
-      </a></li>`,
-    )
-    .join("")}</ul>`;
-}
-
 /**
  * One organisation, and the boards inside it.
  *

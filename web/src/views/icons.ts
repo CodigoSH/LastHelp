@@ -45,7 +45,6 @@ export const icons = {
     `<svg class="icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>`,
   done: doneIcon,
   add: (s?: number) => stroke(`<path d="M12 5v14M5 12h14"/>`, s),
-  minus: (s?: number) => stroke(`<path d="M5 12h14"/>`, s),
   /** A passkey: the key that signs in without a password. */
   key: (s?: number) =>
     stroke(`<circle cx="15.5" cy="8.5" r="5.5"/><circle cx="15.5" cy="8.5" r="1.6"/><path d="M11.6 12.4 3 21"/><path d="m5 19 2 2"/><path d="m8 16 1.5 1.5"/>`, s),
@@ -67,7 +66,6 @@ export const icons = {
   alignStart: (s?: number) => stroke(`<path d="M4 6h16M4 12h10M4 18h13"/>`, s),
   alignCenter: (s?: number) => stroke(`<path d="M4 6h16M7 12h10M6 18h12"/>`, s),
   alignEnd: (s?: number) => stroke(`<path d="M4 6h16M10 12h10M7 18h13"/>`, s),
-  alignJustify: (s?: number) => stroke(`<path d="M4 6h16M4 12h16M4 18h16"/>`, s),
   bullets: (s?: number) =>
     stroke(`<path d="M9 6h11M9 12h11M9 18h11"/><path d="M5 6h.01M5 12h.01M5 18h.01"/>`, s),
   numbers: (s?: number) =>

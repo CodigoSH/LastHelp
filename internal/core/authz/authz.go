@@ -60,18 +60,6 @@ func RoleFrom(value string) (Role, bool) {
 	}
 }
 
-// ScopeFrom turns a scope kind and an identifier into a scope, or refuses.
-func ScopeFrom(kind string, id, orgID int64) (Scope, bool) {
-	switch ScopeKind(kind) {
-	case ScopeOrganization:
-		return Organization(id), true
-	case ScopeRepository:
-		return Repository(id, orgID), true
-	default:
-		return Scope{}, false
-	}
-}
-
 func Organization(id int64) Scope { return Scope{Kind: ScopeOrganization, ID: id} }
 
 func Repository(id, orgID int64) Scope {

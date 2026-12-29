@@ -121,15 +121,6 @@ func (f *Forge) handle(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Close an issue, as the forge would when somebody clicks the button.
-func (f *Forge) CloseIssue(number int64) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if issue, ok := f.issues[number]; ok {
-		issue["state"] = "closed"
-	}
-}
-
 // --- deliveries, signed the way each real forge signs them ------------------
 
 // GitHubDelivery builds headers and body as GitHub sends them: HMAC-SHA256 of
