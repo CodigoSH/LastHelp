@@ -59,6 +59,12 @@ func restartHelper() {
 		if err != nil {
 			os.Exit(2)
 		}
+		if os.Getenv(helperBareEnv) != "" {
+			// The exec alone can be too quick for the load to meet the closed
+			// port, so the control keeps it closed for long enough to be met.
+			_ = server.Close()
+			time.Sleep(300 * time.Millisecond)
+		}
 		env, socket := Begin(os.Environ())
 		err = syscall.Exec(exe, os.Args, env)
 		runtime.KeepAlive(socket)
