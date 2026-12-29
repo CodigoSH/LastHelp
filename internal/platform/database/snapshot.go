@@ -20,6 +20,7 @@ func Snapshot(db *sql.DB, target string) error {
 	if _, err := db.Exec(`VACUUM INTO ?`, target); err != nil {
 		return fmt.Errorf("copying the database: %w", err)
 	}
+	keepPrivate(target)
 	if err := verifySnapshot(db, target); err != nil {
 		return fmt.Errorf("the copy of the database is not usable: %w", err)
 	}

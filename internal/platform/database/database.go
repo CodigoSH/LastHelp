@@ -27,6 +27,7 @@ type Execer interface {
 
 // Open opens the database and applies any pending migrations.
 func Open(path string) (*sql.DB, error) {
+	keepPrivate(path)
 	db, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
 		return nil, fmt.Errorf("opening %s: %w", path, err)

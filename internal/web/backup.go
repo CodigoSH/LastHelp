@@ -32,6 +32,10 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
+	if err := os.Chmod(snapshot, 0o600); err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
 
 	file, err := os.Open(snapshot)
 	if err != nil {
