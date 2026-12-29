@@ -156,10 +156,10 @@ const (
 func (u Updater) Latest(ctx context.Context, includeBeta bool) (Release, error) {
 	endpoint := strings.TrimSuffix(u.APIBase, "/") + "/releases/latest"
 	if includeBeta {
-		endpoint = strings.TrimSuffix(u.APIBase, "/") + "/releases?limit=1"
+		endpoint = strings.TrimSuffix(u.APIBase, "/") + "/releases?limit=20"
 	}
 
-	body, err := u.fetch(ctx, endpoint, 1<<20)
+	body, err := u.fetch(ctx, endpoint, 4<<20)
 	if err != nil {
 		// A forge with nothing published on this channel answers 404, and that
 		// is not a failure to reach it. Reported as a transport error it became
@@ -190,15 +190,23 @@ func (u Updater) Latest(ctx context.Context, includeBeta bool) (Release, error) 
 	if err := json.Unmarshal(body, &many); err != nil {
 		return Release{}, fmt.Errorf("reading the release list: %w", err)
 	}
+	// The highest version, not the last one published: the list is ordered by
+	// date, and a fix for an older line can be published after a newer one.
+	var best Release
 	for _, r := range many {
 		if r.Draft {
 			// A draft is a release mid-publication, with some of its files
 			// attached and some not. Installing one is installing half.
 			continue
 		}
-		return Release{Tag: r.Tag, Notes: r.Body, Prerelease: r.Prerelease}, nil
+		if best.Tag == "" || newer(r.Tag, best.Tag) {
+			best = Release{Tag: r.Tag, Notes: r.Body, Prerelease: r.Prerelease}
+		}
 	}
-	return Release{}, ErrNoRelease
+	if best.Tag == "" {
+		return Release{}, ErrNoRelease
+	}
+	return best, nil
 }
 
 // Available says whether a release is newer than what is running.

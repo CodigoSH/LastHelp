@@ -643,3 +643,22 @@ func TestAServerThatIsActuallyBrokenStillSaysSo(t *testing.T) {
 		t.Error("a 500 was reported as 'nothing published', which hides a broken server")
 	}
 }
+
+// The list is ordered by when things were published: a fix for an older line
+// published last is not the newest version there is.
+func TestTheBetaChannelTakesTheHighestVersion(t *testing.T) {
+	private, _ := keyPair(t)
+	f := newForge(t, private, "v1.1.0", candidateBinary(5))
+	f.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"tag_name":"v1.4.9"},{"tag_name":"v1.5.0-Beta.05","body":"five"},{"tag_name":"v3.0.0","draft":true},{"tag_name":"v1.5.0-Beta.04"}]`))
+	})
+
+	u, _ := updaterFor(t, f, nil, 2)
+	release, err := u.Latest(context.Background(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if release.Tag != "v1.5.0-Beta.05" || release.Notes != "five" {
+		t.Errorf("picked %q (%q), want the highest published version", release.Tag, release.Notes)
+	}
+}

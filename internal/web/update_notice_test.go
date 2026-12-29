@@ -311,3 +311,18 @@ func TestABuildThatCannotVerifyIsOnlyToldInAContainer(t *testing.T) {
 		t.Errorf("in a container it told %d times, want 1", len(hook.got()))
 	}
 }
+
+// The panel shows what a newer version brings, so the server has to send it.
+func TestTheStatusCarriesTheNotesOfANewerVersion(t *testing.T) {
+	team, _, _, _ := noticeSetup(t, false)
+	wasKeys := version.ReleaseKeys
+	version.ReleaseKeys = []string{"a key, so the check is made"}
+	t.Cleanup(func() { version.ReleaseKeys = wasKeys })
+
+	resp := team.do(http.MethodGet, "/api/update", nil)
+	defer func() { _ = resp.Body.Close() }()
+	raw, _ := io.ReadAll(resp.Body)
+	if !strings.Contains(string(raw), `"notes":"`) {
+		t.Errorf("no notes in the answer: %s", raw)
+	}
+}

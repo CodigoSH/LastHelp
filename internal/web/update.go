@@ -165,7 +165,11 @@ func (s *Server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
 			body["reason"] = "error.update_unreachable"
 		default:
 			body["latest"] = release.Tag
-			body["available"] = s.updater().Available(release)
+			available := s.updater().Available(release)
+			body["available"] = available
+			if available {
+				body["notes"] = release.Notes
+			}
 		}
 	}
 
