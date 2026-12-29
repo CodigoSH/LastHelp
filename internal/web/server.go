@@ -74,10 +74,17 @@ type Server struct {
 	perAddress *middleware.Limiter
 	perBlock   *middleware.Limiter
 
-	// signIn locks one account name after repeated failures, whichever addresses
-	// they came from: the limiters above count requests, and a patient guesser
-	// spreads theirs.
+	// signIn locks one account name, for the address block that was guessing at
+	// it: the names of the team are public, and a lock that followed the name
+	// alone would let anybody keep its owner out.
 	signIn *middleware.Lockout
+	// signInName locks the name for everybody after many more failures: the
+	// limiters above count requests, and a patient guesser spreads theirs.
+	signInName *middleware.Lockout
+	// confirm locks the password asked for again of somebody already signed in.
+	// Its own count, so that strangers at the sign-in form cannot switch off what
+	// an administrator does to answer them.
+	confirm *middleware.Lockout
 	// secondStep locks an account's codes after repeated wrong ones, across
 	// every sign-in it starts: a challenge counts its own five, and a guesser
 	// with the password would otherwise just ask for another.
@@ -190,6 +197,8 @@ func New(cfg config.Config, db *sql.DB) (*Server, error) {
 	s.perAddress = middleware.NewLimiter(240, time.Minute, 20_000, s.now)
 	s.perBlock = middleware.NewLimiter(600, time.Minute, 20_000, s.now)
 	s.signIn = middleware.NewLockout(5, time.Minute, 5*time.Minute, 10_000, s.now)
+	s.signInName = middleware.NewLockout(50, 15*time.Minute, 5*time.Minute, 10_000, s.now)
+	s.confirm = middleware.NewLockout(5, time.Minute, 5*time.Minute, 10_000, s.now)
 	s.secondStep = middleware.NewLockout(5, time.Minute, 5*time.Minute, 10_000, s.now)
 	s.passkeyIn = middleware.NewLockout(5, time.Minute, 5*time.Minute, 10_000, s.now)
 	s.releaseAPI = ReleaseAPI

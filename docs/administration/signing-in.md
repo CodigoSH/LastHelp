@@ -19,7 +19,7 @@ password again before adding or removing a passkey, turning two-step sign-in on,
 or changing your username. The administrator is also asked before creating,
 changing or deleting an account, giving somebody a role, removing their second
 step, and downloading or restoring a backup. Wrong passwords count towards the
-[same lock](passwords.md#when-an-account-is-locked) as at sign-in.
+[lock of its own](passwords.md#when-an-account-is-locked), with the same rule as at sign-in.
 
 Somebody who only ever signs in [through a proxy](#signing-in-through-a-proxy)
 needs a password for those: the administrator sets one from **Users**, or for the

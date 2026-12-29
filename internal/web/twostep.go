@@ -236,8 +236,8 @@ func (s *Server) handleTwoStepEnable(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes, "closed": closed})
 }
 
-// confirmOwnPassword proves the password of the account signed in, held to the
-// same lock as signing in: a stolen session must not be a place to guess the
+// confirmOwnPassword proves the password of the account signed in, locked after
+// repeated failures: a stolen session must not be a place to guess the
 // password from. It writes the refusal itself and says whether to go on.
 func (s *Server) confirmOwnPassword(w http.ResponseWriter, r *http.Request, userID int64) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, twoStepBodyLimit)
@@ -254,23 +254,23 @@ func (s *Server) confirmOwnPassword(w http.ResponseWriter, r *http.Request, user
 		return false
 	}
 	name := strings.ToLower(user.Username)
-	left, free := s.signIn.Begin(name)
+	left, free := s.confirm.Begin(name)
 	if !free {
 		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
 		writeError(w, http.StatusTooManyRequests, "error.too_many")
 		return false
 	}
-	defer s.signIn.Release(name)
+	defer s.confirm.Release(name)
 	switch err := s.accounts().CheckPassword(userID, in.Current); {
 	case errors.Is(err, account.ErrNotFound):
-		s.signIn.Fail(name)
+		s.confirm.Fail(name)
 		writeError(w, http.StatusForbidden, "error.password_wrong")
 		return false
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return false
 	}
-	s.signIn.Succeed(name)
+	s.confirm.Succeed(name)
 	return true
 }
 

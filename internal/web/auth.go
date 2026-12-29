@@ -115,20 +115,27 @@ func (s *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	// Checked before the password is, and refusing the right one too: a lock that
 	// opens for the correct guess only tells the guesser when to stop.
 	name := strings.ToLower(strings.TrimSpace(in.Username))
-	left, free := s.signIn.Begin(name)
+	here := name + "|" + s.bucketOf(r)
+	left, free := s.signIn.Begin(here)
+	if free {
+		defer s.signIn.Release(here)
+		if left, free = s.signInName.Begin(name); free {
+			defer s.signInName.Release(name)
+		}
+	}
 	if !free {
 		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
 		writeError(w, http.StatusTooManyRequests, "error.too_many")
 		return
 	}
-	defer s.signIn.Release(name)
 
 	user, err := s.accounts().Authenticate(in.Username, in.Password)
 	if err != nil {
 		if errors.Is(err, account.ErrNotFound) {
 			// Counted for a name with no account as for one with, so the lock does
 			// not say which names exist.
-			s.signIn.Fail(name)
+			s.signIn.Fail(here)
+			s.signInName.Fail(name)
 			// One answer for a wrong password and an address with no account.
 			writeError(w, http.StatusUnauthorized, "error.bad_credentials")
 			return
@@ -138,7 +145,7 @@ func (s *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.signIn.Succeed(name)
+	s.signIn.Succeed(here)
 
 	// An account with a second step gets a challenge and no session: the
 	// password alone buys a few minutes and a few tries at a code.

@@ -43,25 +43,25 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Held to the same lock as signing in: a session left open must not be a
-	// place to guess the password from.
+	// Locked after repeated failures like signing in: a session left open must
+	// not be a place to guess the password from.
 	user, err := s.accounts().ByID(actor.UserID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
 	name := strings.ToLower(user.Username)
-	left, free := s.signIn.Begin(name)
+	left, free := s.confirm.Begin(name)
 	if !free {
 		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
 		writeError(w, http.StatusTooManyRequests, "error.too_many")
 		return
 	}
-	defer s.signIn.Release(name)
+	defer s.confirm.Release(name)
 
 	switch err := s.accounts().SetPassword(actor.UserID, in.Current, in.New); {
 	case errors.Is(err, account.ErrNotFound):
-		s.signIn.Fail(name)
+		s.confirm.Fail(name)
 		writeError(w, http.StatusForbidden, "error.password_wrong")
 		return
 	case err != nil:
@@ -72,7 +72,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	// Every other session of this account ends. Changing a password because you
 	// think somebody else has it, and leaving their session alive, is the one
 	// thing this must not do.
-	s.signIn.Succeed(name)
+	s.confirm.Succeed(name)
 	// Read before the sessions end: the new one is the same kind.
 	remember := false
 	if cookie, err := r.Cookie(middleware.SessionCookie); err == nil {

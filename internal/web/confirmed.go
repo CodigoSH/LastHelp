@@ -35,25 +35,25 @@ func (s *Server) confirmed(h http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "error.internal")
 			return
 		}
-		// The same lock as signing in, counted together.
+		// The same rule as signing in, counted apart from it.
 		name := strings.ToLower(user.Username)
-		left, free := s.signIn.Begin(name)
+		left, free := s.confirm.Begin(name)
 		if !free {
 			w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
 			writeError(w, http.StatusTooManyRequests, "error.too_many")
 			return
 		}
-		defer s.signIn.Release(name)
+		defer s.confirm.Release(name)
 		switch err := s.accounts().CheckPassword(actor.UserID, plain); {
 		case errors.Is(err, account.ErrNotFound):
-			s.signIn.Fail(name)
+			s.confirm.Fail(name)
 			writeError(w, http.StatusForbidden, "error.password_wrong")
 			return
 		case err != nil:
 			writeError(w, http.StatusInternalServerError, "error.internal")
 			return
 		}
-		s.signIn.Succeed(name)
+		s.confirm.Succeed(name)
 		h(w, r)
 	}
 }
