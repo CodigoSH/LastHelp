@@ -45,6 +45,7 @@ import { LandingSheet, sheetURL, type SheetAnswer } from "./landingSheet";
 import * as detail from "./views/overviewDetail";
 import { LandingEditor } from "./landingEditor";
 import { openUpdateDialog, type UpdateInfo } from "./updateModal";
+import { paintTiles } from "./views/brandTiles";
 import { icons } from "./views/icons";
 import { installSearchShortcut } from "./services/searchShortcut";
 import { playDesign, wireSwipe } from "./services/playDesign";
@@ -1824,10 +1825,10 @@ async function showAbout(): Promise<void> {
       .catch(() => null),
   ]);
   await showInShell(views.aboutScreen(facts, attention, text), "/panel/about");
-  wireAttention(attention ?? [], facts);
+  wireAttention(facts);
+  if (root) paintTiles(root);
 
   const zone = root?.querySelector<HTMLElement>("[data-update-zone]");
-  const check = root?.querySelector<HTMLButtonElement>("[data-check]");
   const beta = root?.querySelector<HTMLInputElement>("[data-beta]");
 
   // The update is asked after the page is drawn: the release server can take
@@ -1835,33 +1836,17 @@ async function showAbout(): Promise<void> {
   const ask = async () => {
     if (!zone) return;
     zone.innerHTML = views.updateZone("checking", text);
-    if (check) check.disabled = true;
     const status = await api.get<views.UpdateStatus>("/api/update").catch(() => null);
     // The page may have been left while the release server was thinking.
     if (!zone.isConnected) return;
     zone.innerHTML = views.updateZone(status, text);
     // The bar and the menu follow what was just found.
     if (status) noteUpdate(status);
-    // And a newer version is one more thing on the administrator's list.
-    showAttention([
-      ...(attention ?? []),
-      ...(status?.available && status.latest ? [{ key: "update", tone: "info" as const, params: { version: status.latest } }] : []),
-    ]);
     if (beta && status) {
       beta.checked = status.beta === true;
       beta.disabled = false;
     }
-    if (check) {
-      check.disabled = false;
-      // Asking again changes nothing when the reason is a fact of this
-      // installation — no keys, no network, a container — so the button is
-      // only offered where a second look can say something new.
-      const fixed = ["error.update_offline", "error.update_unverifiable"];
-      check.hidden = status !== null && fixed.includes(status.reason ?? "");
-    }
   };
-
-  check?.addEventListener("click", () => void ask());
 
   beta?.addEventListener("change", async () => {
     try {
@@ -1878,39 +1863,24 @@ async function showAbout(): Promise<void> {
   // Delegated, because the zone is rewritten every time it is asked. The
   // button opens the update dialog, which does the rest.
   zone?.addEventListener("click", (event) => {
-    if (!(event.target as HTMLElement).closest("[data-update]") || !updateFound) return;
-    openUpdateDialog(updateFound);
+    const target = event.target as HTMLElement;
+    if (target.closest("[data-check]")) return void ask();
+    if (target.closest("[data-update]") && updateFound) openUpdateDialog(updateFound);
   });
 
   await ask();
 }
 
-/** Draws About's attention card and its dialog's list again, from this list. */
-function showAttention(items: views.AttentionItem[]): void {
-  const host = root?.querySelector<HTMLElement>("[data-attention-host]");
-  if (host) host.innerHTML = views.attentionCard(items, text);
-  const body = root?.querySelector<HTMLElement>("[data-attention-body]");
-  if (body) body.innerHTML = views.attentionList(items, text);
-  const count = root?.querySelector<HTMLElement>("[data-attention-count]");
-  if (count) count.textContent = text.number(items.length);
-}
-
 /**
  * The attention card opens its dialog from the keyboard too (the click is the shared dialog opener's),
- * the update item in it opens the update dialog, and the server dialog copies what support asks for.
+ * and the server dialog copies what support asks for.
  */
-function wireAttention(_items: views.AttentionItem[], facts: views.ServerFacts): void {
+function wireAttention(facts: views.ServerFacts): void {
   root?.addEventListener("keydown", (event) => {
     const card = (event.target as HTMLElement).closest<HTMLElement>("[data-attention][data-open-modal]");
     if (!card || (!isEnter(event) && event.key !== " ")) return;
     event.preventDefault();
     root?.querySelector<HTMLDialogElement>("#attention-modal")?.showModal();
-  });
-  root?.querySelector("#attention-modal")?.addEventListener("click", (event) => {
-    if (!(event.target as HTMLElement).closest("[data-attention-update]")) return;
-    event.preventDefault();
-    root?.querySelector<HTMLDialogElement>("#attention-modal")?.close();
-    if (updateFound) openUpdateDialog(updateFound);
   });
   // Each command or setting to type has a button that copies exactly it, and says so on the button itself: a
   // toast would sit under the dialog the button is in. Where the clipboard cannot be written (plain HTTP, which is

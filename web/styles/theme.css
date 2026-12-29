@@ -6458,18 +6458,11 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
 /* The light behind the mark: the product is what this card is about, so it
    is lit from behind that. */
 
-.about-logo {
-  inline-size: 72px;
-  block-size: 72px;
-  border-radius: var(--radius-window);
-  margin-block-end: 14px;
-}
 
 /* Through .about, because the panel's own heading rule (.admin-main h2, 0,1,1)
    gives every h2 36px above it and a size of its own — which pushed the name
    half a card away from its mark. */
 .about .about-name { margin: 0 0 2px; font-size: 18px; font-weight: 600; letter-spacing: 0; }
-.about-version { margin: 0; font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 
 .about-update {
   inline-size: 100%;
@@ -6509,90 +6502,22 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
 @keyframes about-spin { to { transform: rotate(360deg); } }
 
 /* A ghost button: outlined, in capitals, quiet until it is pointed at. */
-.about-check { margin-block-start: 16px; }
 
-.about-check:disabled { opacity: 0.55; cursor: default; }
 
 /* Something newer: the update card — a card within the card, lit from
    one corner, the badge whose dot pulses, the version under it in a gradient,
    and one button the width of the card. */
-.about-new {
-  position: relative;
-  overflow: hidden;
-  inline-size: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 24px;
-  border: 1px solid var(--feature-card-border);
-  border-radius: var(--radius-window);
-  background: var(--feature-card-bg);
-  backdrop-filter: blur(40px);
-  -webkit-backdrop-filter: blur(40px);
-  box-shadow: var(--float-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  text-align: start;
-}
 
-.about-new-glow {
-  position: absolute;
-  inset-block-start: -50%;
-  inset-inline-end: -50%;
-  inline-size: 100%;
-  block-size: 100%;
-  /* closest-side: the glow fades to nothing at the edges of its own box. Sized
-     to the farthest corner, it was still visible where the box ends, halfway
-     down the card, and drew a straight line across it. */
-  background: radial-gradient(circle closest-side, var(--accent) 0%, transparent 100%);
-  opacity: 0.1;
-  pointer-events: none;
-}
 
-.about-new > :not(.about-new-glow) { position: relative; }
-.about-new .button { inline-size: 100%; justify-self: stretch; }
 
-.about-new-head { display: flex; justify-content: center; align-items: center; gap: 12px; }
 
-.about-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid rgba(var(--accent-rgb), 0.2);
-  border-radius: var(--radius-tag);
-  background: rgba(var(--accent-rgb), 0.1);
-  color: var(--accent-text);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.1);
-}
 
-.about-badge::before {
-  content: "";
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--accent);
-  animation: about-pulse 2s infinite;
-}
 
 @keyframes about-pulse {
   0%, 100% { transform: scale(0.95); opacity: 0.7; }
   50% { transform: scale(1.1); opacity: 1; }
 }
 
-.about-new-version {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  background: linear-gradient(135deg, var(--text-main) 0%, var(--text-dim) 100%);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
 
 /* A setting on a row of its own: what it is and what it means on
    one side, the switch on the other. */
@@ -6716,22 +6641,6 @@ input[type="checkbox"]:not([role="switch"]):disabled { opacity: 0.5; cursor: def
 .about-dot.ok { background: var(--success-color); opacity: 1; }
 
 /* The discreet way to the server's facts: a small pill in the product card's corner. */
-.about-hero { position: relative; }
-.about-hero-tools { position: absolute; inset-block-start: 14px; inset-inline-end: 14px; }
-.about-server-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  background: none;
-  color: var(--text-dim);
-  font: 500 12px/1.3 var(--font);
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-.about-server-button:hover { color: var(--text-main); border-color: rgba(var(--accent-rgb), 0.35); }
 
 /* In the attention dialog: each line's mark in its tone, and the fix under the reason. */
 .about-modal .ov-need { align-items: flex-start; padding: 12px; }
@@ -9979,23 +9888,7 @@ button.vote-figure:hover { background: rgba(127, 127, 127, 0.12); color: var(--t
   50% { opacity: 0.6; }
 }
 
-.about-docker {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  inline-size: 100%;
-  box-sizing: border-box;
-  padding: 16px;
-  border: 1px solid rgba(var(--info-rgb), 0.3);
-  border-radius: var(--radius);
-  background: rgba(var(--info-rgb), 0.1);
-  text-align: start;
-}
 
-.about-docker > .icon { flex-shrink: 0; color: var(--accent); }
-.about-docker h4 { margin: 0 0 4px; font-size: 14px; color: var(--text-main); }
-.about-docker p { margin: 0; font-size: 13px; color: var(--text-dim); }
-.about-docker strong { color: var(--accent-text); }
 
 
 
@@ -10817,7 +10710,7 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 .um-cmd button:hover { color: var(--text-main); }
 .um-cmd span { display: grid; }
 .um-cmd .is-done { color: var(--success-text); }
-.um-cmd__done, .um-cmd .is-done .um-cmd__copy { display: none; }
+.um-cmd .um-cmd__done, .um-cmd .is-done .um-cmd__copy { display: none; }
 .um-cmd .is-done .um-cmd__done { display: grid; }
 
 /* What is new. */
@@ -10866,4 +10759,20 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 @media (prefers-reduced-motion: reduce) {
   .update-dialog[open], .um-view > *, .um-tiles rect, .um-piece.is-now { animation: none !important; }
   .um-mark, .um-tiles { transition: none; }
+}
+
+/* ------------------------------------------------- the card at the top of About */
+
+/* The tiles gather behind the mark, as in the update window. */
+.about-hero { position: relative; overflow: hidden; }
+.about-hero > :not(.um-tiles) { position: relative; z-index: 1; }
+.about-hero .um-tiles { z-index: 0; }
+.about-logo { inline-size: 76px; block-size: 76px; margin-block-end: 12px; filter: drop-shadow(0 8px 22px rgba(var(--accent-rgb), 0.3)); }
+.about-hero:has(.checking) .um-piece { animation: um-now 1.4s ease-in-out infinite; }
+.about-version { font-size: inherit; font-weight: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.about-state.new { color: var(--accent-text); font-weight: 700; }
+.about-what { max-inline-size: 46ch; margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); text-wrap: balance; }
+
+@media (prefers-reduced-motion: reduce) {
+  .about-hero:has(.checking) .um-piece { animation: none; }
 }

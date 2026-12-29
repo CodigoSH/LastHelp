@@ -179,16 +179,17 @@ describe("the update zone", () => {
     expect(updateZone(null, text)).not.toContain("about-state ok");
   });
 
-  test("in a container it is the Docker notice, never a button to install", () => {
-    const zone = updateZone({ current: "v1", latest: "v2", available: true, container: true }, text);
-    expect(zone).toContain("about-docker");
-    expect(zone).not.toContain("data-update");
+  test("something newer says its headline and offers one button, the notes staying in the window", () => {
+    const zone = updateZone({ current: "v1", latest: "v2", available: true, notes: "**Head**\n\n### Fixed\n- One" }, text);
+    expect(zone).toContain("data-update");
+    expect(zone).toContain("Head");
+    expect(zone).not.toContain("One");
+    expect(zone).not.toContain("data-check");
   });
 
-  test("something newer is the card with its one button, and no notes beside it", () => {
-    const zone = updateZone({ current: "v1", latest: "v2", available: true }, text);
-    expect(zone).toContain("data-update");
-    expect(zone).not.toContain("release-notes");
+  test("a check that could not be made offers to check again, unless that changes nothing", () => {
+    expect(updateZone({ current: "v1", reason: "error.update_unreachable" }, text)).toContain("data-check");
+    expect(updateZone({ current: "v1", reason: "error.update_offline" }, text)).not.toContain("data-check");
   });
 });
 

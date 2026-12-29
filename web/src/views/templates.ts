@@ -6,6 +6,8 @@
  * singleton drags in fetch and localStorage and the whole file stops counting
  * as testable.
  */
+import { markHtml, tilesHtml, type Focus } from "./brandTiles";
+import { parseReleaseNotes } from "../services/releaseNotes";
 import type {
   ItemDetail,
   ReportPicture,
@@ -5322,12 +5324,6 @@ function attentionWords(item: AttentionItem, text: Text): AttentionWords | null 
       };
     case "https":
       return { icon: icons.shield(14), title: text.t("attention.https"), why: text.t("attention.httpsWhy"), act: text.t("attention.httpsAct") };
-    case "update":
-      return {
-        icon: icons.update(14),
-        title: text.t("attention.update", { version: String(p.version ?? "") }),
-        link: { label: text.t("attention.updateAct"), attrs: 'href="#" data-attention-update' },
-      };
     default:
       // A kind this page does not know yet: left out rather than shown as a key.
       return null;
@@ -5522,22 +5518,21 @@ export function aboutScreen(facts: ServerFacts, attention: AttentionItem[] | nul
   return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.about"))}</h1>
     <div class="settings about">
       <section class="bento-card about-hero">
-        <div class="about-hero-tools">
-          <button type="button" class="about-server-button" data-open-modal="server-modal">${icons.chip(13)}<span>${escapeHTML(
-            text.t("about.serverData"),
-          )}</span></button>
-        </div>
-        <img class="about-logo" src="/logo.svg" alt="" width="72" height="72" />
-        <h2 class="about-name">${escapeHTML(text.t("app.name"))}</h2>
-        <p class="about-version">${escapeHTML(facts.version || "—")}</p>
+        ${tilesHtml(HERO_WIDE, HERO_WIDE)}
+        <div class="about-logo">${markHtml()}</div>
+        <h2 class="about-name">${escapeHTML(text.t("app.name"))} <bdi class="about-version">${escapeHTML(facts.version || "—")}</bdi></h2>
         <div class="about-update" data-update-zone>${updateZone("checking", text)}</div>
-        <button type="button" class="button ghost with-icon about-check" data-check hidden>
-          ${icons.update(15)}<span>${escapeHTML(text.t("update.check"))}</span></button>
       </section>
 
       <div data-attention-host>${attentionCard(attention, text)}</div>
 
       <section class="bento-card">
+        <div class="settings-row">
+          <div class="settings-info"><h4>${escapeHTML(text.t("about.serverData"))}</h4></div>
+          <button type="button" class="button with-icon about-server-button" data-open-modal="server-modal">${icons.chip(15)}<span>${escapeHTML(
+            text.t("action.open"),
+          )}</span></button>
+        </div>
         <div class="settings-row">
           <div class="settings-info">
             <h4>${escapeHTML(text.t("update.beta"))}${infoTip(text.t("update.channelHelp"))}</h4>
@@ -5578,8 +5573,12 @@ export interface UpdateStatus {
   updating?: boolean;
 }
 
+/** Where the tiles gather behind the mark. Measured from the card's top centre. */
+const HERO_WIDE: Focus = { x: 0, y: 66, reach: 230, hole: 52, below: 30 };
+
 /**
- * The part of About that says whether there is something newer.
+ * What the card at the top says about updates, and its one button. It is the only
+ * place that announces a newer version.
  *
  * It says why it cannot check as plainly as it says there is something to
  * install. An empty answer where a reason belongs reads as "you are up to
@@ -5591,47 +5590,27 @@ export function updateZone(status: UpdateStatus | "checking" | null, text: Text)
     return `<p class="about-state checking" role="status"><span class="about-spin" aria-hidden="true"></span>
       <span>${escapeHTML(text.t("update.checking"))}</span></p>`;
   }
+  const again = `<button type="button" class="button with-icon" data-check>${icons.update(15)}<span>${escapeHTML(text.t("update.check"))}</span></button>`;
   if (status === null) {
-    return `<p class="about-state warn" role="status">${icons.warning(16)}<span>${escapeHTML(text.t("error.update_unreachable"))}</span></p>`;
-  }
-  if (status.container || status.replaceable === false) {
-    // The notice of an installation updated from outside: what manages it, and
-    // whether there is a newer image. A container we recognise says Docker; one
-    // we only know cannot replace its own binary says what to do in general.
-    const known = status.container === true;
-    return `<div class="about-docker" role="status">
-      ${icons.info(20)}
-      <div>
-        <h4>${escapeHTML(text.t(known ? "update.dockerMode" : "update.imageMode"))}</h4>
-        <p>${escapeHTML(text.t(known ? "update.dockerDesc" : "update.imageDesc"))}<br>${
-          status.available
-            ? `<strong>${escapeHTML(text.t("update.newVersion"))} (${escapeHTML(status.latest ?? "")})</strong>`
-            : escapeHTML(text.t("update.upToDateDocker"))
-        }</p>
-      </div>
-    </div>`;
+    return `<p class="about-state warn" role="status">${icons.warning(16)}<span>${escapeHTML(text.t("error.update_unreachable"))}</span></p>${again}`;
   }
   if (status.available) {
-    // The update card: the badge whose dot pulses, the version beside it, and
-    // one button. What is new is read in the dialog it opens, where reading it
-    // can still change a mind.
-    return `<div class="about-new">
-      <span class="about-new-glow" aria-hidden="true"></span>
-      <div class="about-new-head">
-        <span class="about-badge">${escapeHTML(text.t("update.badge"))}</span>
-        <span class="about-new-version">${escapeHTML(status.latest ?? "")}</span>
-      </div>
-      <button type="button" class="button primary" data-update>${escapeHTML(text.t("update.install"))}</button>
-    </div>`;
+    // The window it opens has the notes, and the way to do it from outside where
+    // this process cannot.
+    const headline = parseReleaseNotes(status.notes).title;
+    return `<p class="about-state new" role="status">${escapeHTML(text.t("update.newVersion"))} <bdi>${escapeHTML(status.latest ?? "")}</bdi></p>
+      ${headline ? `<p class="about-what" lang="en" dir="auto">${escapeHTML(headline)}</p>` : ""}
+      <button type="button" class="button primary" data-update>${escapeHTML(text.t("update.install"))}</button>`;
   }
   if (status.latest || status.reason === "error.update_none") {
-    return `<p class="about-state ok" role="status">${icons.done(18)}<span>${escapeHTML(text.t("update.upToDate"))}</span></p>`;
+    return `<p class="about-state ok" role="status">${icons.done(18)}<span>${escapeHTML(text.t("update.upToDate"))}</span></p>${again}`;
   }
-  // It could not look, and says why: an empty answer where a reason belongs
-  // reads as "you are up to date", which it must never say by accident.
+  // Asking again changes nothing when the reason is a fact of this installation,
+  // so the button is only there where a second look can say something new.
+  const fixed = status.reason === "error.update_offline" || status.reason === "error.update_unverifiable";
   return `<p class="about-state${status.reason === "error.update_unreachable" ? " warn" : ""}" role="status">${icons.info(16)}<span>${escapeHTML(
     text.t(status.reason ?? "error.update_unreachable"),
-  )}</span></p>`;
+  )}</span></p>${fixed ? "" : again}`;
 }
 
 /** "New update!" beside Info in the menu. */
