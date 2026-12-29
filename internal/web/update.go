@@ -135,6 +135,14 @@ func (s *Server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
 		"offline":     s.cfg.Offline,
 	}
 
+	// An update already under way is waited for by whoever looks, and nothing
+	// else is asked while it runs.
+	if s.updating.Load() {
+		body["updating"] = true
+		writeJSON(w, http.StatusOK, body)
+		return
+	}
+
 	// Which channel this installation follows, so the panel can show it rather
 	// than keeping a copy of the answer and drifting from it.
 	body["beta"] = s.wantsBeta(r)
@@ -192,6 +200,13 @@ func (s *Server) handleUpdatePerform(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "error.update_not_replaceable")
 		return
 	}
+
+	// One at a time: two would write the same candidate beside the binary.
+	if !s.updating.CompareAndSwap(false, true) {
+		writeError(w, http.StatusConflict, "error.update_running")
+		return
+	}
+	defer s.updating.Store(false)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

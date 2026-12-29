@@ -352,6 +352,8 @@ function noteUpdate(status: views.UpdateStatus): void {
     available: status.available === true,
     container: status.container === true,
     replaceable: status.replaceable !== false,
+    notes: status.notes,
+    updating: status.updating === true,
   };
   renderNav();
   const info = root?.querySelector<HTMLAnchorElement>('.side-item[href="/panel/about"]');

@@ -326,3 +326,26 @@ func TestTheStatusCarriesTheNotesOfANewerVersion(t *testing.T) {
 		t.Errorf("no notes in the answer: %s", raw)
 	}
 }
+
+// Two installs at once would write the same candidate beside the binary, and
+// whoever looks while one runs is told so.
+func TestOnlyOneUpdateRunsAtATime(t *testing.T) {
+	team, srv, forge, _ := noticeSetup(t, false)
+	wasContainer, wasReplaceable := inContainer, replaceable
+	inContainer, replaceable = func() bool { return false }, func() bool { return true }
+	t.Cleanup(func() { inContainer, replaceable = wasContainer, wasReplaceable })
+	srv.updating.Store(true)
+
+	resp := team.do(http.MethodPost, "/api/update", nil)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusConflict {
+		t.Errorf("a second update was answered %d, want 409", resp.StatusCode)
+	}
+	before := forge.asked()
+	status := team.do(http.MethodGet, "/api/update", nil)
+	defer func() { _ = status.Body.Close() }()
+	raw, _ := io.ReadAll(status.Body)
+	if !strings.Contains(string(raw), `"updating":true`) || forge.asked() != before {
+		t.Errorf("an update under way was not said, or the forge was asked meanwhile: %s", raw)
+	}
+}

@@ -9478,8 +9478,7 @@ button.project:first-child { border-width: 0; }
 .settings-actions .button { min-inline-size: 160px; }
 
 /* Buttons. */
-.admin-main .button:not(.wizard .button),
-.update-dialog .button {
+.admin-main .button:not(.wizard .button) {
   block-size: var(--control-h);
   padding: 0 16px;
   border: 1px solid var(--border);
@@ -9492,8 +9491,7 @@ button.project:first-child { border-width: 0; }
   transform: none;
 }
 
-.admin-main .button:not(.wizard .button):hover,
-.update-dialog .button:hover {
+.admin-main .button:not(.wizard .button):hover {
   border-color: var(--border-strong);
   background: var(--panel);
   color: var(--text-main);
@@ -9501,18 +9499,15 @@ button.project:first-child { border-width: 0; }
   transform: none;
 }
 
-.admin-main .button:not(.wizard .button):active,
-.update-dialog .button:active { transform: translateY(1px); }
+.admin-main .button:not(.wizard .button):active { transform: translateY(1px); }
 
-.admin-main .button.primary:not(.wizard .button),
-.update-dialog .button.primary {
+.admin-main .button.primary:not(.wizard .button) {
   border: 2px solid var(--accent);
   background: transparent;
   color: var(--accent-text);
 }
 
-.admin-main .button.primary:not(.wizard .button):hover,
-.update-dialog .button.primary:hover {
+.admin-main .button.primary:not(.wizard .button):hover {
   border-color: var(--accent);
   background: rgba(var(--accent-rgb), 0.1);
   color: var(--accent-text);
@@ -10002,265 +9997,50 @@ button.vote-figure:hover { background: rgba(127, 127, 127, 0.12); color: var(--t
 .about-docker p { margin: 0; font-size: 13px; color: var(--text-dim); }
 .about-docker strong { color: var(--accent-text); }
 
-.update-dialog {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-window);
-  background: var(--canvas);
-  color: var(--text-main);
-  padding: 28px;
-  inline-size: clamp(320px, 90vw, 460px);
-  box-sizing: border-box;
-  box-shadow: var(--shadow-lg);
-}
 
-.update-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(2px);
-}
 
-.update-dialog[open] { animation: um-in 0.3s var(--ease-bounce); }
 
-@keyframes um-in {
-  from { opacity: 0; transform: scale(0.9) translateY(20px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
 
-.um-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  margin-block-end: 16px;
-}
 
-.um-heading { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
 
-.um-badge {
-  align-self: flex-start;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-text);
-  background: rgba(var(--accent-rgb), 0.12);
-  border: 1px solid rgba(var(--accent-rgb), 0.3);
-  border-radius: var(--radius-tag);
-  padding: 3px 10px;
-}
 
-.um-badge.is-error {
-  color: var(--danger-text);
-  background: rgba(var(--danger-rgb), 0.12);
-  border-color: rgba(var(--danger-rgb), 0.3);
-}
 
-.um-title { margin: 0; font-size: 18px; font-weight: 600; color: var(--text-main); }
 
-.um-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 36px;
-  block-size: 36px;
-  flex-shrink: 0;
-  padding: 8px;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: all 0.2s;
-}
 
-.um-close:hover,
-.um-close:focus-visible {
-  background: rgba(var(--accent-rgb), 0.1);
-  transform: rotate(90deg);
-  color: var(--accent-text);
-  border-color: rgba(var(--accent-rgb), 0.3);
-  border-radius: var(--radius);
-}
 
-.um-versions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  margin-block-end: 16px;
-}
 
-.um-from { color: var(--text-dim); }
-.um-arrow { color: var(--text-dim); opacity: 0.6; }
-.um-to { color: var(--accent-text); font-weight: 700; }
 
 /* Two lines' worth, whatever the sentence: the swap between them would
    otherwise resize a dialog the browser centres, and move everything above. */
-.um-message {
-  margin: 0 0 20px;
-  font-size: 13px;
-  color: var(--text-dim);
-  line-height: 1.6;
-  min-block-size: calc(2 * 1.6 * 13px);
-}
 
-.um-notice {
-  background: rgba(var(--info-rgb), 0.1);
-  border: 1px solid rgba(var(--info-rgb), 0.3);
-  border-radius: var(--radius);
-  padding: 14px 16px;
-  margin-block-end: 20px;
-}
 
-.um-notice-title { margin: 0 0 4px; font-size: 14px; color: var(--text-main); }
-.um-notice-text { margin: 0; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
 
-.um-timeline { list-style: none; margin: 0 0 4px; padding: 0; }
 
-.tl-step {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding-block-end: 18px;
-}
 
 /* The line to the next dot; green grows down the list as steps complete. */
-.tl-step::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 10px;
-  inset-block-start: 22px;
-  inset-block-end: 0;
-  inline-size: 2px;
-  background: var(--border);
-  transition: background 0.3s ease;
-}
 
-.tl-step:last-child { padding-block-end: 0; }
-.tl-step:last-child::before { display: none; }
 
-.tl-step.is-ok::before,
-.tl-step.is-skipped::before { background: rgba(var(--success-rgb), 0.5); }
 
-.tl-dot {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  inline-size: 22px;
-  block-size: 22px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  background: var(--panel);
-  color: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: border-color 0.3s ease, background 0.3s ease, color 0.3s ease;
-}
 
-.tl-dot svg { inline-size: 12px; block-size: 12px; }
 
 /* The note beside the label, not under it: under it, a note arriving mid-run
    made the row taller and moved every step above. */
-.tl-body {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  min-inline-size: 0;
-  padding-block-start: 1px;
-}
 
-.tl-label { font-size: 13px; font-weight: 500; color: var(--text-dim); transition: color 0.3s ease; }
-.tl-note { font-size: 11px; color: var(--text-dim); opacity: 0.75; }
-.tl-note:empty { display: none; }
 
 /* Running: a dim ring with an arc turning on it, and a soft pulse around it.
    The turning arc is what says "working": the pulse alone reads as a frozen
    screen during a step that takes a while, such as copying a large database. */
-.tl-step.is-running .tl-dot {
-  border-color: rgba(var(--accent-rgb), 0.28);
-  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.15);
-  animation: tl-pulse 1.4s ease-in-out infinite;
-}
 
-.tl-step.is-running .tl-dot::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  border-block-start-color: var(--accent);
-  animation: tl-spin 0.9s linear infinite;
-}
 
-.tl-step.is-running .tl-label { color: var(--text-main); font-weight: 600; }
 
-.tl-step.is-ok .tl-dot {
-  border-color: var(--success-color);
-  background: var(--success-color);
-  color: #06240f;
-  animation: tl-pop 0.35s var(--ease-bounce);
-}
 
-.tl-step.is-ok .tl-label { color: var(--text-main); }
 
-.tl-step.is-skipped .tl-dot { border-color: var(--border); background: var(--border); color: var(--text-dim); }
 
-.tl-step.is-error .tl-dot {
-  border-color: var(--danger-color);
-  background: var(--danger-color);
-  color: #2a0a0a;
-  animation: tl-pop 0.35s var(--ease-bounce);
-}
 
-.tl-step.is-error .tl-label { color: var(--danger-text); font-weight: 600; }
-
-/* Steps after a failure stay visibly untouched: they were never attempted. */
-.tl-step.is-pending .tl-label { opacity: 0.55; }
-
-@keyframes tl-pulse {
-  0%, 100% { box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.15); }
-  50% { box-shadow: 0 0 0 7px rgba(var(--accent-rgb), 0.05); }
-}
-
-@keyframes tl-spin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes tl-pop {
-  from { transform: scale(0.4); }
-  60% { transform: scale(1.15); }
-  to { transform: scale(1); }
-}
-
-.um-failure {
-  margin-block-start: 16px;
-  background: rgba(var(--danger-rgb), 0.1);
-  border: 1px solid rgba(var(--danger-rgb), 0.3);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-}
-
-.um-failure[hidden] { display: none; }
-.um-failure-text { margin: 0; font-size: 13px; color: var(--danger-text); line-height: 1.5; }
-
-.um-actions { display: flex; gap: 12px; justify-content: flex-end; margin-block-start: 24px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .update-dialog[open],
-  .tl-step.is-running .tl-dot,
-  .tl-step.is-ok .tl-dot,
-  .tl-step.is-error .tl-dot,
   .notification-dot,
   .side-update { animation: none; }
-
-  /* Without motion the arc would be a still, odd-looking piece of ring: the
-     step is marked by a full accent ring instead. */
-  .tl-step.is-running .tl-dot { border-color: var(--accent); }
-  .tl-step.is-running .tl-dot::after { display: none; }
 }
 
 /* Open and closed on the archive. A row of equal segments the width of the search
@@ -10945,4 +10725,145 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 .admin-main .logo-row input:focus-visible {
   border-color: var(--accent);
   box-shadow: var(--ring);
+}
+
+/* ------------------------------------------------------- the update window */
+
+/* One size in every view: what changes between them happens inside, so nothing around the window moves. */
+.update-dialog {
+  box-sizing: border-box; inline-size: min(432px, calc(100vw - 24px)); block-size: min(520px, calc(100dvh - 24px));
+  max-block-size: none; padding: 0; overflow: hidden auto; color: var(--text-main);
+  background: var(--sheet); border: 1px solid var(--card-border); border-radius: var(--radius-window);
+}
+.update-dialog:focus { outline: none; }
+.update-dialog[open] { animation: um-in 0.6s var(--ease-bounce); }
+.update-dialog::backdrop { background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(4px); }
+@keyframes um-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+.um-stage { position: relative; block-size: 518px; overflow: hidden; text-align: center; }
+.um-stage h3, .um-stage p, .um-stage ul { margin: 0; padding: 0; }
+.update-dialog #um-title:focus { outline: none; }
+
+/* The mark and its board. */
+.um-tiles { position: absolute; inset-block-start: 0; left: 50%; overflow: visible; pointer-events: none; transition: transform 0.85s var(--ease-bounce), opacity 0.4s; }
+.um-tiles rect { --p: var(--a); fill: var(--text-dim); opacity: calc(var(--p, 0) * 0.14); transition: fill 0.5s, opacity 0.5s; }
+.um-tiles rect.is-lit { fill: var(--accent); opacity: calc(var(--p, 0) * 0.45); }
+.um-mark { position: absolute; inset-block-start: 52px; left: calc(50% - 42px); inline-size: 84px; block-size: 84px; pointer-events: none; transition: transform 0.85s var(--ease-bounce), opacity 0.3s; filter: drop-shadow(0 8px 22px rgba(var(--accent-rgb), 0.3)); }
+.um-mark__svg { inline-size: 100%; block-size: 100%; overflow: visible; }
+.um-piece { transition: opacity 0.35s, fill 0.35s; }
+.um-piece--0 { fill: #e8520e; }
+.um-piece--1 { fill: #c2410c; }
+.um-piece--2 { fill: none; stroke: #fff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+.um-piece.is-off { opacity: 0.16; }
+.um-piece--2.is-off { opacity: 0; }
+.um-piece.is-now { animation: um-now 1.4s ease-in-out infinite; }
+@keyframes um-now { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.um-mark__spot { fill: transparent; }
+.update-dialog:is([data-view="run"], [data-view="done"]) .um-mark { transform: translateY(106px) scale(1.5); }
+.update-dialog:is([data-view="run"], [data-view="done"]) .um-tiles rect { --p: var(--b); }
+.update-dialog[data-view="err"] .um-mark { transform: translateY(20px); filter: none; }
+.update-dialog[data-view="err"] .um-tiles { transform: translateY(20px); }
+.update-dialog[data-view="err"] .um-mark__spot { fill: var(--danger-color); stroke: var(--sheet); stroke-width: 3; }
+.update-dialog[data-view="notes"] :is(.um-mark, .um-tiles) { opacity: 0; }
+.update-dialog[data-view="done"] .um-mark__spot { fill: var(--success-color); stroke: var(--sheet); stroke-width: 3; }
+.update-dialog[data-view="done"] .um-tiles rect { animation: um-wave 0.9s calc(var(--d, 0) * 3.2ms + 0.25s) ease-out; }
+@keyframes um-wave { 35% { fill: var(--success-color); opacity: min(0.6, calc(var(--p, 0) * 0.95)); } }
+
+/* The two corners. */
+.um-corner { position: absolute; inset-block-start: 14px; z-index: 2; display: grid; place-items: center; inline-size: 36px; block-size: 36px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--text-dim); cursor: pointer; }
+.um-corner:hover { color: var(--text-main); background: rgba(var(--accent-rgb), 0.08); }
+.um-corner--close { inset-inline-end: 14px; }
+.um-corner--back { inset-inline-start: 14px; }
+.um-corner--back:dir(rtl) svg { transform: scaleX(-1); }
+
+/* A view. */
+.um-view { position: absolute; inset: 0; padding: 0 32px; }
+.um-view > * { animation: um-rise 0.6s 0.05s var(--ease-bounce) backwards; }
+@keyframes um-rise { from { opacity: 0; transform: translateY(12px); } }
+.um-view h3 { font-size: 25px; font-weight: 700; line-height: 1.2; letter-spacing: -0.028em; font-variant-numeric: tabular-nums; }
+.um-stage .um-sub { margin-block-start: 6px; font-size: 13px; line-height: 1.5; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.um-view--new { padding-block-start: 164px; }
+.um-stage .um-what { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-inline-size: 37ch; margin: 20px auto 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; text-wrap: balance; }
+
+/* The kinds of change: one piece, the same height for one kind or five. */
+.um-strip { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; box-sizing: border-box; block-size: 68px; margin-block-start: 26px; overflow: hidden; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--card-border); }
+.um-strip[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.um-strip[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.um-strip:is([data-n="4"], [data-n="5"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.um-strip > * { display: flex; flex-direction: column; align-items: center; justify-content: center; min-inline-size: 0; padding: 0 6px; border: 0; background: var(--sheet); color: var(--text-dim); font-size: 12px; line-height: 1.35; text-decoration: none; cursor: pointer; }
+.um-strip > :hover { color: var(--text-main); background: color-mix(in srgb, var(--accent) 9%, var(--sheet)); }
+.um-strip > :focus-visible { outline-offset: -2px; }
+.um-strip b { font-size: 19px; line-height: 1.3; color: var(--text-main); }
+.um-strip span { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.um-strip i { display: inline-block; inline-size: 6px; block-size: 6px; margin-inline-end: 6px; border-radius: 50%; vertical-align: 1.5px; background: var(--tone); }
+.um-tone-added { --tone: #16a34a; }
+.um-tone-changed { --tone: #2563eb; }
+.um-tone-fixed { --tone: #d97706; }
+.um-tone-security { --tone: #7c3aed; }
+.um-tone-removed { --tone: #64748b; }
+.um-strip[data-n="1"] > * { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 18px; font-size: 13px; }
+.um-strip[data-n="1"] > * > svg { flex: none; margin-inline-start: auto; }
+.um-strip > :dir(rtl) > svg { transform: scaleX(-1); }
+.um-strip:is([data-n="4"], [data-n="5"]) > * { grid-column: span 3; flex-direction: row; justify-content: center; gap: 8px; }
+.um-strip[data-n="5"] > :nth-child(-n + 3) { grid-column: span 2; }
+.um-strip:is([data-n="4"], [data-n="5"]) b { font-size: 15px; }
+
+/* The foot. */
+.um-act { position: absolute; inset: auto 32px 24px; z-index: 1; }
+.update-dialog .um-act .button { inline-size: 100%; justify-content: center; min-block-size: 44px; }
+.um-stage .um-fine { margin-block-start: 12px; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.um-cmd { display: flex; align-items: stretch; border: 1px solid var(--card-border); border-radius: var(--radius); text-align: start; }
+.um-cmd code { flex: 1; min-inline-size: 0; padding: 9px 0 9px 14px; font: 11.5px/1.6 var(--font-mono); user-select: all; }
+.um-cmd button { display: grid; place-items: center; flex: none; inline-size: 46px; padding: 0; border: 0; border-inline-start: 1px solid var(--card-border); background: none; color: var(--text-dim); cursor: pointer; }
+.um-cmd button:hover { color: var(--text-main); }
+.um-cmd span { display: grid; }
+.um-cmd .is-done { color: var(--success-text); }
+.um-cmd__done, .um-cmd .is-done .um-cmd__copy { display: none; }
+.um-cmd .is-done .um-cmd__done { display: grid; }
+
+/* What is new. */
+.um-view--notes { display: flex; flex-direction: column; padding: 0; text-align: start; }
+.um-view h3.um-notes-name { flex: none; display: grid; place-items: center; block-size: 64px; padding: 0 56px; font-size: 14.5px; font-weight: 600; text-align: center; }
+.um-tabs { flex: none; display: flex; padding: 0 22px; overflow: auto hidden; scrollbar-width: none; border-block-end: 1px solid var(--card-border); }
+.um-tabs button { flex: 1 0 auto; padding: 9px 10px 10px; border: 0; border-block-end: 2px solid transparent; background: none; color: var(--text-dim); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.um-tabs button:is(:hover, [aria-selected="true"]) { color: var(--text-main); }
+.um-tabs button[aria-selected="true"] { border-block-end-color: var(--accent); }
+.um-tabs button:focus-visible { outline-offset: -3px; }
+.um-tabs small { margin-inline-start: 5px; font-size: 12px; font-weight: 500; color: var(--text-dim); }
+.um-list { flex: 1; min-block-size: 0; margin-block-end: 104px; padding: 20px 32px 36px; overflow: hidden auto; font-size: 13px; line-height: 1.55; color: var(--text-dim); overflow-wrap: anywhere; mask: linear-gradient(transparent, #000 14px calc(100% - 34px), transparent); }
+.um-list:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.um-stage .um-list ul { display: grid; gap: 18px; list-style: none; }
+.um-stage .um-list ul ul { gap: 7px; margin-block-start: 8px; padding-inline-start: 14px; border-inline-start: 1px solid var(--card-border); }
+.um-list :is(b, strong) { font-weight: 600; color: var(--text-main); }
+.um-list .um-note-name { display: block; font-size: 13.5px; }
+.um-list code { padding: 0 4px; border: 1px solid var(--card-border); border-radius: var(--radius-detail); font: 11.5px var(--font-mono); }
+
+/* Under way, done, not done. */
+.um-view:is(.um-view--run, .um-view--done) { padding-block-start: 322px; }
+.um-stage .um-phase { min-block-size: 27px; font-size: 18px; font-weight: 600; line-height: 27px; text-wrap: balance; }
+.um-stage .um-keep { position: absolute; inset: auto 32px 28px; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.um-view .um-load { position: absolute; inset: auto 0 0; block-size: 2px; background: var(--success-color); transform-origin: left; animation: um-load 2.3s 0.3s linear both; }
+.um-load:dir(rtl) { transform-origin: right; }
+@keyframes um-load { from { transform: scaleX(0); } }
+.um-view--err { padding-block-start: 196px; }
+.um-view--err h3 { font-size: 21px; }
+.um-stage .um-why { max-inline-size: 38ch; margin: 12px auto 0; font-size: 14px; line-height: 1.5; color: var(--text-dim); text-wrap: pretty; }
+.um-stage .um-safe { display: inline-flex; align-items: center; gap: 11px; margin-block-start: 22px; padding: 9px 14px; border: 1px solid var(--card-border); border-radius: var(--radius); font-size: 12.5px; text-align: start; }
+.um-safe::before { content: ""; flex: none; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--success-color); box-shadow: 0 0 0 3px rgba(var(--success-rgb), 0.18); }
+
+@media (max-width: 440px) {
+  .um-mark { inset-block-start: 40px; }
+  .um-view { padding-inline: 24px; }
+  .um-view--new { padding-block-start: 140px; }
+  .um-stage .um-what { margin-block-start: 14px; }
+  .um-strip { margin: 18px -8px 0; }
+  .um-strip:not([data-n="1"]) > * { padding-inline: 3px; font-size: 11px; }
+  .um-strip:not([data-n="1"]) i { display: none; }
+  .um-act, .um-stage .um-keep { inset-inline: 24px; }
+  .um-view h3 { font-size: 21px; }
+  .um-list { padding-inline: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-dialog[open], .um-view > *, .um-tiles rect, .um-piece.is-now { animation: none !important; }
+  .um-mark, .um-tiles { transition: none; }
 }

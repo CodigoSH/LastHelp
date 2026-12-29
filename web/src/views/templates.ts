@@ -5572,6 +5572,10 @@ export interface UpdateStatus {
   replaceable?: boolean;
   reason?: string;
   beta?: boolean;
+  /** What the newer version says of itself. */
+  notes?: string;
+  /** Whether an update is being installed right now. */
+  updating?: boolean;
 }
 
 /**

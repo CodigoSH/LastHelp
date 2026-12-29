@@ -93,6 +93,9 @@ type Server struct {
 	// releaseAPI is where newer versions are looked for. A field so a test can
 	// point it at a forge of its own; in a real server it is ReleaseAPI.
 	releaseAPI string
+
+	// updating holds while a release is being installed.
+	updating atomic.Bool
 	// noticeMu lets one telling of the administrators about a version run at a time,
 	// and watching says the loop that looks for one is running.
 	noticeMu sync.Mutex

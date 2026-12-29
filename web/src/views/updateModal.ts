@@ -1,139 +1,210 @@
 /**
- * The update dialog.
+ * The update window.
  *
- * A badge that says where the update stands, the title, the two versions with
- * an arrow between them, one sentence, the timeline of steps, a failure block
- * and the actions. Pure, like the other templates: every string arrives
- * translated, so the markup can be checked without the i18n singleton.
+ * One size in every view: what changes between them is drawn inside it, and the mark in the middle is the same
+ * element all along. It takes itself apart and fills in again as the update advances. Pure, like the other templates:
+ * every string arrives translated, so the markup can be checked without the i18n singleton.
  */
 import { escapeAttr, escapeHTML } from "../escape";
+import { NOTE_KINDS, noteItemHtml, type NoteItem, type NoteKind, type ReleaseNotes } from "../services/releaseNotes";
+import { markHtml, tilesHtml, type Focus, type PieceState } from "./brandTiles";
 
 export type StepStatus = "pending" | "running" | "ok" | "skipped" | "error";
 export type UpdatePhase = "idle" | "available" | "running" | "restarting" | "done" | "error";
-
-export interface TimelineStep {
-  id: string;
-  label: string;
-  status: StepStatus;
-  /** Extra text beside the label, e.g. while the server is coming back. */
-  note?: string;
-}
+export type UpdateView = "new" | "notes" | "run" | "done" | "err";
 
 export interface UpdateModalText {
+  /** What the window is about, for a screen reader while a step is all there is to read. */
   title: string;
   close: string;
-  /** Headline label, already resolved for the current phase. */
-  badge: string;
+  back: string;
   install: string;
-  changelog: string;
-  intro: string;
-  runningHint: string;
-  restarting: string;
-  done: string;
   retry: string;
-  dockerTitle: string;
-  dockerBody: string;
+  have: string;
+  /** Said under the button: nothing is replaced before the copy is made. */
+  backup: string;
+  /** What stands for the headline of a release that has none. */
+  changes: string;
+  whatsNew: string;
+  changelog: string;
+  keepOpen: string;
+  done: string;
+  errorTitle: string;
+  /** How an installation that cannot replace itself is updated. */
+  outside: string;
+  copy: string;
+  copied: string;
 }
 
 export interface UpdateModalData {
-  phase: UpdatePhase;
+  view: UpdateView;
   currentVersion: string;
   latestVersion: string;
-  isDocker: boolean;
-  steps: TimelineStep[];
+  /** Updated from outside: there is no button here to do it. */
+  outside: boolean;
+  /** Whether there is a command that does it, which is so with Compose. */
+  command: boolean;
+  notes: ReleaseNotes;
+  /** The names of the kinds this page knows, in the reader's language. */
+  kindNames: Record<string, string>;
+  /** Which kind the notes are open on. */
+  tab: number;
+  /** What is being done now, and how far along it is. */
+  phrase: string;
+  count: string;
   /** Translated failure message, empty when there is none. */
   errorText: string;
-  text: UpdateModalText;
+  /** That the old version still runs, empty when that is not certain. */
+  safeText: string;
   changelogUrl: string;
+  text: UpdateModalText;
 }
 
-const ICON_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-const ICON_CROSS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
-const ICON_DASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+/** What updates a container installed with Compose. Typed as it is in any language. */
+export const DOCKER_COMMAND = "docker compose pull && docker compose up -d";
 
-const dotContent = (status: StepStatus): string =>
-  status === "ok" ? ICON_CHECK : status === "error" ? ICON_CROSS : status === "skipped" ? ICON_DASH : "";
+/** The page of one release; the list of all of them when the version is not one that can be a page's name. */
+export const releaseUrl = (base: string, version: string): string =>
+  /^v\d[\w.-]*$/.test(version) ? `${base}/tag/${version}` : base;
 
-/** One timeline entry. The status lives in a class so it can be swapped without
- *  re-rendering the list — a re-render would replay every dot's animation. */
-export const stepItem = (step: TimelineStep): string => `
-  <li class="tl-step is-${step.status}" data-step="${escapeAttr(step.id)}">
-    <span class="tl-dot" aria-hidden="true">${dotContent(step.status)}</span>
-    <span class="tl-body">
-      <span class="tl-label">${escapeHTML(step.label)}</span>
-      <span class="tl-note">${step.note ? escapeHTML(step.note) : ""}</span>
-    </span>
-  </li>`;
+export const viewOf = (phase: UpdatePhase, reading: boolean): UpdateView => {
+  if (phase === "running" || phase === "restarting") return "run";
+  if (phase === "done") return "done";
+  if (phase === "error") return "err";
+  return reading ? "notes" : "new";
+};
 
-/** The dialog element itself, drawn once; only its body changes afterwards. */
+/** Which step the update is on: the one that runs or failed, or the first that has not been done. */
+export const stepAt = (statuses: StepStatus[]): number => {
+  const at = statuses.findIndex((s) => s === "running" || s === "error");
+  const next = at < 0 ? statuses.findIndex((s) => s === "pending") : at;
+  return next < 0 ? statuses.length - 1 : next;
+};
+
+/** The piece each step fills: fetching (two), checking (two), putting in place and coming back (three). */
+const PIECE_OF_STEP = [0, 0, 1, 1, 2, 2, 2];
+
+export function piecesOf(view: UpdateView, statuses: StepStatus[]): PieceState[] {
+  if (view !== "run" && view !== "err") return ["on", "on", "on"];
+  const now = PIECE_OF_STEP[stepAt(statuses)] ?? 2;
+  return [0, 1, 2].map((i) => (i < now ? "on" : i > now ? "off" : view === "err" ? "off" : "now"));
+}
+
+/**
+ * Whether the version there was is certainly the one still running. Until the new one takes its place nothing has
+ * changed; from there on (the answer was lost while installing, or the restart did not come back) it cannot be told
+ * from here, so it is not claimed.
+ */
+export const stillRunning = (install: StepStatus, restart: StepStatus): boolean =>
+  restart === "pending" && (install === "pending" || install === "error");
+
+const kindName = (kind: NoteKind, names: Record<string, string>) => escapeHTML(names[kind.id] ?? kind.name);
+const kindTone = (kind: NoteKind) => ((NOTE_KINDS as readonly string[]).includes(kind.id) ? kind.id : "removed");
+
+const line = (path: string, size: number) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const CHEVRON = line('<path d="M9 5l7 7-7 7"/>', 16);
+const BACK = line('<path d="M15 5l-7 7 7 7"/>', 17);
+const CROSS = line('<path d="M6 6l12 12M18 6L6 18"/>', 17);
+const COPY = line('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/>', 16);
+const CHECK = line('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16);
+
+/** Where the tiles gather while the window waits and while the update runs. Measured from its top centre. */
+const REST: Focus = { x: 0, y: 94, reach: 178, hole: 40, below: 44 };
+const RUN: Focus = { x: 0, y: 200, reach: 215, hole: 62, below: 66 };
+
+/**
+ * The window itself, drawn once. Only what is inside its body is swapped as the update advances, so it keeps its open
+ * state and the mark is never born again halfway.
+ */
 export const updateDialogShell = (): string =>
-  `<dialog class="update-dialog" id="update-dialog" aria-labelledby="um-title"><div id="update-dialog-body"></div></dialog>`;
+  `<dialog class="update-dialog" id="update-dialog" tabindex="-1" aria-labelledby="um-title" data-view="new"><div class="um-stage">
+  ${tilesHtml(REST, RUN)}
+  <div class="um-mark">${markHtml()}</div>
+  <div id="update-dialog-body"></div>
+</div></dialog>`;
+
+/** A door for each kind the notes bring, always in the same space. */
+function strip(data: UpdateModalData): string {
+  const kinds = data.notes.kinds;
+  if (!kinds.length) {
+    return `<div class="um-strip" data-n="1"><a href="${escapeAttr(data.changelogUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHTML(data.text.changelog)}</span>${CHEVRON}</a></div>`;
+  }
+  return `<div class="um-strip" data-n="${Math.min(kinds.length, 5)}">${kinds
+    .map(
+      (k, i) =>
+        `<button type="button" data-kind="${i}" class="um-tone-${kindTone(k)}"><b>${k.items.length}</b><span><i aria-hidden="true"></i>${kindName(k, data.kindNames)}</span>${kinds.length === 1 ? CHEVRON : ""}</button>`,
+    )
+    .join("")}</div>`;
+}
+
+/** What is at the foot of the window before starting: the button, or how it is done from outside. */
+function action(data: UpdateModalData): string {
+  if (!data.outside) {
+    return `<div class="um-act"><button type="button" class="button primary" data-um="install">${escapeHTML(data.text.install)}</button><p class="um-fine">${escapeHTML(data.text.backup)}</p></div>`;
+  }
+  const command = data.command
+    ? `<div class="um-cmd" dir="ltr"><code>${escapeHTML(DOCKER_COMMAND).replace("&amp;&amp; ", "&amp;&amp;<br>")}</code><button type="button" data-um="copy" aria-label="${escapeAttr(data.text.copy)}" data-done="${escapeAttr(data.text.copied)}"><span class="um-cmd__copy">${COPY}</span><span class="um-cmd__done">${CHECK}</span></button></div>`
+    : "";
+  return `<div class="um-act">${command}<p class="um-fine">${escapeHTML(data.text.outside)}</p></div>`;
+}
+
+const noteItem = (item: NoteItem) =>
+  `<li>${noteItemHtml(item.text)}${item.sub.length ? `<ul>${item.sub.map((s) => `<li>${noteItemHtml(s)}</li>`).join("")}</ul>` : ""}</li>`;
+
+/** The changes of one kind. What the release says before its lists goes before the first of them. */
+export function noteListHtml(notes: ReleaseNotes, tab: number): string {
+  const intro = tab === 0 ? notes.intro.map((text) => ({ text, sub: [] })) : [];
+  return [...intro, ...(notes.kinds[tab]?.items ?? [])].map(noteItem).join("");
+}
+
+function view(data: UpdateModalData): string {
+  const t = data.text;
+  switch (data.view) {
+    case "new":
+      return `<div class="um-view um-view--new">
+  <h3 id="um-title">LastHelp ${escapeHTML(data.latestVersion)}</h3>
+  <p class="um-sub">${escapeHTML(t.have)}</p>
+  <p class="um-what" dir="auto"${data.notes.title ? ' lang="en"' : ""}>${escapeHTML(data.notes.title || t.changes)}</p>
+  ${strip(data)}
+</div>${action(data)}`;
+    case "notes":
+      return `<div class="um-view um-view--notes">
+  <h3 class="um-notes-name" id="um-title">${escapeHTML(t.whatsNew)}</h3>
+  <div class="um-tabs" role="tablist" aria-labelledby="um-title">${data.notes.kinds
+    .map(
+      (k, i) =>
+        `<button type="button" role="tab" id="um-tab-${i}" data-kind="${i}" aria-controls="um-list" aria-selected="${i === data.tab}" tabindex="${i === data.tab ? 0 : -1}">${kindName(k, data.kindNames)}<small>${k.items.length}</small></button>`,
+    )
+    .join("")}</div>
+  <div class="um-list" id="um-list" role="tabpanel" tabindex="0" aria-labelledby="um-tab-${data.tab}" lang="en" dir="ltr"><ul>${noteListHtml(data.notes, data.tab)}</ul></div>
+</div>${action(data)}`;
+    case "run":
+      return `<div class="um-view um-view--run" aria-busy="true">
+  <h3 class="visually-hidden" id="um-title" tabindex="-1">${escapeHTML(t.title)}</h3>
+  <p class="um-phase" id="um-phase" aria-live="polite">${escapeHTML(data.phrase)}</p>
+  <p class="um-sub" id="um-count">${escapeHTML(data.count)}</p>
+  <p class="um-keep">${escapeHTML(t.keepOpen)}</p>
+</div>`;
+    case "done":
+      return `<div class="um-view um-view--done">
+  <h3 id="um-title" tabindex="-1">${escapeHTML(t.done)}</h3>
+  <div class="um-load"></div>
+</div>`;
+    case "err":
+      return `<div class="um-view um-view--err">
+  <h3 id="um-title" tabindex="-1">${escapeHTML(t.errorTitle)}</h3>
+  <p class="um-why" role="alert">${escapeHTML(data.errorText)}</p>
+  ${data.safeText ? `<p class="um-safe">${escapeHTML(data.safeText)}</p>` : ""}
+</div><div class="um-act"><button type="button" class="button primary" data-um="retry">${escapeHTML(t.retry)}</button></div>`;
+  }
+}
 
 export function updateModalBody(data: UpdateModalData): string {
-  const busy = data.phase === "running" || data.phase === "restarting";
-
-  // While the update runs there is no way back: there is no cancel, and half a
-  // binary swap cannot be undone on request. A close button would be a lie.
-  const closeButton = busy
-    ? ""
-    : `<button type="button" class="um-close" data-um="close" aria-label="${escapeAttr(data.text.close)}">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-      </button>`;
-
-  // Updated from outside there is nothing to download here: the notice below
-  // says what to do instead, and the sentence about downloading would contradict it.
-  const message =
-    data.phase === "available"
-      ? data.isDocker ? "" : data.text.intro
-      : data.phase === "running"
-        ? data.text.runningHint
-        : data.phase === "restarting"
-          ? data.text.restarting
-          : data.phase === "done"
-            ? data.text.done
-            : "";
-
-  const changelog = `<a class="button ghost" href="${escapeAttr(data.changelogUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(data.text.changelog)}</a>`;
-  const actions = busy || data.phase === "done"
-    ? ""
-    : data.phase === "error"
-      ? `<button type="button" class="button ghost" data-um="close">${escapeHTML(data.text.close)}</button>
-         <button type="button" class="button primary" data-um="retry">${escapeHTML(data.text.retry)}</button>`
-      : data.isDocker
-        ? changelog
-        : `${changelog}<button type="button" class="button primary" data-um="install">${escapeHTML(data.text.install)}</button>`;
-
-  return `
-    <div class="um-header">
-      <div class="um-heading">
-        <span class="um-badge${data.phase === "error" ? " is-error" : ""}">${escapeHTML(data.text.badge)}</span>
-        <h3 class="um-title" id="um-title">${escapeHTML(data.text.title)}</h3>
-      </div>
-      ${closeButton}
-    </div>
-
-    <div class="um-versions">
-      <span class="um-from">${escapeHTML(data.currentVersion)}</span>
-      <span class="um-arrow" aria-hidden="true">→</span>
-      <span class="um-to">${escapeHTML(data.latestVersion)}</span>
-    </div>
-
-    ${message ? `<p class="um-message" id="um-message">${escapeHTML(message)}</p>` : ""}
-
-    ${
-      data.isDocker
-        ? `<div class="um-notice">
-            <h4 class="um-notice-title">${escapeHTML(data.text.dockerTitle)}</h4>
-            <p class="um-notice-text">${escapeHTML(data.text.dockerBody)}</p>
-          </div>`
-        : `<ol class="um-timeline" role="list" aria-live="polite" aria-busy="${busy}">
-            ${data.steps.map(stepItem).join("")}
-          </ol>`
-    }
-
-    <div class="um-failure" id="um-failure" ${data.errorText ? "" : "hidden"}>
-      <p class="um-failure-text" id="um-failure-text">${escapeHTML(data.errorText)}</p>
-    </div>
-
-    ${actions ? `<div class="um-actions">${actions}</div>` : ""}`;
+  // While the update runs there is no way back: half a binary swap cannot be
+  // undone on request, so no way out is drawn.
+  const closable = data.view !== "run" && data.view !== "done";
+  return `${data.view === "notes" ? `<button type="button" class="um-corner um-corner--back" data-um="back" aria-label="${escapeAttr(data.text.back)}">${BACK}</button>` : ""}
+${closable ? `<button type="button" class="um-corner um-corner--close" data-um="close" aria-label="${escapeAttr(data.text.close)}">${CROSS}</button>` : ""}
+${view(data)}`;
 }
