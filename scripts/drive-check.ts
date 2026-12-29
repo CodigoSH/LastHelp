@@ -3509,7 +3509,7 @@ async function main() {
       groups: [...document.querySelectorAll(".side-label")].map(e => e.textContent.trim()),
       items: [...document.querySelectorAll(".side-item")].map(e => e.textContent.trim()),
       equipo: !!document.querySelector(".ov-head"),
-      personas: !!document.querySelector('a[href="/panel/people"]') || document.querySelectorAll(".ov-sum > span").length !== 3,
+      personas: !!document.querySelector('a[href="/panel/people"]') || document.querySelectorAll(".ov-sum > span").length !== 1,
       pendientes: value("pending"),
       servidor: (me.pending?.reports ?? 0) + (me.pending?.messages ?? 0),
       tableros: [...document.querySelectorAll('[data-ov="boards"] [data-board]')].map(a => a.getAttribute("data-board")),
