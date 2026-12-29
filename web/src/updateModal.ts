@@ -7,7 +7,7 @@
  * (a new phase), and only the dots change while the steps advance, so no
  * animation replays under the reader's eyes.
  */
-import { csrfToken } from "./api";
+import { writeHeaders } from "./api";
 import { i18n } from "./services/i18n";
 import {
   stepItem,
@@ -213,7 +213,7 @@ async function start(): Promise<void> {
   try {
     const res = await fetch("/api/update", {
       method: "POST",
-      headers: { Accept: "text/event-stream", "X-CSRF-Token": csrfToken() },
+      headers: { Accept: "text/event-stream", ...writeHeaders() },
       cache: "no-store",
     });
     if (!res.ok) {

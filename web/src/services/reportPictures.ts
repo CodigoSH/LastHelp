@@ -9,7 +9,7 @@
  * anything a page could invent.
  */
 
-import { ApiError, csrfToken } from "../api";
+import { ApiError, writeHeaders } from "../api";
 import { preparePicture, type Target, TooLarge } from "./picture";
 
 /** A picture on a report: twice the width a report draws it, and small. */
@@ -23,7 +23,7 @@ export const PICTURES_ON_A_MESSAGE = 3;
 export const FOLLOW_TOKEN_HEADER = "X-Follow-Token";
 
 async function send(method: string, path: string, body: Blob | undefined, token?: string): Promise<void> {
-  const headers: Record<string, string> = { "X-CSRF-Token": csrfToken() };
+  const headers: Record<string, string> = writeHeaders();
   if (body) headers["Content-Type"] = body.type;
   if (token) headers[FOLLOW_TOKEN_HEADER] = token;
   const res = await fetch(path, { method, headers, body, credentials: "same-origin" });

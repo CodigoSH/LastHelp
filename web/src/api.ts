@@ -82,14 +82,18 @@ async function withPassword(
   return response;
 }
 
+/** What every write carries: the CSRF token, and the account the page was drawn for. */
+export function writeHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { "X-CSRF-Token": csrfToken() };
+  const id = account();
+  if (id !== undefined) headers["X-Account"] = String(id);
+  return headers;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
   const headers: Record<string, string> = { ...extra };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (method !== "GET" && method !== "HEAD") {
-    headers["X-CSRF-Token"] = csrfToken();
-    const id = account();
-    if (id !== undefined) headers["X-Account"] = String(id);
-  }
+  if (method !== "GET" && method !== "HEAD") Object.assign(headers, writeHeaders());
 
   const res = await withPassword((password) =>
     fetch(path, {
@@ -142,7 +146,7 @@ export const api = {
   /** A multipart upload. Not JSON, so it does not go through request(). */
   upload: async <T>(path: string, form: FormData): Promise<T> => {
     const response = await withPassword(
-      (password) => fetch(path, { method: "POST", headers: { "X-CSRF-Token": csrfToken(), ...password }, body: form }),
+      (password) => fetch(path, { method: "POST", headers: { ...writeHeaders(), ...password }, body: form }),
       true,
     );
     const body = await response.json().catch(() => ({}));
@@ -152,7 +156,7 @@ export const api = {
   /** A file the server writes, asked for with a POST, with the name it gives it. */
   download: async (path: string): Promise<{ blob: Blob; name: string }> => {
     const response = await withPassword((password) =>
-      fetch(path, { method: "POST", headers: { "X-CSRF-Token": csrfToken(), ...password }, credentials: "same-origin" }),
+      fetch(path, { method: "POST", headers: { ...writeHeaders(), ...password }, credentials: "same-origin" }),
     );
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
@@ -171,7 +175,7 @@ export const api = {
   postBytes: async <T>(path: string, blob: Blob): Promise<T> => {
     const response = await fetch(path, {
       method: "POST",
-      headers: { "X-CSRF-Token": csrfToken(), "Content-Type": blob.type },
+      headers: { ...writeHeaders(), "Content-Type": blob.type },
       body: blob,
       credentials: "same-origin",
     });

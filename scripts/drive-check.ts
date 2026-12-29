@@ -3470,7 +3470,9 @@ async function main() {
     const csrf = () => document.cookie.split(";").map(c => c.trim())
       .find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
     const post = (path, body) => fetch(path, { method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
+      // The password typed again, which creating an account and giving a role ask for.
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf(),
+        "X-Password": encodeURIComponent("una contraseña larga de verdad") },
       body: JSON.stringify(body) }).then(r => r.json());
 
     // Back to the administrator: the previous block left an owner signed in,
