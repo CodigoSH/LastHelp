@@ -2532,13 +2532,19 @@ async function main() {
   await waitFor(".admin:not(.arriving)");
   const ancho = await evaluate(`
     const col = document.querySelector(".admin-main").getBoundingClientRect();
-    const first = document.querySelector(".admin-main > :not(h1):not(.visually-hidden)")?.getBoundingClientRect();
-    return { hueco: Math.round(innerWidth - col.right), contenido: Math.round(first?.width ?? 0) };
+    // The Overview's bar runs the whole width; its content is what is measured,
+    // and it sits in the middle of the column.
+    const first = document.querySelector(".admin-main > :not(header):not(h1):not(.visually-hidden)")?.getBoundingClientRect();
+    const inside = document.querySelector(".admin-main");
+    const padding = getComputedStyle(inside);
+    const centre = col.left + parseFloat(padding.paddingLeft) + (inside.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight)) / 2;
+    return { hueco: Math.round(innerWidth - col.right), contenido: Math.round(first?.width ?? 0),
+             descentrado: first ? Math.round(Math.abs(first.left + first.width / 2 - centre)) : -1 };
   `);
   await page.send("Emulation.clearDeviceMetricsOverride", {});
   check(
     "on a wide screen the panel's scrolling column reaches the window's edge, and its content keeps its measure",
-    ancho.hueco === 0 && ancho.contenido > 0 && ancho.contenido <= 1600,
+    ancho.hueco === 0 && ancho.contenido > 0 && ancho.contenido <= 1600 && ancho.descentrado <= 8,
     JSON.stringify(ancho),
   );
   await goTo("/", ".lp");

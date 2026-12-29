@@ -7161,7 +7161,11 @@ form.merge { grid-template-columns: minmax(0, 1fr); }
 .ov-dot.ok { background: var(--success-color); opacity: 1; box-shadow: 0 0 0 3px rgba(var(--success-rgb), 0.16); }
 .ov-dot.warn { background: var(--warning-color); opacity: 1; box-shadow: 0 0 0 3px rgba(var(--warning-rgb), 0.16); }
 
-.ov-body { padding: 8px 20px 48px; }
+.ov-body { padding: 8px 20px 48px; margin-inline: auto; }
+/* Wider than the pages are (a 27-inch screen) the Overview, Info and a report
+   sit in the middle, as the settings do. The bar above keeps the whole width. */
+.admin-main > .ov-head { max-inline-size: none; padding-inline: max(20px, (100% - 100rem) / 2 + 20px); }
+.admin-main > .settings.about, .admin-main > .item-team { margin-inline: auto; }
 .ov-lead { margin: 16px 0 0; color: var(--text-dim); }
 
 /* The mono-caps label every tile and chart carries. */
