@@ -4644,6 +4644,8 @@ body > main:has(> .lpe) {
  */
 .wizard {
   display: grid;
+  /* A column that may be narrower than what is in it: a long choice is cut, not the card pushed off a phone. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   /* No room of its own: the page around it already gives 40px above and 80px
      below, and adding more pushed the tallest step — the account, with its
@@ -4667,6 +4669,7 @@ body > main:has(> .lpe) {
 
 .wizard-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   justify-items: stretch;
   padding: clamp(1.5rem, 4vw, 2rem);
@@ -4779,6 +4782,7 @@ body > main:has(> .lpe) {
    was cut off on a 27-inch screen. */
 .wizard-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .wizard-fields > .field { margin-block-end: 0; }
@@ -10373,7 +10377,8 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 
 .po-presets {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* As many as fit at a width their words can be read in: four on a settings page, two in the wizard's card. */
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
   gap: 8px;
 }
 .po-preset {
@@ -10484,7 +10489,6 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 @media (max-width: 640px) {
   .po-identity { grid-template-columns: auto minmax(0, 1fr); gap: 12px 12px; }
   .po-identity > .field:last-child:nth-child(3) { grid-column: 1 / -1; }
-  .po-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .po-groups { grid-template-columns: minmax(0, 1fr); }
   .po-summary { grid-template-columns: minmax(0, 1fr); }
 }
