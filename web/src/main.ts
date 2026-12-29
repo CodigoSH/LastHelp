@@ -1776,7 +1776,8 @@ async function showBackups(): Promise<void> {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
-      report(err);
+      // Closing the password question is a change of mind, not a failure.
+      if (!(err instanceof ApiError && err.key === "error.password_required")) report(err);
     }
   });
 
