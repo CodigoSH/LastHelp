@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "Periksa sebelum membuat",
   "setup.goToPanel": "Buka panel",
   "twoStep.off": "Mati",
-  "passkey.count": "Passkey terdaftar: {count}"
+  "passkey.count": "Passkey terdaftar: {count}",
+  "toast.saved": "Tersimpan"
 }

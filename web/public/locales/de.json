@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "Vor dem Anlegen prüfen",
   "setup.goToPanel": "Zum Panel",
   "twoStep.off": "Aus",
-  "passkey.count": "Registrierte Passkeys: {count}"
+  "passkey.count": "Registrierte Passkeys: {count}",
+  "toast.saved": "Gespeichert"
 }

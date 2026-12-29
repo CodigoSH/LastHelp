@@ -1226,7 +1226,7 @@ async function main() {
   // 11d. The server's channel, set once by the administrator: it is read back
   //      with its address and without its token, and what it points at is
   //      what a repository's picker offers.
-  await goTo("/panel/notifications", "form.channel");
+  await goTo("/panel/notifications", ".set-page");
   // Being told is everybody's page: it sits under the account beside the profile (the same group label,
   // whatever the language), once, and holds the devices as well as the channel for the administrator.
   const notificaciones = await evaluate(`
@@ -1242,7 +1242,7 @@ async function main() {
       entradas: document.querySelectorAll('.side-item[href="/panel/notifications"]').length,
       tarjetas: document.querySelectorAll(".settings .settings-card, .settings > section").length,
       dispositivos: !!document.querySelector("[data-push-toggle], [data-push-state]"),
-      canal: !!document.querySelector("form.channel"),
+      canal: !!document.querySelector('a.set-row[href="/panel/notifications/channel"]'),
     };
   `);
   await goTo("/panel/account/password", ".profile-password");
@@ -1253,7 +1253,7 @@ async function main() {
       notificaciones.dispositivos && notificaciones.canal && perfilSinPush === true,
     JSON.stringify({ ...notificaciones, perfilSinPush }),
   );
-  await goTo("/panel/notifications", "form.channel");
+  await goTo("/panel/notifications/channel", "form.channel");
   const servidor = await evaluate(`
     const f = document.querySelector("form.channel");
     const kind = f.querySelector("#chan-kind");

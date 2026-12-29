@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "Vérifiez avant de créer",
   "setup.goToPanel": "Aller au panneau",
   "twoStep.off": "Désactivée",
-  "passkey.count": "Clés d’accès enregistrées : {count}"
+  "passkey.count": "Clés d’accès enregistrées : {count}",
+  "toast.saved": "Enregistré"
 }

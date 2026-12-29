@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "بنانے سے پہلے جانچ لیں",
   "setup.goToPanel": "پینل پر جائیں",
   "twoStep.off": "بند",
-  "passkey.count": "رجسٹرڈ پاس کیز: {count}"
+  "passkey.count": "رجسٹرڈ پاس کیز: {count}",
+  "toast.saved": "محفوظ ہو گیا"
 }

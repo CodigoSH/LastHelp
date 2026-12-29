@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "作成する前に確認",
   "setup.goToPanel": "パネルへ移動",
   "twoStep.off": "オフ",
-  "passkey.count": "登録済みパスキー: {count}"
+  "passkey.count": "登録済みパスキー: {count}",
+  "toast.saved": "保存しました"
 }

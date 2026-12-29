@@ -10833,3 +10833,12 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 }
 .set-head__fig > * { max-inline-size: 100%; }
 .set-head__fig > .avatar { inline-size: 100%; block-size: 100%; }
+.set-row--ctl:hover { background: none; }
+.set-row--ctl { flex-wrap: wrap; }
+.set-row--ctl .set-row__text { flex: 1 1 14rem; }
+.set-row__ctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-inline-start: auto; max-inline-size: 100%; }
+.set-row__ctl .field { margin: 0; min-inline-size: 200px; }
+.set-row__ctl .field label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.set-row__lead:has(.avatar) { inline-size: 36px; }
+.set-row__lead .avatar { inline-size: 36px; block-size: 36px; }
+.set-page .instance-settings { display: grid; }

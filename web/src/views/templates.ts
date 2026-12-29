@@ -35,7 +35,7 @@ import { SECRET_MASK } from "../services/secretField";
 import { CODE_MAX_LENGTH, formatSecret } from "../services/twoStep";
 import { actionButton, iconButton, modal } from "./modal";
 import { infoTip } from "./infoTip";
-import { boxHtml, pageHtml, rowHtml } from "./pageParts";
+import { boxHtml, controlRowHtml, pageHtml, rowHtml } from "./pageParts";
 import {
   isBlocked,
   OPTION_GROUPS,
@@ -3813,26 +3813,23 @@ export function appearanceScreen(
   theme: string,
   text: Text,
 ): string {
-  // Appearance: one card, a label over each control, and the
-  // theme as its segmented control rather than three large tiles.
-  return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.appearance"))}</h1>
-    <div class="settings">
-      ${settingsCard(
-        text.t("shell.appearance"),
-        `${choiceField({
+  return pageHtml(
+    { title: text.t("shell.appearance"), note: text.t("appearance.lead"), iconHtml: icons.palette(30) },
+    boxHtml(
+      text.t("shell.appearance"),
+      controlRowHtml({
+        title: text.t("shell.language"),
+        iconHtml: icons.globe(20),
+        ctlHtml: choiceField({
           id: "appearance-language",
           name: "language",
           label: text.t("shell.language"),
           options: languages.map((l) => [l.code, l.name] as [string, string]),
           selected: language,
-        })}
-        <div class="field">
-          <label>${escapeHTML(text.t("shell.theme"))}</label>
-          ${themeChoice(theme, text)}
-        </div>`,
-        { lead: text.t("appearance.lead") },
-      )}
-    </div>`;
+        }),
+      }) + controlRowHtml({ title: text.t("shell.theme"), iconHtml: icons.sun(20), ctlHtml: themeChoice(theme, text) }),
+    ),
+  );
 }
 
 function themeChoice(theme: string, text: Text): string {
@@ -4048,7 +4045,7 @@ export function antiabuseWordRows(
  * The search and the pages only appear once the list is longer than a page: a
  * box that filters four words is a box in the way.
  */
-export function antiabuseScreen(data: AntiabuseData, text: Text): string {
+export function antiabuseScreen(data: AntiabuseData, text: Text, page = ""): string {
   const layerName = (layer: string) => {
     const key = `antiabuse.layer.${layer}`;
     const named = text.t(key);
@@ -4076,33 +4073,46 @@ export function antiabuseScreen(data: AntiabuseData, text: Text): string {
         </label>`
       : "";
 
-  return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.antiabuse"))}</h1>
-    <div class="settings">
-    ${settingsCard(
-      text.t("antiabuse.wordsTitle"),
-      `<form class="word-add">
-        ${field(
-          {
-            id: "new-word",
-            name: "word",
-            label: text.t("antiabuse.addLabel"),
-            autocomplete: "off",
-          },
-          text,
-        )}
+  const root = "/panel/antiabuse";
+  const back = { href: root, label: text.t("nav.back") };
+  const count = `${text.number(data.words.length)} / ${text.number(data.max_words)}`;
+
+  if (page === "words") {
+    return pageHtml(
+      { title: text.t("antiabuse.wordsTitle"), note: count, iconHtml: icons.filter(30), back },
+      settingsCard(
+        text.t("antiabuse.wordsTitle"),
+        `<form class="word-add">
+        ${field({ id: "new-word", name: "word", label: text.t("antiabuse.addLabel"), autocomplete: "off" }, text)}
         <button class="button primary" type="submit">${escapeHTML(text.t("antiabuse.add"))}</button>
       </form>
       <p class="hint word-help">${escapeHTML(text.t("antiabuse.wordsHelp", { max: data.max_words, length: data.max_length }))}</p>
       <p class="form-error" role="alert" hidden></p>
       ${search}
       <div class="word-results">${antiabuseWordRows(data.words, { query: "", page: 0 }, text)}</div>`,
-      {
-        lead: text.t("antiabuse.lead"),
-        action: `<span class="mono-tag">${escapeHTML(text.number(data.words.length))} / ${escapeHTML(text.number(data.max_words))}</span>`,
-      },
-    )}
-    ${settingsCard(text.t("antiabuse.layersTitle"), layers, { lead: text.t("antiabuse.layersLead") })}
-    </div>`;
+      ),
+    );
+  }
+  if (page === "refusals") {
+    return pageHtml(
+      { title: text.t("antiabuse.layersTitle"), note: text.t("antiabuse.layersLead"), iconHtml: icons.shield(30), back },
+      settingsCard(text.t("antiabuse.layersTitle"), layers),
+    );
+  }
+  const refused = data.layers.reduce((sum, l) => sum + l.count, 0);
+  return pageHtml(
+    { title: text.t("shell.antiabuse"), note: text.t("antiabuse.lead"), iconHtml: icons.shield(30) },
+    boxHtml(
+      text.t("shell.antiabuse"),
+      rowHtml({ title: text.t("antiabuse.wordsTitle"), note: count, iconHtml: icons.filter(20), href: `${root}/words` }) +
+        rowHtml({
+          title: text.t("antiabuse.layersTitle"),
+          note: `${text.t("antiabuse.refused")} ${text.number(refused)}`,
+          iconHtml: icons.shield(20),
+          href: `${root}/refusals`,
+        }),
+    ),
+  );
 }
 
 /**
@@ -4115,26 +4125,45 @@ export function notificationsScreen(
   channel: { kind: string; channel_url: string; channel_to: string; channel_has_token: boolean; updates?: boolean } | null,
   push: PushView | null,
   text: Text,
+  page = "",
 ): string {
-  return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.notifications"))}</h1>
-    <div class="settings">
-      ${push ? pushCard(push, text) : ""}
-      ${
-        channel
-          ? settingsCard(
-              text.t("panel.channelServer"),
-              channelForm(text, {
-                kind: channel.kind,
-                url: channel.channel_url,
-                to: channel.channel_to,
-                hasToken: channel.channel_has_token,
-                updates: channel.updates === true,
-              }),
-              { lead: text.t("notifications.lead") },
-            )
-          : ""
-      }
-    </div>`;
+  const root = "/panel/notifications";
+  const kinds: Record<string, string> = { ntfy: "ntfy", gotify: "Gotify", webhook: "Webhook", smtp: "Email" };
+  const state = !channel ? "" : channel.kind === "" ? text.t("notifications.off") : kinds[channel.kind] ?? text.t("panel.channelPush");
+
+  if (page === "channel" && channel) {
+    return pageHtml(
+      { title: text.t("panel.channelServer"), note: state, tone: channel.kind ? "ok" : "idle", iconHtml: icons.bell(30), back: { href: root, label: text.t("nav.back") } },
+      settingsCard(
+        text.t("panel.channelServer"),
+        channelForm(text, {
+          kind: channel.kind,
+          url: channel.channel_url,
+          to: channel.channel_to,
+          hasToken: channel.channel_has_token,
+          updates: channel.updates === true,
+        }),
+        { lead: text.t("notifications.lead") },
+      ),
+    );
+  }
+  return pageHtml(
+    { title: text.t("shell.notifications"), iconHtml: icons.bell(30) },
+    `${push ? pushCard(push, text) : ""}${
+      channel
+        ? boxHtml(
+            text.t("panel.channel"),
+            rowHtml({
+              title: text.t("panel.channelServer"),
+              note: state,
+              noteTone: channel.kind ? "ok" : undefined,
+              iconHtml: icons.bell(20),
+              href: `${root}/channel`,
+            }),
+          )
+        : ""
+    }`,
+  );
 }
 
 /** Everything about this installation that an operator chose rather than typed. */
@@ -4144,8 +4173,9 @@ export function personalizationScreen(
 ): string {
   // Logo and name: the mark and the name side by side, as one
   // thing — they are what the header shows together — and the accent below.
-  return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.personalization"))}</h1>
-    <form class="instance-settings settings">
+  return pageHtml(
+    { title: text.t("shell.personalization"), note: text.t("personalization.lead"), iconHtml: icons.brush(30) },
+    `<form class="instance-settings">
       ${settingsCard(
         text.t("shell.personalization"),
         `<div class="field">
@@ -4163,9 +4193,9 @@ export function personalizationScreen(
         <p class="form-error" role="alert" hidden></p>
         <div class="settings-actions">
           <button class="button primary" type="submit">${escapeHTML(text.t("action.save"))}</button></div>`,
-        { lead: text.t("personalization.lead") },
       )}
-    </form>`;
+    </form>`,
+  );
 }
 
 /**
@@ -5208,51 +5238,97 @@ export function commentEditForm(body: string, text: Text, hint = ""): string {
 }
 
 /** Who may act here, what each of them is, and where. */
-export function peopleScreen(
-  people: {
-    id: number;
-    username: string;
-    avatar?: string;
-    admin: boolean;
-    disabled: boolean;
-    /** Signs in with a code after the password. */
-    two_step?: boolean;
-    grants: { scope: string; role: string; where?: string; organization?: string; repository?: string }[];
-  }[],
+export interface Person {
+  id: number;
+  username: string;
+  avatar?: string;
+  admin: boolean;
+  disabled: boolean;
+  /** Signs in with a code after the password. */
+  two_step?: boolean;
+  grants: { scope: string; role: string; where?: string; organization?: string; repository?: string }[];
+}
+
+/** What an account is, in one line: administrator, disabled, second step, and each role with its place. */
+function personSummary(p: Person, text: Text): string {
+  return [
+    p.admin ? text.t("people.administrator") : "",
+    p.disabled ? text.t("people.disabled") : "",
+    p.two_step ? text.t("twoStep.tag") : "",
+    p.grants.length === 0 && !p.admin ? text.t("people.noRoles") : "",
+    ...p.grants.map((g) => `${text.t(`role.${g.role}`)}: ${g.where ?? ""}`),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function peopleScreen(people: Person[], text: Text): string {
+  return pageHtml(
+    {
+      title: text.t("shell.people"),
+      note: text.t("people.lead"),
+      iconHtml: icons.people(30),
+      actHtml: actionButton("add", text.t("people.add"), 'data-open-modal="person-modal"', "primary"),
+    },
+    boxHtml(
+      text.t("shell.people"),
+      people
+        .map((p) =>
+          rowHtml({
+            title: p.username,
+            note: personSummary(p, text),
+            iconHtml: avatar(p.avatar),
+            href: `/panel/people/${p.id}`,
+          }),
+        )
+        .join(""),
+    ),
+  );
+}
+
+/** One account: its name and password, its roles, and at the bottom what takes something away. */
+export function personScreen(
+  p: Person,
+  places: { organization: string; repository?: string; label: string }[],
   text: Text,
 ): string {
-  const rows = people
-    .map((p) =>
-      settingsItem({
-        attrs: `data-person="${p.id}"`,
-        lead: avatar(p.avatar),
-        name: p.username,
-        tags: [
-          p.admin ? `<span class="mono-tag accent">${escapeHTML(text.t("people.administrator"))}</span>` : "",
-          p.disabled ? `<span class="mono-tag">${escapeHTML(text.t("people.disabled"))}</span>` : "",
-          p.two_step ? `<span class="mono-tag">${escapeHTML(text.t("twoStep.tag"))}</span>` : "",
-          p.grants.length === 0 && !p.admin
-            ? `<span class="mono-tag">${escapeHTML(text.t("people.noRoles"))}</span>`
-            : p.grants
-                .map((g) => `<span class="mono-tag">${escapeHTML(text.t(`role.${g.role}`))} · ${escapeHTML(g.where ?? "")}</span>`)
-                .join(""),
-        ].join(""),
-        actions: `${iconButton("person", text.t("people.roles"), `data-roles-person="${p.id}" data-username="${escapeAttr(p.username)}"`)}
-          ${iconButton("edit", text.t("action.edit"), `data-edit-person="${p.id}" data-username="${escapeAttr(p.username)}"`)}
-          ${iconButton("remove", text.t("action.delete"), `class="icon-button danger" data-delete-person="${p.id}" data-name="${escapeAttr(p.username)}"`)}`,
-      }),
-    )
-    .join("");
-
-  // Users: one card, the way to add somebody at the end of its
-  // title, and a row per person with what can be done to them at the far end.
-  return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.people"))}</h1>
-    <div class="settings">
-      ${settingsCard(text.t("shell.people"), `<ul class="settings-list">${rows}</ul>`, {
-        lead: text.t("people.lead"),
-        action: actionButton("add", text.t("people.add"), 'data-open-modal="person-modal"', "primary"),
-      })}
-    </div>`;
+  return pageHtml(
+    {
+      title: p.username,
+      note: personSummary(p, text),
+      figureHtml: avatar(p.avatar, { big: true }),
+      back: { href: "/panel/people", label: text.t("nav.back") },
+    },
+    `${settingsCard(
+      text.t("people.edit"),
+      `<form class="person-edit-form">
+        ${field({ id: "edit-username", name: "username", label: text.t("auth.username"), value: p.username }, text)}
+        ${field({ id: "edit-password", name: "password", label: text.t("people.newPassword"), type: "password", autocomplete: "new-password", hint: text.t("people.newPasswordHelp") }, text)}
+        <p class="form-error" role="alert" hidden></p>
+        <div class="settings-actions"><button class="button primary" type="submit">${escapeHTML(text.t("action.save"))}</button></div>
+      </form>`,
+    )}
+    ${settingsCard(
+      text.t("people.roles"),
+      `<form class="person-roles-form">
+        ${rolesModalBody(p.grants, places, text)}
+        <p class="form-error" role="alert" hidden></p>
+        <div class="settings-actions"><button class="button" type="submit">${escapeHTML(text.t("people.grant"))}</button></div>
+      </form>`,
+      { lead: text.t("people.rolesHelp") },
+    )}
+    ${
+      // Only for somebody who has a second step: the way back when the phone and the codes are both lost.
+      p.two_step
+        ? settingsCard(
+            text.t("twoStep.title"),
+            `<div class="settings-actions"><button class="button danger" type="button" data-remove-two-step>${escapeHTML(text.t("twoStep.adminRemove"))}</button></div>`,
+            { lead: text.t("twoStep.adminRemoveHint") },
+          )
+        : ""
+    }
+    <div class="settings-actions"><button class="button danger" type="button" data-delete-person="${p.id}" data-name="${escapeAttr(p.username)}">${escapeHTML(text.t("people.delete"))}</button></div>`,
+  );
 }
 
 /**
@@ -5263,33 +5339,26 @@ export function peopleScreen(
  * since, which is why it says so and asks again.
  */
 export function backupScreen(text: Text): string {
-  // Backups: one card, a row for taking one and a row for putting one back,
-  // each with its button at the end of the line and a rule between them. The
-  // warning is the restore row's own description, in red.
-  return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.backups"))}</h1>
-    <div class="settings">
-      ${settingsCard(
-        text.t("shell.backups"),
-        `<div class="settings-row">
-          <div class="settings-info">
-            <h4>${escapeHTML(text.t("backups.take"))}${infoTip(text.t("backups.help"))}</h4>
-          </div>
-          <button type="button" class="button primary with-icon" data-backup>${icons.download()}<span>${escapeHTML(text.t("backups.download"))}</span></button>
-        </div>
-        <div class="settings-row">
-          <div class="settings-info">
-            <h4>${escapeHTML(text.t("backups.restore"))}${infoTip(text.t("backups.restoreHelp"))}</h4>
-            <p class="settings-danger">${escapeHTML(text.t("backups.restoreWarning"))}</p>
-          </div>
-          <div>
-            <input type="file" accept=".db,application/octet-stream" id="restore-file" hidden />
-            ${actionButton("upload", text.t("backups.chooseFile"), "data-pick-restore", "ghost")}
-          </div>
-        </div>
-        <p class="restore-note" hidden></p>`,
-        { lead: text.t("backups.lead") },
-      )}
-    </div>`;
+  return pageHtml(
+    { title: text.t("shell.backups"), note: text.t("backups.lead"), iconHtml: icons.backup(30) },
+    `${boxHtml(
+      text.t("shell.backups"),
+      controlRowHtml({
+        title: text.t("backups.take"),
+        note: text.t("backups.help"),
+        iconHtml: icons.download(20),
+        ctlHtml: `<button type="button" class="button primary with-icon" data-backup>${icons.download()}<span>${escapeHTML(text.t("backups.download"))}</span></button>`,
+      }) +
+        controlRowHtml({
+          title: text.t("backups.restore"),
+          note: text.t("backups.restoreWarning"),
+          noteTone: "warn",
+          iconHtml: icons.upload(20),
+          ctlHtml: `<input type="file" accept=".db,application/octet-stream" id="restore-file" hidden />${actionButton("upload", text.t("backups.chooseFile"), "data-pick-restore", "ghost")}`,
+        }),
+    )}
+    <p class="restore-note" hidden></p>`,
+  );
 }
 
 /** What is running, where it came from, and the machine under it. */

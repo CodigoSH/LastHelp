@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "Check before creating",
   "setup.goToPanel": "Go to the panel",
   "twoStep.off": "Off",
-  "passkey.count": "Passkeys registered: {count}"
+  "passkey.count": "Passkeys registered: {count}",
+  "toast.saved": "Saved"
 }

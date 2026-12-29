@@ -43,7 +43,7 @@ async function main() {
   await page.send("Page.navigate", { url: BASE + "/panel" });
   await waitFor(".admin-main");
 
-  await goTo("/panel/antiabuse", "form.word-add");
+  await goTo("/panel/antiabuse/words", "form.word-add");
   const palabras = await evaluate(`
     const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
     const rows = () => [...document.querySelectorAll(".settings-list.words .si-name")].map(e => e.textContent);
@@ -101,13 +101,18 @@ async function main() {
       body: JSON.stringify({ username: "alex", password: ${JSON.stringify(PASSWORD)} }) });
     if (!r.ok) throw new Error("sign-in refused: " + r.status);
   `);
-  await page.send("Page.navigate", { url: BASE + "/panel/antiabuse" });
+  await page.send("Page.navigate", { url: BASE + "/panel/antiabuse/words" });
   await waitFor("form.word-add");
-  const counted = await evaluate(`
-    const word = [...document.querySelectorAll(".settings-list.words .settings-item")].find(r => r.dataset.word === "Casino");
-    const layer = [...document.querySelectorAll(".settings-list.layers .settings-item")].find(r => r.textContent.includes("Atlas"));
-    return { word: word?.querySelector(".mono-tag")?.textContent ?? "", layer: layer?.textContent.replace(/\\s+/g, " ").trim() ?? "" };
+  const word = await evaluate(`
+    const row = [...document.querySelectorAll(".settings-list.words .settings-item")].find(r => r.dataset.word === "Casino");
+    return row?.querySelector(".mono-tag")?.textContent ?? "";
   `);
+  await goTo("/panel/antiabuse/refusals", ".settings-list.layers");
+  const layer = await evaluate(`
+    const row = [...document.querySelectorAll(".settings-list.layers .settings-item")].find(r => r.textContent.includes("Atlas"));
+    return row?.textContent.replace(/\\s+/g, " ").trim() ?? "";
+  `);
+  const counted = { word: word as string, layer: layer as string };
   check(
     "the screen counts it beside the word and in the refusals by check",
     /1$/.test(counted.word.trim()) && /Atlas/.test(counted.layer) && /1\s*$/.test(counted.layer),
@@ -123,7 +128,7 @@ async function main() {
     await fetch("/api/antiabuse/words", { method: "PUT",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ words }) });
   `);
-  await page.send("Page.navigate", { url: BASE + "/panel/antiabuse" });
+  await page.send("Page.navigate", { url: BASE + "/panel/antiabuse/words" });
   await waitFor("form.word-add");
   const paged = await evaluate(`
     const names = () => [...document.querySelectorAll(".settings-list.words .si-name")].map(e => e.textContent);
@@ -156,7 +161,7 @@ async function main() {
   `);
   check(
     "the search is the width of the list it narrows, in the house's search box",
-    box.same === true && box.house === "12px",
+    box.same === true && box.house === "8px",
     JSON.stringify(box),
   );
 
@@ -181,8 +186,8 @@ async function main() {
     return evaluate(`return Math.round(document.querySelector(".settings-card").getBoundingClientRect().width)`);
   };
   const reference = await widthOf("/panel/personalization", "form.instance-settings");
-  const anti = await widthOf("/panel/antiabuse", "form.word-add");
-  const notif = await widthOf("/panel/notifications", "form.channel");
+  const anti = await widthOf("/panel/antiabuse/words", "form.word-add");
+  const notif = await widthOf("/panel/notifications/channel", "form.channel");
   check("the anti-abuse and notifications cards are as wide as the rest of the panel's", anti === reference && notif === reference, JSON.stringify({ reference, anti, notif }));
 
   // A message is read for the same words, sent or rewritten; and a rewrite that is
@@ -236,7 +241,7 @@ async function main() {
       body: JSON.stringify({ username: "alex", password: ${JSON.stringify(PASSWORD)} }) });
     if (!r.ok) throw new Error("sign-in refused: " + r.status);
   `);
-  await page.send("Page.navigate", { url: BASE + "/panel/antiabuse" });
+  await page.send("Page.navigate", { url: BASE + "/panel/antiabuse/words" });
   await waitFor("form.word-add");
   await evaluate(`
     const csrf = document.cookie.split(";").map(c => c.trim()).find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
@@ -246,7 +251,9 @@ async function main() {
   // The server's channel keeps its token as dots: saving the dots keeps it, writing
   // over them replaces it, and emptying the field removes it. Here and not in the main
   // journey, which already sits near the per-address ceiling.
-  await goTo("/panel/notifications", "form.channel");
+  // A window that is not in front gets no focus events, and selecting on focus is what is asked about.
+  await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await goTo("/panel/notifications/channel", "form.channel");
   const secret = await evaluate(`
     const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
     const submit = async (token) => {

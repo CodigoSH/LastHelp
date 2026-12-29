@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "Έλεγξε πριν τη δημιουργία",
   "setup.goToPanel": "Μετάβαση στον πίνακα",
   "twoStep.off": "Ανενεργό",
-  "passkey.count": "Καταχωρημένα passkey: {count}"
+  "passkey.count": "Καταχωρημένα passkey: {count}",
+  "toast.saved": "Αποθηκεύτηκε"
 }

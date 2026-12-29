@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "راجِع قبل الإنشاء",
   "setup.goToPanel": "الذهاب إلى اللوحة",
   "twoStep.off": "متوقف",
-  "passkey.count": "مفاتيح المرور المسجّلة: {count}"
+  "passkey.count": "مفاتيح المرور المسجّلة: {count}",
+  "toast.saved": "تم الحفظ"
 }

@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "Oluşturmadan önce kontrol edin",
   "setup.goToPanel": "Panele git",
   "twoStep.off": "Kapalı",
-  "passkey.count": "Kayıtlı geçiş anahtarları: {count}"
+  "passkey.count": "Kayıtlı geçiş anahtarları: {count}",
+  "toast.saved": "Kaydedildi"
 }

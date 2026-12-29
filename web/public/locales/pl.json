@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "Sprawdź przed utworzeniem",
   "setup.goToPanel": "Przejdź do panelu",
   "twoStep.off": "Wyłączone",
-  "passkey.count": "Zarejestrowane klucze dostępu: {count}"
+  "passkey.count": "Zarejestrowane klucze dostępu: {count}",
+  "toast.saved": "Zapisano"
 }

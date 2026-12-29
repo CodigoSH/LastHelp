@@ -65,8 +65,11 @@ describe("the page", () => {
     const html = notificationsScreen(channel, ready, text);
     expect(html).toContain("[push.title]");
     expect(html).toContain("data-push-toggle");
-    expect(html).toContain('class="channel"');
-    expect(html).toContain("[panel.channelServer]");
+    expect(html).toContain('href="/panel/notifications/channel"');
+    const inner = notificationsScreen(channel, ready, text, "channel");
+    expect(inner).toContain('class="channel"');
+    expect(inner).toContain('class="set-back" href="/panel/notifications"');
+    expect(inner).not.toContain("data-push-toggle");
   });
 
   test("an owner or a collaborator has the devices and no channel to set", () => {
@@ -74,7 +77,7 @@ describe("the page", () => {
     expect(html).toContain("[push.title]");
     expect(html).toContain("data-push-toggle");
     expect(html).not.toContain("[panel.channelServer]");
-    expect(html).not.toContain('class="channel"');
+    expect(html).not.toContain("/panel/notifications/channel");
   });
 
   test("a browser that cannot take part says why, and is not offered a switch that does nothing", () => {

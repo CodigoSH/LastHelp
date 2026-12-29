@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "پیش از ساختن بررسی کنید",
   "setup.goToPanel": "رفتن به پنل",
   "twoStep.off": "خاموش",
-  "passkey.count": "کلیدهای عبور ثبت‌شده: {count}"
+  "passkey.count": "کلیدهای عبور ثبت‌شده: {count}",
+  "toast.saved": "ذخیره شد"
 }

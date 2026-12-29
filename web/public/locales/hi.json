@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "बनाने से पहले जाँचें",
   "setup.goToPanel": "पैनल पर जाएँ",
   "twoStep.off": "बंद",
-  "passkey.count": "पंजीकृत पासकी: {count}"
+  "passkey.count": "पंजीकृत पासकी: {count}",
+  "toast.saved": "सहेजा गया"
 }

@@ -67,3 +67,12 @@ export const rowHtml = (r: Row): string => `<a class="set-row" href="${escapeAtt
     }</span>
     <svg class="set-row__go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
   </a>`;
+
+/** A row whose control is at its end: what takes one touch changes right here. */
+export const controlRowHtml = (r: Omit<Row, "href"> & { ctlHtml: string }): string => `<div class="set-row set-row--ctl">
+    <span class="set-row__lead" aria-hidden="true">${r.iconHtml}</span>
+    <span class="set-row__text"><b>${escapeHTML(r.title)}</b>${
+      r.note ? `<span${r.noteTone ? ` class="is-${r.noteTone}"` : ""}>${escapeHTML(r.note)}</span>` : ""
+    }</span>
+    <span class="set-row__ctl">${r.ctlHtml}</span>
+  </div>`;

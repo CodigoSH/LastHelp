@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "만들기 전에 확인하세요",
   "setup.goToPanel": "패널로 이동",
   "twoStep.off": "꺼짐",
-  "passkey.count": "등록된 패스키: {count}"
+  "passkey.count": "등록된 패스키: {count}",
+  "toast.saved": "저장됨"
 }

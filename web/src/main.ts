@@ -1585,10 +1585,10 @@ async function showAppearance(): Promise<void> {
   });
 }
 
-async function showPeople(): Promise<void> {
+async function showPeople(personId?: number): Promise<void> {
   if (!(await requireAdministrator())) return;
   // What cannot be read fails the page: an empty list here would read as a fact.
-  const body = await api.get<{ people: Parameters<typeof views.peopleScreen>[0] }>("/api/people");
+  const body = await api.get<{ people: views.Person[] }>("/api/people");
 
   // Every place a role can be granted in, named the way the rest of the API
   // names them. Fetched once for the screen rather than per person.
@@ -1602,8 +1602,11 @@ async function showPeople(): Promise<void> {
     }
   }
 
+  const people = body.people ?? [];
+  if (personId !== undefined) return showPerson(people.find((p) => p.id === personId), places);
+
   await showInShell(
-    views.peopleScreen(body.people ?? [], text) +
+    views.peopleScreen(people, text) +
       views.modal(
         {
           id: "person-modal",
@@ -1627,36 +1630,6 @@ async function showPeople(): Promise<void> {
           formClass: "person-form",
         },
         text,
-      ) +
-      views.modal(
-        {
-          id: "person-roles",
-          title: text.t("people.roles"),
-          lead: text.t("people.rolesHelp"),
-          body: "",
-          submit: text.t("people.grant"),
-          formClass: "person-roles-form",
-        },
-        text,
-      ) +
-      views.modal(
-        {
-          id: "person-edit",
-          title: text.t("people.edit"),
-          lead: text.t("people.editHelp"),
-          body:
-            views.field({ id: "edit-username", name: "username", label: text.t("auth.username") }, text) +
-            views.field({ id: "edit-password", name: "password", label: text.t("people.newPassword"), type: "password", hint: text.t("people.newPasswordHelp") }, text) +
-            // Only for somebody who has a second step: the way back when the phone and the codes are both lost.
-            `<div class="field two-step-admin" hidden>
-              <label>${escapeHTML(text.t("twoStep.title"))}</label>
-              <p class="hint">${escapeHTML(text.t("twoStep.adminRemoveHint"))}</p>
-              <div><button class="button danger" type="button" data-remove-two-step>${escapeHTML(text.t("twoStep.adminRemove"))}</button></div>
-            </div>`,
-          submit: text.t("action.save"),
-          formClass: "person-edit-form",
-        },
-        text,
       ),
     "/panel/people",
   );
@@ -1670,26 +1643,20 @@ async function showPeople(): Promise<void> {
     toast(i18n.t("toast.personAdded"));
     await render();
   });
+}
 
-  let editing = 0;
-  root?.querySelectorAll<HTMLButtonElement>("[data-edit-person]").forEach((button) =>
-    button.addEventListener("click", () => {
-      editing = Number(button.dataset.editPerson ?? 0);
-      const name = root?.querySelector<HTMLInputElement>("#edit-username");
-      if (name) name.value = button.dataset.username ?? "";
-      const pass = root?.querySelector<HTMLInputElement>("#edit-password");
-      if (pass) pass.value = "";
-      const twoStep = root?.querySelector<HTMLElement>(".two-step-admin");
-      if (twoStep) twoStep.hidden = !(body.people ?? []).find((p) => p.id === editing)?.two_step;
-      openModal("person-edit");
-    }),
-  );
+/** One account's own page. An address for an account that is gone leads back to the list. */
+async function showPerson(
+  person: views.Person | undefined,
+  places: { organization: string; repository?: string; label: string }[],
+): Promise<void> {
+  if (!person) return go("/panel/people");
+  await showInShell(views.personScreen(person, places, text), "/panel/people");
+
   root?.querySelector<HTMLButtonElement>("[data-remove-two-step]")?.addEventListener("click", async () => {
-    const person = (body.people ?? []).find((p) => p.id === editing);
-    if (!person) return;
     if (!(await askConfirm(i18n.t("twoStep.adminRemove"), i18n.t("twoStep.adminRemoveConfirm", { name: person.username })))) return;
     try {
-      await api.del(`/api/people/${editing}/two-step`);
+      await api.del(`/api/people/${person.id}/two-step`);
       toast(i18n.t("twoStep.adminRemoved"));
       await render();
     } catch (err) {
@@ -1700,47 +1667,31 @@ async function showPeople(): Promise<void> {
     const payload: Record<string, string> = {};
     const name = String(data.get("username") ?? "");
     const pass = String(data.get("password") ?? "");
-    if (name) payload.username = name;
+    if (name && name !== person.username) payload.username = name;
     if (pass) payload.password = pass;
-    await api.patch(`/api/people/${editing}`, payload);
+    if (Object.keys(payload).length === 0) return;
+    await api.patch(`/api/people/${person.id}`, payload);
+    toast(i18n.t("toast.saved"));
     await render();
   });
 
-  // Roles, in a modal of their own. Cramming them into the edit form would put
-  // "change this person's name" and "let this person into an organisation" one
-  // above the other, which is two different weights of decision on one button.
-  let granting = 0;
-  root?.querySelectorAll<HTMLButtonElement>("[data-roles-person]").forEach((button) =>
-    button.addEventListener("click", () => {
-      granting = Number(button.dataset.rolesPerson ?? 0);
-      const person = (body.people ?? []).find((p) => p.id === granting);
-      const holder = root?.querySelector<HTMLDivElement>("#person-roles .modal-body");
-      if (holder && person) holder.innerHTML = views.rolesModalBody(person.grants, places, text);
-      wireRevoke();
-      openModal("person-roles");
+  root?.querySelectorAll<HTMLButtonElement>("[data-revoke]").forEach((button) =>
+    button.addEventListener("click", async () => {
+      try {
+        await api.post(`/api/people/${person.id}/grants`, {
+          organization: button.dataset.organization ?? "",
+          repository: button.dataset.repository ?? "",
+          role: "",
+        });
+        await render();
+      } catch (err) {
+        showFormError(err);
+      }
     }),
   );
-
-  const wireRevoke = () => {
-    root?.querySelectorAll<HTMLButtonElement>("[data-revoke]").forEach((button) =>
-      button.addEventListener("click", async () => {
-        try {
-          await api.post(`/api/people/${granting}/grants`, {
-            organization: button.dataset.organization ?? "",
-            repository: button.dataset.repository ?? "",
-            role: "",
-          });
-          await render();
-        } catch (err) {
-          showFormError(err);
-        }
-      }),
-    );
-  };
-
   onSubmit("form.person-roles-form", async (data) => {
     const [organization, repository] = String(data.get("where") ?? "").split("/");
-    await api.post(`/api/people/${granting}/grants`, {
+    await api.post(`/api/people/${person.id}/grants`, {
       organization: organization ?? "",
       repository: repository ?? "",
       role: String(data.get("role") ?? ""),
@@ -1748,17 +1699,15 @@ async function showPeople(): Promise<void> {
     await render();
   });
 
-  root?.querySelectorAll<HTMLButtonElement>("[data-delete-person]").forEach((button) =>
-    button.addEventListener("click", async () => {
-      if (!(await askConfirm(i18n.t("people.delete"), i18n.t("people.confirmDelete", { name: button.dataset.name ?? "" })))) return;
-      try {
-        await api.del(`/api/people/${button.dataset.deletePerson}`);
-        await render();
-      } catch (err) {
-        showFormError(err);
-      }
-    }),
-  );
+  root?.querySelector<HTMLButtonElement>("[data-delete-person]")?.addEventListener("click", async () => {
+    if (!(await askConfirm(i18n.t("people.delete"), i18n.t("people.confirmDelete", { name: person.username })))) return;
+    try {
+      await api.del(`/api/people/${person.id}`);
+      go("/panel/people");
+    } catch (err) {
+      showFormError(err);
+    }
+  });
 }
 
 async function showBackups(): Promise<void> {
@@ -2015,6 +1964,9 @@ async function render(): Promise<void> {
     if (path === "/panel/updates") return go("/panel/about");
     if (path === "/panel/account") return await showProfile();
     if (parts[0] === "panel" && parts[1] === "account" && parts.length === 3) return await showProfile(parts[2]);
+    if (parts[0] === "panel" && parts[1] === "people" && parts.length === 3) return await showPeople(Number(parts[2]));
+    if (parts[0] === "panel" && parts[1] === "antiabuse" && parts.length === 3) return await showAntiabuse(false, parts[2]);
+    if (parts[0] === "panel" && parts[1] === "notifications" && parts.length === 3) return await showNotifications(parts[2]);
     if (path === "/panel/appearance") return await showAppearance();
     if (path === "/panel/people") return await showPeople();
     if (path === "/panel/organizations") return await showOrganizationsPanel();
@@ -5076,7 +5028,7 @@ async function showOrganizationsPanel(): Promise<void> {
 let wordView = { query: "", page: 0 };
 
 /** The server's word list and what each check turned away. */
-async function showAntiabuse(keep = false): Promise<void> {
+async function showAntiabuse(keep = false, page = ""): Promise<void> {
   if (!(await requireAdministrator())) return;
   if (!keep) wordView = { query: "", page: 0 };
   const data = (await api.get<views.AntiabuseData>("/api/antiabuse").catch(() => null)) ?? {
@@ -5085,17 +5037,18 @@ async function showAntiabuse(keep = false): Promise<void> {
     max_words: 500,
     max_length: 60,
   };
-  await showInShell(views.antiabuseScreen(data, text), "/panel/antiabuse");
+  if (page && page !== "words" && page !== "refusals") return go("/panel/antiabuse");
+  await showInShell(views.antiabuseScreen(data, text, page), "/panel/antiabuse");
 
   const current = data.words.map((w) => w.word);
   const results = root?.querySelector<HTMLElement>(".word-results");
   const search = root?.querySelector<HTMLInputElement>(".word-search input");
   if (search) search.value = wordView.query;
 
-  const save = async (words: string[], page = wordView.page) => {
+  const save = async (words: string[], to = wordView.page) => {
     await api.put("/api/antiabuse/words", { words });
-    wordView.page = page;
-    await showAntiabuse(true);
+    wordView.page = to;
+    await showAntiabuse(true, "words");
   };
 
   /** The rows for the current search and page, and what they do. */
@@ -5172,7 +5125,7 @@ async function showAntiabuse(keep = false): Promise<void> {
 }
 
 /** The channel every repository may choose, set once by whoever runs the server. */
-async function showNotifications(): Promise<void> {
+async function showNotifications(page = ""): Promise<void> {
   if (!(await requirePanel())) return;
   // Being told is for whoever is on a team: an account with no role has nothing that could reach it.
   if (!hasRole()) {
@@ -5188,15 +5141,17 @@ async function showNotifications(): Promise<void> {
         .catch(() => null)) ?? { kind: "", channel_url: "", channel_to: "", channel_has_token: false, updates: false })
     : null;
 
-  await showInShell(views.notificationsScreen(channel, push, text), "/panel/notifications");
-  wirePush(push, showNotifications);
-  if (channel) {
+  if (page && (page !== "channel" || !channel)) return go("/panel/notifications");
+  await showInShell(views.notificationsScreen(channel, push, text, page), "/panel/notifications");
+  const again = () => showNotifications(page);
+  if (!page) wirePush(push, again);
+  if (page) {
     wireChannel(
       {
         save: (data) => api.put("/api/notifications", data),
         test: (data) => api.post("/api/notifications/test", data),
       },
-      showNotifications,
+      again,
     );
   }
 }

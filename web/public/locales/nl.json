@@ -1293,5 +1293,6 @@
   "setup.reviewTitle": "Controleer voordat je aanmaakt",
   "setup.goToPanel": "Naar het paneel",
   "twoStep.off": "Uit",
-  "passkey.count": "Geregistreerde passkeys: {count}"
+  "passkey.count": "Geregistreerde passkeys: {count}",
+  "toast.saved": "Opgeslagen"
 }
