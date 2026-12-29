@@ -12,11 +12,19 @@ Rather than wait for the red dot, the server can tell you: turn on **New version
 **Notifications** (see [Notifications](notifications.md#telling-the-administrators-about-a-new-version))
 and a push, a message or a mail arrives when something is out.
 
-Open **About**. Under the version it says whether there is something newer — or
-why it could not check — and when there is, **Update** opens a dialog with the
-two versions, a link to what is new, and every step listed. Confirm it there and
-each step turns green as it is done; the page reloads once the new version
-answers. **Check for Updates** asks again.
+Open **About**. The card at the top carries the version and whether there is
+something newer — or why it could not check, with **Check for Updates** to ask
+again where asking again can help. It is the one place on the page that says a
+newer version is out.
+
+**Update** opens a window with the two versions and what changes, counted by
+kind, each of which opens its notes. A copy of the database is made first. Press
+**Update** there and the mark fills in as the seven steps below go by; the page
+reloads once the new version answers. If a step fails, the window says what
+happened, that the previous version is still running, and offers **Retry**. It
+does not close halfway, and somebody who opens the panel while it runs, or
+reloads the page, waits for it in the same window. Only one update runs at a
+time.
 
 ![About in the panel](../images/about.png)
 
@@ -24,7 +32,7 @@ The release channel is the switch just below. Following betas is remembered on
 the server rather than in a browser, because a setting that forgets itself
 between visits is one nobody trusts.
 
-Beside the version, **Needs you** says **All in order** or lists what the server
+Under the card, **Needs you** says **All in order** or lists what the server
 has measured needs a hand, worst first, each with why it matters and the one
 thing to do; **See all** opens the whole list. Only problems the server sees go
 in it, never suggestions:
@@ -49,9 +57,8 @@ in it, never suggestions:
   proxy in front has not been declared: behind one the connection to LastHelp is
   plain whatever the visitor used, and the notice is judged again once the
   setting is on. The log says once where the first one came from.
-- **A new version is out**, with the way to the update.
 
-**Server details**, a discreet button in the corner of the version card, shows
+**Server details**, in the row below, shows
 the machine (CPU, memory, disk, uptime), the installation (version, database
 size and schema, LastHelp's own memory, platform) and the configuration: the
 proxy in front and its hops, the public address, and whether outgoing mail,
@@ -111,8 +118,8 @@ again anyway, to repair a damaged binary.
 
 ## From a container image (OCI)
 
-Update the image. About says whether a newer one exists rather than offering a
-button: replacing the binary inside a container lasts until the container is
+Update the image. About says whether a newer one exists, and the window it opens
+gives the command to copy instead of a button that installs: replacing the binary inside a container lasts until the container is
 recreated from its image and then silently reverts, which is worse than not
 offering it. The same goes for any installation that cannot replace its own
 program — LastHelp checks whether it may write where its binary is, so it does
