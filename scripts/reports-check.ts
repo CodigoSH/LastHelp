@@ -877,7 +877,7 @@ async function main() {
   await enter("s", "KeyS", 83, "s");
   await sleep(400);
   const preguntado = await queue();
-  await evaluate(`document.querySelector("#spam-dialog footer [data-close]").focus()`);
+  await evaluate(`document.querySelector("#spam-dialog header [data-close]").focus()`);
   await enter("r", "KeyR", 82, "r");
   await sleep(400);
   const detras = await queue();

@@ -1110,11 +1110,10 @@ async function main() {
       // Under the version, nothing about the build: the platform and the
       // compiler were a line nobody opening this page came for.
       plataforma: /linux|darwin|windows|go1\./.test(document.querySelector(".about-hero")?.textContent ?? ""),
-      // The name sits under its mark. The panel's heading rule gave every h2
-      // 36px above it and pushed the name half a card away from the logo.
-      bajoElLogo: Math.round(
-        (document.querySelector(".about-name")?.getBoundingClientRect().top ?? 999) -
-        (document.querySelector(".about-logo")?.getBoundingClientRect().bottom ?? 0)),
+      // The name sits beside its mark: the card is read across.
+      junto: Math.round(
+        (document.querySelector(".about-name")?.getBoundingClientRect().left ?? 0) -
+        (document.querySelector(".about-logo")?.getBoundingClientRect().right ?? 999)),
     };
   `);
   check("About reports the state of the server", about.open && about.rows >= 4, `open=${about.open}, ${about.rows} rows`);
@@ -1124,7 +1123,7 @@ async function main() {
     JSON.stringify(about.values),
   );
   check(
-    "About sits together: the name under its mark, no build line, the disk as a bar with a real length, the links out",
+    "About sits together: the name beside its mark, no build line, the disk as a bar with a real length, the links out",
     about.meter !== null && about.meter.max > 0 && about.meter.value >= 0 &&
       about.meter.value <= about.meter.max && about.meter.ancho > 100 && about.meter.alto >= 4 &&
       // Source code, support and donations — the three the house's Info has.
@@ -1132,9 +1131,9 @@ async function main() {
         "https://git.codigosh.com/CodigoSH/LastHelp",
         "https://support.codigosh.com/codigosh/lasthelp",
         "https://opencollective.com/codigosh",
-      ]) && about.bajoElLogo >= 8 && about.bajoElLogo <= 20 &&
+      ]) && about.junto >= 20 && about.junto <= 40 &&
       about.plataforma === false,
-    JSON.stringify({ meter: about.meter, links: about.links, bajoElLogo: about.bajoElLogo, plataforma: about.plataforma }),
+    JSON.stringify({ meter: about.meter, links: about.links, junto: about.junto, plataforma: about.plataforma }),
   );
   await evaluate(`document.querySelector("#server-modal [data-close]").click();`);
 
@@ -1191,7 +1190,8 @@ async function main() {
       const fallos = [];
       let n = 0;
       for (const b of document.querySelectorAll(".admin-main .button.primary")) {
-        if (b.closest(".wizard, dialog")) continue;
+        // The one action a page's head offers is filled; what commits a form is outlined.
+        if (b.closest(".wizard, dialog, .set-head__act, .about-hero")) continue;
         n++;
         const c = getComputedStyle(b);
         if (c.backgroundImage !== "none" || !/rgba\\(0, 0, 0, 0\\)|transparent/.test(c.backgroundColor) || c.borderTopWidth !== "2px" || c.textTransform !== "none")
@@ -1237,7 +1237,7 @@ async function main() {
     for (const f of r.fallos) receta.push(`${ruta}: ${f}`);
   }
   check(
-    "every panel screen wears the settings recipe: its sheet, outlined buttons, small titles on the border, no card icons, flags beside languages",
+    "every panel screen wears the settings recipe: its sheet, outlined buttons below the head, small titles on the border, no card icons, flags beside languages",
     piezas > 15 && receta.length === 0,
     JSON.stringify({ piezas, receta: receta.slice(0, 6) }),
   );
@@ -1261,7 +1261,7 @@ async function main() {
       entradas: document.querySelectorAll('.side-item[href="/panel/notifications"]').length,
       tarjetas: document.querySelectorAll(".settings .settings-card, .settings > section").length,
       dispositivos: !!document.querySelector("[data-push-toggle], [data-push-state]"),
-      canal: !!document.querySelector('a.set-row[href="/panel/notifications/channel"]'),
+      canal: !!document.querySelector('a.set-row[href^="/panel/notifications/channel"]'),
     };
   `);
   await goTo("/panel/account/password", ".profile-password");
@@ -1307,28 +1307,37 @@ async function main() {
   //      in the middle of it — it fell into the corner when a label rule made
   //      the swatch a block.
   await goTo("/panel/personalization", ".color-grid");
+  // A swatch is kept as it is picked, so what is read is what came back from the server.
+  const accent = () => evaluate(`return { campo: document.querySelector("#accent").value,
+      marcadas: document.querySelectorAll(".accent-swatch.on").length,
+      azul: document.querySelector(".acc-blue").classList.contains("on") };`);
+  await evaluate(`document.querySelector(".acc-blue").click();`);
+  await sleep(900);
+  await goTo("/panel/personalization", ".color-grid");
+  const azul = await accent();
+  await evaluate(`const propio = document.querySelector("[data-accent-custom]");
+    propio.value = "#12ab34";
+    propio.dispatchEvent(new Event("input", { bubbles: true }));
+    propio.dispatchEvent(new Event("change", { bubbles: true }));`);
+  await sleep(900);
+  await goTo("/panel/personalization", ".color-grid");
   const acento = await evaluate(`
-    document.querySelector(".acc-blue").click();
-    await new Promise(r => setTimeout(r, 200));
-    const azul = { campo: document.querySelector("#accent").value,
-      marcadas: [...document.querySelectorAll(".accent-swatch.on")].length,
-      esAzul: document.querySelector(".acc-blue").classList.contains("on") };
-    const propio = document.querySelector("[data-accent-custom]");
-    propio.value = "#12ab34"; propio.dispatchEvent(new Event("input", { bubbles: true }));
-    await new Promise(r => setTimeout(r, 200));
     const caja = document.querySelector(".acc-custom").getBoundingClientRect();
     const icono = document.querySelector(".acc-custom svg").getBoundingClientRect();
-    return { azul, campo: document.querySelector("#accent").value,
+    return { campo: document.querySelector("#accent").value,
       pintada: getComputedStyle(document.querySelector(".acc-custom")).backgroundColor,
       descentrado: Math.round(Math.abs((icono.x + icono.width / 2) - (caja.x + caja.width / 2)) +
         Math.abs((icono.y + icono.height / 2) - (caja.y + caja.height / 2))) };
   `);
   check(
-    "the accent is chosen from seven swatches, and the eighth takes any colour",
-    acento.azul.campo === "#228be6" && acento.azul.marcadas === 1 && acento.azul.esAzul === true &&
+    "the accent is chosen from seven swatches, and the eighth takes any colour, both kept as they are picked",
+    azul.campo === "#228be6" && azul.marcadas === 1 && azul.azul === true &&
       acento.campo === "#12ab34" && acento.pintada === "rgb(18, 171, 52)" && acento.descentrado <= 2,
-    JSON.stringify(acento),
+    JSON.stringify({ azul, acento }),
   );
+  // Back to the house orange for what follows.
+  await evaluate(`document.querySelector(".acc-orange").click();`);
+  await sleep(900);
 
   const langPicker = await evaluate(`return !!document.querySelector("body > nav select");`);
   check("no language picker rides along in the top bar", langPicker === false);
@@ -1338,7 +1347,7 @@ async function main() {
   // work handed back to whoever has to find the other three.
   const imagePickers: Array<[string, string]> = [
     ["profile", "/panel/account/name"],
-    ["personalisation", "/panel/personalization"],
+    ["personalisation", "/panel/personalization/name"],
   ];
   for (const [name, path] of imagePickers) {
     await goTo(path, ".avatar-pick");

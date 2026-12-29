@@ -1156,7 +1156,6 @@
   "update.errorTitle": "به‌روزرسانی ناموفق",
   "update.install": "به‌روزرسانی",
   "update.modalTitle": "به‌روزرسانی سیستم",
-  "update.newVersion": "نسخه جدید در دسترس است!",
   "update.restartTimeout": "نسخهٔ جدید به‌موقع پاسخ نداد. گزارش‌های سرور را بررسی کنید؛ شاید هنوز در حال راه‌اندازی باشد.",
   "update.retry": "تلاش مجدد",
   "update.runningHint": "تا پایان کار این پنجره را نبندید و سرور را خاموش نکنید.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "هنوز چیزی ارسال نشده است",
   "channels.deleteConfirm": "این کانال حذف شود؟ دیگر چیزی از آن ارسال نمی‌شود.",
   "error.channel_limit": "هر فهرست حداکثر ۱۰ کانال دارد.",
-  "error.channel_duplicate": "این کانال از قبل در فهرست است."
+  "error.channel_duplicate": "این کانال از قبل در فهرست است.",
+  "profile.boxAccount": "حساب",
+  "profile.boxAccess": "دسترسی",
+  "profile.changeImage": "تغییر تصویر",
+  "appearance.themeNow": "پوسته: {theme}",
+  "channels.count": "کانال‌ها: {count}",
+  "channels.none": "خارج از وب به کسی خبر داده نمی‌شود",
+  "channels.first": "نخستین کانال را اضافه کنید",
+  "channels.kinds": "ایمیل، ntfy، Gotify یا webhook",
+  "people.count": "حساب‌ها: {count}",
+  "people.byKind": "مدیران: {admins} · دیگران: {others}",
+  "antiabuse.count": "واژه‌ها: {count}",
+  "personalization.changeLogo": "تغییر نشان",
+  "about.ready": "LastHelp {version} آماده است",
+  "about.youHave": "نسخهٔ شما {version} است"
 }

@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Η ενημέρωση απέτυχε",
   "update.install": "Ενημέρωση",
   "update.modalTitle": "Ενημέρωση λογισμικού",
-  "update.newVersion": "Νέα έκδοση διαθέσιμη!",
   "update.restartTimeout": "Η νέα έκδοση δεν απάντησε εγκαίρως. Έλεγξε τα αρχεία καταγραφής του διακομιστή· ίσως ξεκινά ακόμη.",
   "update.retry": "Προσπάθεια ξανά",
   "update.runningHint": "Μην κλείσεις αυτό το παράθυρο και μην σβήσεις τον διακομιστή μέχρι να ολοκληρωθεί.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Δεν έχει σταλεί τίποτα ακόμη",
   "channels.deleteConfirm": "Διαγραφή αυτού του καναλιού; Δεν θα στέλνεται τίποτα άλλο μέσω αυτού.",
   "error.channel_limit": "Μια λίστα χωρά έως 10 κανάλια.",
-  "error.channel_duplicate": "Αυτό το κανάλι υπάρχει ήδη στη λίστα."
+  "error.channel_duplicate": "Αυτό το κανάλι υπάρχει ήδη στη λίστα.",
+  "profile.boxAccount": "Λογαριασμός",
+  "profile.boxAccess": "Πρόσβαση",
+  "profile.changeImage": "Αλλαγή εικόνας",
+  "appearance.themeNow": "Θέμα: {theme}",
+  "channels.count": "Κανάλια: {count}",
+  "channels.none": "Κανείς δεν ειδοποιείται εκτός ιστότοπου",
+  "channels.first": "Προσθέστε το πρώτο κανάλι",
+  "channels.kinds": "Email, ntfy, Gotify ή webhook",
+  "people.count": "Λογαριασμοί: {count}",
+  "people.byKind": "Διαχειριστές: {admins} · Άλλοι: {others}",
+  "antiabuse.count": "Λέξεις: {count}",
+  "personalization.changeLogo": "Αλλαγή λογοτύπου",
+  "about.ready": "Το LastHelp {version} είναι έτοιμο",
+  "about.youHave": "Έχετε την {version}"
 }

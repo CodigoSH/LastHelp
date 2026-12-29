@@ -1156,7 +1156,6 @@
   "update.errorTitle": "업데이트 실패",
   "update.install": "업데이트",
   "update.modalTitle": "소프트웨어 업데이트",
-  "update.newVersion": "새 버전을 사용할 수 있습니다!",
   "update.restartTimeout": "새 버전이 제때 응답하지 않았습니다. 서버 로그를 확인하세요. 아직 시작 중일 수 있습니다.",
   "update.retry": "재시도",
   "update.runningHint": "완료될 때까지 이 창을 닫거나 서버를 끄지 마세요.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "아직 전송한 것이 없습니다",
   "channels.deleteConfirm": "이 채널을 삭제할까요? 이 채널로는 더 이상 아무것도 전송되지 않습니다.",
   "error.channel_limit": "목록에는 채널을 최대 10개까지 둘 수 있습니다.",
-  "error.channel_duplicate": "이미 목록에 있는 채널입니다."
+  "error.channel_duplicate": "이미 목록에 있는 채널입니다.",
+  "profile.boxAccount": "계정",
+  "profile.boxAccess": "접근",
+  "profile.changeImage": "이미지 변경",
+  "appearance.themeNow": "테마: {theme}",
+  "channels.count": "채널: {count}",
+  "channels.none": "웹 밖에서는 아무도 알림을 받지 않습니다",
+  "channels.first": "첫 채널 추가",
+  "channels.kinds": "이메일, ntfy, Gotify 또는 webhook",
+  "people.count": "계정: {count}",
+  "people.byKind": "관리자: {admins} · 기타: {others}",
+  "antiabuse.count": "단어: {count}",
+  "personalization.changeLogo": "로고 변경",
+  "about.ready": "LastHelp {version} 준비됨",
+  "about.youHave": "현재 버전: {version}"
 }

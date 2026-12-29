@@ -252,6 +252,7 @@ export const icons = {
   /** An empty ring: still open. */
   circle: (s?: number) => stroke(`<circle cx="12" cy="12" r="9"/>`, s),
   /** A ring with its tick: closed. */
+  flask: (s?: number) => stroke(`<path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.4 2h11.200a1.5 1.5 0 0 0 1.4-2L14 9V3"/>`, s),
   circleCheck: (s?: number) => stroke(`<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>`, s),
   open: (s?: number) =>
     stroke(`<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>`, s),

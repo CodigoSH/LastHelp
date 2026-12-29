@@ -1735,7 +1735,7 @@ async function showPerson(
 async function showBackups(): Promise<void> {
   if (!(await requireAdministrator())) return;
   await showInShell(views.backupScreen(text), "/panel/backups");
-  root?.querySelector<HTMLButtonElement>("[data-backup]")?.addEventListener("click", async () => {
+  const takeBackup = async () => {
     try {
       const { blob, name } = await api.download("/api/backup");
       const url = URL.createObjectURL(blob);
@@ -1750,7 +1750,8 @@ async function showBackups(): Promise<void> {
       // Closing the password question is a change of mind, not a failure.
       if (!(err instanceof ApiError && err.key === "error.password_required")) report(err);
     }
-  });
+  };
+  root?.querySelectorAll<HTMLButtonElement>("[data-backup]").forEach((b) => b.addEventListener("click", takeBackup));
 
   const file = root?.querySelector<HTMLInputElement>("#restore-file");
   const note = root?.querySelector<HTMLParagraphElement>(".restore-note");
@@ -1817,6 +1818,8 @@ async function showAbout(): Promise<void> {
     // The page may have been left while the release server was thinking.
     if (!zone.isConnected) return;
     zone.innerHTML = views.updateZone(status, text);
+    const title = root?.querySelector<HTMLElement>(".about-name");
+    if (title) title.innerHTML = views.aboutTitle(facts.version, status, text);
     // The bar and the menu follow what was just found.
     if (status) noteUpdate(status);
     if (beta && status) {
@@ -2006,6 +2009,7 @@ async function draw(): Promise<void> {
     if (path === "/panel/people") return await showPeople();
     if (path === "/panel/organizations") return await showOrganizationsPanel();
     if (path === "/panel/personalization") return await showPersonalization();
+    if (parts[0] === "panel" && parts[1] === "personalization" && parts.length === 3) return await showPersonalization(parts[2]);
     if (path === "/panel/notifications") return await showNotifications();
     if (path === "/panel/antiabuse") return await showAntiabuse();
     if (path === "/panel/backups") return await showBackups();
@@ -5308,7 +5312,7 @@ async function showNotifications(page = ""): Promise<void> {
 }
 
 /** The name, the logo and the accent of this installation. */
-async function showPersonalization(): Promise<void> {
+async function showPersonalization(page = ""): Promise<void> {
   if (!(await requireAdministrator())) return;
   const answer = await api
     .get<{ name: string; logo: string; accent: string }>("/api/instance")
@@ -5317,7 +5321,8 @@ async function showPersonalization(): Promise<void> {
   // the request leaves for a logo.
   const instance = { name: answer?.name ?? "", logo: answer?.logo ?? "", accent: answer?.accent ?? "" };
 
-  await showInShell(views.personalizationScreen(instance, text), "/panel/personalization");
+  if (page && page !== "name") return go("/panel/personalization");
+  await showInShell(views.personalizationScreen(instance, text, page), "/panel/personalization");
 
   let logo = instance.logo;
   const logoFile = root?.querySelector<HTMLInputElement>("#logo-file");
@@ -5350,8 +5355,21 @@ async function showPersonalization(): Promise<void> {
   };
   const paintCustom = (hex: string) =>
     setRule("accent-custom", /^#[0-9a-f]{6}$/i.test(hex) ? `.acc-custom.on{background:${hex}}` : undefined);
+  const keep = async (accent: string) => {
+    try {
+      await api.post("/api/instance", { ...instance, logo, accent });
+    } catch (err) {
+      showFormError(err);
+      return;
+    }
+    instanceLoaded = false;
+    await render();
+  };
   root?.querySelectorAll<HTMLButtonElement>("[data-accent]").forEach((b) =>
-    b.addEventListener("click", () => choose(b, b.dataset.accent ?? "")),
+    b.addEventListener("click", () => {
+      choose(b, b.dataset.accent ?? "");
+      void keep(b.dataset.accent ?? "");
+    }),
   );
   const customInput = root?.querySelector<HTMLInputElement>("[data-accent-custom]");
   if (customInput?.closest(".accent-swatch")?.classList.contains("on")) paintCustom(customInput.value);
@@ -5359,12 +5377,14 @@ async function showPersonalization(): Promise<void> {
     choose(customInput.closest<HTMLElement>(".accent-swatch"), customInput.value.toLowerCase());
     paintCustom(customInput.value);
   });
+  // The colour wheel reports while it is being turned; it is kept when it is let go.
+  customInput?.addEventListener("change", () => void keep(customInput.value.toLowerCase()));
 
   onSubmit("form.instance-settings", async (data) => {
     await api.post("/api/instance", {
       name: String(data.get("name") ?? ""),
       logo,
-      accent: String(data.get("accent") ?? ""),
+      accent: instance.accent,
     });
     instanceLoaded = false;
     await render();

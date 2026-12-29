@@ -53,8 +53,9 @@ func TestTheCornersAreThoseOfTheScale(t *testing.T) {
 // Buttons, tabs and titles are words, not capitals. Small labels keep them.
 func TestNothingToPressAndNoTitleShouts(t *testing.T) {
 	named := regexp.MustCompile(`\.button\b|\.tab\b|-btn\b|-title\b|\.rm-month h3`)
-	// The name on a card's edge is a label.
-	label := regexp.MustCompile(`section-legend|\.card-head h3|\.card-top h3`)
+	// The name on a card's edge is a label. A form dialog's one action runs
+	// across it as a band, and is lettered as one.
+	label := regexp.MustCompile(`section-legend|\.card-head h3|\.card-top h3|\.modal-foot \.button\[type="submit"\]`)
 	for _, r := range panelRules(t) {
 		if frontPage.MatchString(r.selector) || label.MatchString(r.selector) || !strings.Contains(r.body, "text-transform: uppercase") {
 			continue

@@ -365,6 +365,7 @@ func TestEveryErrorTheServerSendsHasWords(t *testing.T) {
 // one is a decision somebody writes down.
 func TestNothingSaysEmailWhereItMeansUsername(t *testing.T) {
 	aboutMail := map[string]bool{
+		"channels.kinds":         true, // the kinds of channel, mail being one
 		"form.email":             true, // the reporter's optional address
 		"form.emailHelp":         true,
 		"panel.mailTo":           true, // where a mail channel delivers

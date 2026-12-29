@@ -43,7 +43,6 @@ export function modal(spec: ModalSpec, text: Text): string {
       <div class="modal-body">${spec.body}</div>
       <p class="form-error" role="alert" hidden></p>
       <footer class="modal-foot">
-        <button type="button" class="button ghost" data-close>${escapeHTML(text.t("action.cancel"))}</button>
         <button type="submit" class="button ${spec.danger ? "danger" : "primary"}">${escapeHTML(spec.submit)}</button>
       </footer>
     </form>

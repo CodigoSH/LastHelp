@@ -70,7 +70,7 @@ curl -X POST "$BASE/api/orgs/acme/repos/atlas/channels" \
 The **Push** channel tells the team on their phones and desktops, with no page of
 LastHelp open. It needs nothing typed in: add it to a project's list (or to the
 server's) and then **each person turns it on for their own browser**, under
-**Notifications** in their own menu, in the card **Notifications on your devices**. Until
+**Notifications** in their own menu, in the box **Notifications on your devices**. Until
 somebody does, nobody is told anything. A person can turn on as many browsers as they like
 (up to 20), see them listed, send themselves a test, and remove any of them.
 

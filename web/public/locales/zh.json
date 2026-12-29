@@ -1156,7 +1156,6 @@
   "update.errorTitle": "更新失败",
   "update.install": "更新",
   "update.modalTitle": "软件更新",
-  "update.newVersion": "新版本可用！",
   "update.restartTimeout": "新版本未在规定时间内响应。请查看服务器日志，它可能仍在启动。",
   "update.retry": "重试",
   "update.runningHint": "完成之前请不要关闭此窗口或停止服务器。",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "尚未发送任何内容",
   "channels.deleteConfirm": "删除此频道？之后不会再通过它发送任何内容。",
   "error.channel_limit": "一个列表最多包含 10 个频道。",
-  "error.channel_duplicate": "该频道已在列表中。"
+  "error.channel_duplicate": "该频道已在列表中。",
+  "profile.boxAccount": "账户",
+  "profile.boxAccess": "访问",
+  "profile.changeImage": "更换图片",
+  "appearance.themeNow": "主题：{theme}",
+  "channels.count": "频道：{count}",
+  "channels.none": "网页之外不会通知任何人",
+  "channels.first": "添加第一个频道",
+  "channels.kinds": "邮件、ntfy、Gotify 或 webhook",
+  "people.count": "账户：{count}",
+  "people.byKind": "管理员：{admins} · 其他：{others}",
+  "antiabuse.count": "词语：{count}",
+  "personalization.changeLogo": "更换徽标",
+  "about.ready": "LastHelp {version} 可以安装",
+  "about.youHave": "当前版本：{version}"
 }

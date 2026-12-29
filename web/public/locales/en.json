@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Update failed",
   "update.install": "Update",
   "update.modalTitle": "Software update",
-  "update.newVersion": "Update's ready!",
   "update.restartTimeout": "The new version didn't respond in time. Check the server logs — it may still be starting.",
   "update.retry": "Retry",
   "update.runningHint": "Don't close this window or stop the server until it finishes.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Nothing sent yet",
   "channels.deleteConfirm": "Delete this channel? Nothing more will be sent through it.",
   "error.channel_limit": "A list holds up to 10 channels.",
-  "error.channel_duplicate": "That channel is already on the list."
+  "error.channel_duplicate": "That channel is already on the list.",
+  "profile.boxAccount": "Account",
+  "profile.boxAccess": "Access",
+  "profile.changeImage": "Change image",
+  "appearance.themeNow": "Theme: {theme}",
+  "channels.count": "Channels: {count}",
+  "channels.none": "Nobody is told anything outside the web",
+  "channels.first": "Add the first channel",
+  "channels.kinds": "Email, ntfy, Gotify or webhook",
+  "people.count": "Accounts: {count}",
+  "people.byKind": "Administrators: {admins} · Others: {others}",
+  "antiabuse.count": "Words: {count}",
+  "personalization.changeLogo": "Change logo",
+  "about.ready": "LastHelp {version} ready",
+  "about.youHave": "You have {version}"
 }

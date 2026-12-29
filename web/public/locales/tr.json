@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Güncelleme başarısız",
   "update.install": "Güncelle",
   "update.modalTitle": "Yazılım güncellemesi",
-  "update.newVersion": "Yeni versiyon mevcut!",
   "update.restartTimeout": "Yeni sürüm zamanında yanıt vermedi. Sunucu günlüklerini kontrol et; hâlâ başlıyor olabilir.",
   "update.retry": "Yeniden dene",
   "update.runningHint": "İşlem bitene kadar bu pencereyi kapatma ve sunucuyu durdurma.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Henüz bir şey gönderilmedi",
   "channels.deleteConfirm": "Bu kanal silinsin mi? Bu kanaldan artık hiçbir şey gönderilmeyecek.",
   "error.channel_limit": "Bir listede en fazla 10 kanal olabilir.",
-  "error.channel_duplicate": "Bu kanal zaten listede."
+  "error.channel_duplicate": "Bu kanal zaten listede.",
+  "profile.boxAccount": "Hesap",
+  "profile.boxAccess": "Erişim",
+  "profile.changeImage": "Görseli değiştir",
+  "appearance.themeNow": "Tema: {theme}",
+  "channels.count": "Kanallar: {count}",
+  "channels.none": "Web dışında kimseye haber verilmiyor",
+  "channels.first": "İlk kanalı ekleyin",
+  "channels.kinds": "E-posta, ntfy, Gotify veya webhook",
+  "people.count": "Hesaplar: {count}",
+  "people.byKind": "Yöneticiler: {admins} · Diğer: {others}",
+  "antiabuse.count": "Sözcükler: {count}",
+  "personalization.changeLogo": "Logoyu değiştir",
+  "about.ready": "LastHelp {version} hazır",
+  "about.youHave": "Sizdeki sürüm: {version}"
 }

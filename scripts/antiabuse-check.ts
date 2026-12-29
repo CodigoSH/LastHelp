@@ -185,7 +185,7 @@ async function main() {
     await goTo(path, marker);
     return evaluate(`return Math.round(document.querySelector(".settings-card").getBoundingClientRect().width)`);
   };
-  const reference = await widthOf("/panel/personalization", "form.instance-settings");
+  const reference = await widthOf("/panel/personalization/name", "form.instance-settings");
   const anti = await widthOf("/panel/antiabuse/words", "form.word-add");
   const notif = await widthOf("/panel/notifications/channel/new", "form.channel");
   check("the anti-abuse and notifications cards are as wide as the rest of the panel's", anti === reference && notif === reference, JSON.stringify({ reference, anti, notif }));

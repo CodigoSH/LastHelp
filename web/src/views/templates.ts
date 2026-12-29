@@ -35,7 +35,7 @@ import { SECRET_MASK } from "../services/secretField";
 import { CODE_MAX_LENGTH, formatSecret } from "../services/twoStep";
 import { actionButton, iconButton, modal } from "./modal";
 import { infoTip } from "./infoTip";
-import { boxHtml, controlRowHtml, pageHtml, rowHtml } from "./pageParts";
+import { boxHtml, controlRowHtml, pageHtml, rowHtml, type Tone } from "./pageParts";
 import {
   isBlocked,
   OPTION_GROUPS,
@@ -3505,8 +3505,8 @@ export function profileScreen(
     );
   }
 
-  const rows = [
-    rowHtml({ title: text.t("auth.username"), note: me.username, iconHtml: icons.person(20), href: `${root}/name` }),
+  const account = rowHtml({ title: text.t("auth.username"), note: me.username, iconHtml: icons.person(20), href: `${root}/name` });
+  const access = [
     rowHtml({ title: text.t("profile.password"), note: text.t("profile.passwordHelp"), iconHtml: icons.lock(20), href: `${root}/password` }),
     twoStep
       ? rowHtml({ title: text.t("twoStep.title"), note: twoStepState, noteTone: twoStep.enabled ? "ok" : undefined, iconHtml: icons.shield(20), href: `${root}/two-step` })
@@ -3514,9 +3514,17 @@ export function profileScreen(
     passkeys ? rowHtml({ title: text.t("passkey.title"), note: passkeyCount, iconHtml: icons.key(20), href: `${root}/passkeys` }) : "",
     sessions ? rowHtml({ title: text.t("sessions.title"), note: sessionCount, iconHtml: icons.monitor(20), href: `${root}/sessions` }) : "",
   ].join("");
+  const signedIn = sessions ? sessionCount : "";
   return pageHtml(
-    { title: me.username, note: me.role || undefined, figureHtml: avatar(me.avatar ?? "", { big: true }) },
-    boxHtml(text.t("shell.profile"), rows),
+    {
+      title: me.username,
+      note: [me.role, signedIn].filter(Boolean).join(" · ") || undefined,
+      tone: sessions ? "ok" : "idle",
+      figureHtml: avatar(me.avatar ?? "", { big: true }),
+      actHtml: `<button type="button" class="button ghost" data-pick-avatar>${escapeHTML(text.t("profile.changeImage"))}</button>
+        <input type="file" accept="image/*" id="avatar-file" hidden />`,
+    },
+    boxHtml(text.t("profile.boxAccount"), account) + boxHtml(text.t("profile.boxAccess"), access),
   );
 }
 
@@ -3752,16 +3760,13 @@ export function pushCard(view: PushView, text: Text): string {
   const row =
     view.support !== "ready"
       ? ""
-      : `<div class="settings-row">
-          <div class="settings-info">
-            <h4>${escapeHTML(text.t("push.thisDevice"))}${infoTip(text.t("push.thisDeviceHelp"))}</h4>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" role="switch" data-push-toggle${view.thisDevice !== null ? " checked" : ""}
-              aria-label="${escapeAttr(text.t("push.thisDevice"))}" />
-            <span class="toggle-track" aria-hidden="true"></span>
-          </label>
-        </div>`;
+      : controlRowHtml({
+          title: text.t("push.thisDevice"),
+          note: text.t("push.thisDeviceHelp"),
+          iconHtml: icons.bell(20),
+          ctlHtml: `<label class="toggle"><input type="checkbox" role="switch" data-push-toggle${view.thisDevice !== null ? " checked" : ""}
+              aria-label="${escapeAttr(text.t("push.thisDevice"))}" /><span class="toggle-track" aria-hidden="true"></span></label>`,
+        });
 
   const devices = view.devices.length
     ? `<ul class="settings-list push-devices">${view.devices
@@ -3783,9 +3788,10 @@ export function pushCard(view: PushView, text: Text): string {
       ? ""
       : `<div class="settings-actions"><button class="button" type="button" data-push-test>${escapeHTML(text.t("push.test"))}</button></div>`;
 
-  return settingsCard(text.t("push.title"), `${blocked}${row}${devices}${test}<p class="form-error" data-push-error role="alert" hidden></p>`, {
-    lead: text.t("push.lead"),
-  });
+  return boxHtml(
+    text.t("push.title"),
+    `${row}<div class="set-box__body">${blocked}<p class="card-sub">${escapeHTML(text.t("push.lead"))}</p>${devices}${test}<p class="form-error" data-push-error role="alert" hidden></p></div>`,
+  );
 }
 
 /** Language and look, which belong to the reader rather than to the server. */
@@ -3795,41 +3801,43 @@ export function appearanceScreen(
   theme: string,
   text: Text,
 ): string {
+  const themeKey = theme === "system" ? "shell.themeSystem" : theme === "light" ? "shell.themeLight" : "shell.themeDark";
+  const spoken = languages.find((l) => l.code === language)?.name ?? language;
   return pageHtml(
-    { title: text.t("shell.appearance"), note: text.t("appearance.lead"), iconHtml: icons.palette(30) },
-    boxHtml(
-      text.t("shell.appearance"),
-      controlRowHtml({
-        title: text.t("shell.language"),
-        iconHtml: icons.globe(20),
-        ctlHtml: choiceField({
-          id: "appearance-language",
-          name: "language",
-          label: text.t("shell.language"),
-          options: languages.map((l) => [l.code, l.name] as [string, string]),
-          selected: language,
+    {
+      title: text.t("appearance.themeNow", { theme: text.t(themeKey) }),
+      note: `${text.t("shell.language")}: ${spoken}`,
+      tone: "accent",
+      iconHtml: icons.palette(30),
+    },
+    boxHtml(text.t("shell.theme"), themeChoice(theme, text)) +
+      boxHtml(
+        text.t("shell.language"),
+        controlRowHtml({
+          title: text.t("shell.language"),
+          note: text.t("appearance.lead"),
+          iconHtml: icons.globe(20),
+          ctlHtml: choiceField({
+            id: "appearance-language",
+            name: "language",
+            label: text.t("shell.language"),
+            options: languages.map((l) => [l.code, l.name] as [string, string]),
+            selected: language,
+          }),
         }),
-      }) + controlRowHtml({ title: text.t("shell.theme"), iconHtml: icons.sun(20), ctlHtml: themeChoice(theme, text) }),
-    ),
+      ),
   );
 }
 
+/** Each theme drawn as what it looks like; the chosen one is ringed. */
 function themeChoice(theme: string, text: Text): string {
-  return `<div class="theme-choice" role="group" aria-label="${escapeAttr(text.t("shell.theme"))}">
+  const label = { light: "shell.themeLight", dark: "shell.themeDark", system: "shell.themeSystem" };
+  return `<div class="theme-pictures" role="group" aria-label="${escapeAttr(text.t("shell.theme"))}">
     ${(["light", "dark", "system"] as const)
       .map(
         (value) =>
-          `<button type="button" data-theme-choice="${value}" aria-pressed="${theme === value}">${
-            value === "light" ? icons.sun(20) : value === "dark" ? icons.moon(20) : icons.monitor(20)
-          }<span>${escapeHTML(
-            text.t(
-              value === "system"
-                ? "shell.themeSystem"
-                : value === "light"
-                  ? "shell.themeLight"
-                  : "shell.themeDark",
-            ),
-          )}</span></button>`,
+          `<button type="button" data-theme-choice="${value}" aria-pressed="${theme === value}">
+            <i class="theme-thumb is-${value}" aria-hidden="true"></i><span>${escapeHTML(text.t(label[value]))}</span></button>`,
       )
       .join("")}
   </div>`;
@@ -4076,7 +4084,13 @@ export function antiabuseScreen(data: AntiabuseData, text: Text, page = ""): str
   }
   const refused = data.layers.reduce((sum, l) => sum + l.count, 0);
   return pageHtml(
-    { title: text.t("shell.antiabuse"), note: text.t("antiabuse.lead"), iconHtml: icons.shield(30) },
+    {
+      title: text.t("antiabuse.count", { count: text.number(data.words.length) }),
+      note: `${text.t("antiabuse.refused")} ${text.number(refused)}`,
+      tone: "ok",
+      iconHtml: icons.shield(30),
+      actHtml: `<a class="button primary with-icon" href="${root}/words">${icons.add()}<span>${escapeHTML(text.t("antiabuse.add"))}</span></a>`,
+    },
     boxHtml(
       text.t("shell.antiabuse"),
       rowHtml({ title: text.t("antiabuse.wordsTitle"), note: count, iconHtml: icons.filter(20), href: `${root}/words` }) +
@@ -4217,19 +4231,28 @@ export function notificationsScreen(
     const form = channelForm(text, { entry: server.channels.find((c) => String(c.id) === page), all: server.channels });
     return pageHtml({ ...head, back: { href: listRoot, label: text.t("nav.back") } }, settingsCard(text.t("panel.channel"), form));
   }
+  const channels = server?.channels ?? [];
+  const head = server
+    ? {
+        title: text.t("channels.count", { count: text.number(channels.length) }),
+        note: channels.length ? state : text.t("channels.none"),
+        tone: (channels.length === 0 || channels.some((c) => c.error) ? "warn" : "ok") as Tone,
+        iconHtml: icons.bell(30),
+        actHtml:
+          channels.length < CHANNEL_LIMIT
+            ? `<a class="button primary with-icon" href="${listRoot}/new">${icons.add()}<span>${escapeHTML(text.t("channels.add"))}</span></a>`
+            : undefined,
+      }
+    : { title: text.t("shell.notifications"), iconHtml: icons.bell(30) };
   return pageHtml(
-    { title: text.t("shell.notifications"), iconHtml: icons.bell(30) },
+    head,
     `${push ? pushCard(push, text) : ""}${
       server
         ? boxHtml(
-            text.t("panel.channel"),
-            rowHtml({
-              title: text.t("panel.channelServer"),
-              note: state,
-              noteTone: tone === "idle" ? undefined : tone,
-              iconHtml: icons.bell(20),
-              href: listRoot,
-            }),
+            text.t("panel.channelServer"),
+            channels.length
+              ? rowHtml({ title: text.t("panel.channel"), note: state, noteTone: tone === "idle" ? undefined : tone, iconHtml: icons.bell(20), href: listRoot })
+              : rowHtml({ title: text.t("channels.first"), note: text.t("channels.kinds"), iconHtml: icons.bell(20), href: `${listRoot}/new` }),
           )
         : ""
     }${failedJobs(failed, text)}`,
@@ -4240,31 +4263,50 @@ export function notificationsScreen(
 export function personalizationScreen(
   instance: { name: string; logo: string; accent: string },
   text: Text,
+  page = "",
 ): string {
-  // Logo and name: the mark and the name side by side, as one
-  // thing — they are what the header shows together — and the accent below.
-  return pageHtml(
-    { title: text.t("shell.personalization"), note: text.t("personalization.lead"), iconHtml: icons.brush(30) },
-    `<form class="instance-settings">
-      ${settingsCard(
-        text.t("shell.personalization"),
-        `<div class="field">
-          <label for="instance-name">${escapeHTML(text.t("setup.instanceName"))}</label>
-          <div class="logo-row">
-            ${imagePicker(
-              { what: "logo", current: instance.logo, label: text.t("personalization.logo") },
-              text,
-            )}
-            <input type="text" id="instance-name" name="name" maxlength="60" value="${escapeAttr(instance.name)}" placeholder="Acme" />
+  const root = "/panel/personalization";
+  const name = instance.name || text.t("app.name");
+  if (page === "name") {
+    // The mark and the name side by side: they are what the header shows together.
+    return pageHtml(
+      { title: text.t("setup.instanceName"), note: name, iconHtml: icons.brush(30), back: { href: root, label: text.t("nav.back") } },
+      `<form class="instance-settings">
+        ${settingsCard(
+          text.t("setup.instanceName"),
+          `<div class="field">
+            <label for="instance-name">${escapeHTML(text.t("setup.instanceName"))}</label>
+            <div class="logo-row">
+              ${imagePicker({ what: "logo", current: instance.logo, label: text.t("personalization.logo") }, text)}
+              <input type="text" id="instance-name" name="name" maxlength="60" value="${escapeAttr(instance.name)}" placeholder="Acme" />
+            </div>
+            <p class="hint">${escapeHTML(text.t("setup.instanceNameHelp"))} ${escapeHTML(text.t("personalization.logoHelp"))}</p>
           </div>
-          <p class="hint">${escapeHTML(text.t("setup.instanceNameHelp"))} ${escapeHTML(text.t("personalization.logoHelp"))}</p>
-        </div>
-        ${accentChoice(instance.accent, text)}
-        <p class="form-error" role="alert" hidden></p>
-        <div class="settings-actions">
-          <button class="button primary" type="submit">${escapeHTML(text.t("action.save"))}</button></div>`,
-      )}
-    </form>`,
+          <p class="form-error" role="alert" hidden></p>
+          <div class="settings-actions">
+            <button class="button primary" type="submit">${escapeHTML(text.t("action.save"))}</button></div>`,
+        )}
+      </form>`,
+    );
+  }
+  return pageHtml(
+    {
+      title: name,
+      note: text.t("personalization.lead"),
+      iconHtml: icons.brush(30),
+      actHtml: `<button type="button" class="button ghost" data-pick-logo>${escapeHTML(text.t("personalization.changeLogo"))}</button>
+        <input type="file" accept="image/*" id="logo-file" hidden />`,
+    },
+    boxHtml(
+      text.t("shell.personalization"),
+      rowHtml({ title: text.t("setup.instanceName"), note: name, iconHtml: icons.edit(20), href: `${root}/name` }) +
+        controlRowHtml({
+          title: text.t("personalization.accent"),
+          note: text.t("personalization.accentHelp"),
+          iconHtml: icons.palette(20),
+          ctlHtml: `<div data-accent-row>${accentChoice(instance.accent, text)}</div>`,
+        }),
+    ) + `<p class="form-error" role="alert" hidden></p>`,
   );
 }
 
@@ -4872,7 +4914,8 @@ export function repositoryScreen(
   return pageHtml(
     {
       title: repo.name,
-      note: `/${board}`,
+      note: repo.pending > 0 ? `/${board} · ${text.t("shell.waitingCount", { count: text.number(repo.pending) })}` : `/${board}`,
+      tone: repo.pending > 0 ? "warn" : "idle",
       figureHtml: markOf(repo.name, repo.icon, "card-mark ph-mark"),
       back: { href: `/panel/${org.slug}`, label: org.name },
       actHtml: `<a class="button ghost" href="/${escapeAttr(board)}">${escapeHTML(text.t("shell.publicBoard"))}</a>`,
@@ -5335,10 +5378,11 @@ function personSummary(p: Person, text: Text): string {
 }
 
 export function peopleScreen(people: Person[], text: Text): string {
+  const admins = people.filter((p) => p.admin).length;
   return pageHtml(
     {
-      title: text.t("shell.people"),
-      note: text.t("people.lead"),
+      title: text.t("people.count", { count: text.number(people.length) }),
+      note: text.t("people.byKind", { admins: text.number(admins), others: text.number(people.length - admins) }),
       iconHtml: icons.people(30),
       actHtml: actionButton("add", text.t("people.add"), 'data-open-modal="person-modal"', "primary"),
     },
@@ -5412,15 +5456,18 @@ export function personScreen(
  */
 export function backupScreen(text: Text): string {
   return pageHtml(
-    { title: text.t("shell.backups"), note: text.t("backups.lead"), iconHtml: icons.backup(30) },
+    {
+      title: text.t("shell.backups"),
+      note: text.t("backups.lead"),
+      iconHtml: icons.backup(30),
+      actHtml: `<button type="button" class="button primary with-icon" data-backup>${icons.download()}<span>${escapeHTML(text.t("backups.download"))}</span></button>`,
+    },
     `${boxHtml(
       text.t("shell.backups"),
-      controlRowHtml({
-        title: text.t("backups.take"),
-        note: text.t("backups.help"),
-        iconHtml: icons.download(20),
-        ctlHtml: `<button type="button" class="button primary with-icon" data-backup>${icons.download()}<span>${escapeHTML(text.t("backups.download"))}</span></button>`,
-      }) +
+      `<button type="button" class="set-row" data-backup>
+        <span class="set-row__lead" aria-hidden="true">${icons.download(20)}</span>
+        <span class="set-row__text"><b>${escapeHTML(text.t("backups.take"))}</b><span>${escapeHTML(text.t("backups.help"))}</span></span>
+      </button>` +
         controlRowHtml({
           title: text.t("backups.restore"),
           note: text.t("backups.restoreWarning"),
@@ -5552,34 +5599,26 @@ function attentionWords(item: AttentionItem, text: Text): AttentionWords | null 
  * the way to all of them. With nothing to say it says so, in green, and is not a button.
  */
 export function attentionCard(items: AttentionItem[] | null, text: Text): string {
+  const title = escapeHTML(text.t("overview.needsYou"));
+  const inner = (icon: string, note: string, tone: string) =>
+    `<span class="set-row__lead" aria-hidden="true">${icon}</span>
+      <span class="set-row__text"><b>${title}</b><span${tone ? ` class="is-${tone}"` : ""}>${note}</span></span>`;
   if (items === null) {
-    return `<div class="ov-kpi about-attn warn" data-attention>
-      <div class="ov-kpi-top"><span class="ov-lbl">${escapeHTML(text.t("overview.needsYou"))}</span>${icons.warning()}</div>
-      <div class="ov-kpi-sub"><span>${escapeHTML(text.t("error.internal"))}</span></div>
-    </div>`;
+    return `<div class="set-row" data-attention>${inner(icons.warning(), escapeHTML(text.t("error.internal")), "warn")}</div>`;
   }
   const known = attentionInOrder(items).filter((i) => attentionWords(i, text) !== null);
   if (known.length === 0) {
-    return `<div class="ov-kpi about-attn ok" data-attention>
-      <div class="ov-kpi-top"><span class="ov-lbl">${escapeHTML(text.t("overview.needsYou"))}</span>${icons.circleCheck()}</div>
-      <div class="ov-kpi-main"><span class="about-attn-ok">${escapeHTML(text.t("attention.allGood"))}</span></div>
-      <div class="ov-kpi-sub"><span>${escapeHTML(text.t("overview.nothingNeedsYou"))}</span></div>
-    </div>`;
+    return `<div class="set-row" data-attention>${inner(icons.circleCheck(), escapeHTML(text.t("attention.allGood")), "ok")}</div>`;
   }
-  const shown = known.slice(0, 3);
-  const tone = known[0]?.tone === "info" ? "info" : "warn";
-  return `<div class="ov-kpi about-attn ${tone}" data-attention data-open-modal="attention-modal" role="button" tabindex="0" aria-haspopup="dialog">
-      <div class="ov-kpi-top"><span class="ov-lbl">${escapeHTML(text.t("overview.needsYou"))}</span>${tone === "info" ? icons.info() : icons.warning()}</div>
-      <div class="ov-kpi-main"><span class="ov-kpi-v">${escapeHTML(text.number(known.length))}</span>
-        <span class="about-attn-list">${shown
-          .map((i) => `<span class="about-attn-item"><span class="about-dot ${i.tone}" aria-hidden="true"></span>${escapeHTML(attentionWords(i, text)!.title)}</span>`)
-          .join("")}${
-          known.length > shown.length
-            ? `<span class="about-attn-more">${escapeHTML(text.t("attention.more", { count: text.number(known.length - shown.length) }))}</span>`
-            : ""
-        }</span></div>
-      <div class="ov-kpi-sub"><span></span><span class="ov-more">${escapeHTML(text.t("attention.seeAll"))}${icons.chevron(12)}</span></div>
-    </div>`;
+  const names = known.slice(0, 3).map((i) => escapeHTML(attentionWords(i, text)!.title));
+  if (known.length > names.length) {
+    names.push(escapeHTML(text.t("attention.more", { count: text.number(known.length - names.length) })));
+  }
+  const tone = known[0]?.tone === "info" ? "" : "warn";
+  return `<button type="button" class="set-row" data-attention data-open-modal="attention-modal" aria-haspopup="dialog">
+      ${inner(tone ? icons.warning() : icons.info(), names.join(" · "), tone)}
+      ${icons.chevron(16)}
+    </button>`;
 }
 
 /** Every item, worst first, each with what is wrong, why it matters and the one thing to do. */
@@ -5711,6 +5750,21 @@ export function serverDialog(facts: ServerFacts, text: Text): string {
   </dialog>`;
 }
 
+/** The machine in a line, for the row that opens the rest. Empty where the machine could not be read. */
+function serverGlance(facts: ServerFacts, text: Text): string {
+  const part = (label: string, used: number, total: number) =>
+    total > 0 ? `${text.t(label)}: ${text.number(Math.round((used / total) * 100))} %` : "";
+  const h = facts.host;
+  const total = facts.disk_total_bytes ?? 0;
+  return [
+    h ? part("about.cpu", h.cpu_percent, 100) : "",
+    h ? part("about.hostMemory", h.mem_used_bytes, h.mem_total_bytes) : "",
+    part("about.diskLabel", total - (facts.disk_free_bytes ?? total), total),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** The dialog with every item that needs the administrator. */
 export function attentionDialog(items: AttentionItem[], text: Text): string {
   return `<dialog class="modal ov-modal about-modal" id="attention-modal" aria-labelledby="attention-modal-title">
@@ -5737,30 +5791,26 @@ export function aboutScreen(facts: ServerFacts, attention: AttentionItem[] | nul
       <section class="bento-card about-hero">
         ${tilesHtml(HERO_WIDE, HERO_WIDE)}
         <div class="about-logo">${markHtml()}</div>
-        <h2 class="about-name">${escapeHTML(text.t("app.name"))} <bdi class="about-version">${escapeHTML(facts.version || "—")}</bdi></h2>
+        <h2 class="about-name">${aboutTitle(facts.version, null, text)}</h2>
         <div class="about-update" data-update-zone>${updateZone("checking", text)}</div>
       </section>
 
-      <div data-attention-host>${attentionCard(attention, text)}</div>
-
-      <section class="bento-card">
-        <div class="settings-row">
-          <div class="settings-info"><h4>${escapeHTML(text.t("about.serverData"))}</h4></div>
-          <button type="button" class="button with-icon about-server-button" data-open-modal="server-modal">${icons.chip(15)}<span>${escapeHTML(
-            text.t("action.open"),
-          )}</span></button>
-        </div>
-        <div class="settings-row">
-          <div class="settings-info">
-            <h4>${escapeHTML(text.t("update.beta"))}${infoTip(text.t("update.channelHelp"))}</h4>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" role="switch" data-beta disabled
-              aria-label="${escapeAttr(text.t("update.beta"))}" />
-            <span class="toggle-track" aria-hidden="true"></span>
-          </label>
-        </div>
-      </section>
+      ${boxHtml(
+        text.t("shell.groupSystem"),
+        `<div data-attention-host>${attentionCard(attention, text)}</div>` +
+          `<button type="button" class="set-row about-server-button" data-open-modal="server-modal">
+            <span class="set-row__lead" aria-hidden="true">${icons.chip(20)}</span>
+            <span class="set-row__text"><b>${escapeHTML(text.t("about.serverData"))}</b><span>${escapeHTML(serverGlance(facts, text))}</span></span>
+            ${icons.chevron(16)}
+          </button>` +
+          controlRowHtml({
+            title: text.t("update.beta"),
+            note: text.t("update.channelHelp"),
+            iconHtml: icons.flask(20),
+            ctlHtml: `<label class="toggle"><input type="checkbox" role="switch" data-beta disabled
+              aria-label="${escapeAttr(text.t("update.beta"))}" /><span class="toggle-track" aria-hidden="true"></span></label>`,
+          }),
+      )}
 
       <nav class="about-links" aria-label="${escapeAttr(text.t("shell.about"))}">
         ${link("https://git.codigosh.com/CodigoSH/LastHelp", icons.code(15), text.t("about.sourceCode"))}
@@ -5802,6 +5852,12 @@ const HERO_WIDE: Focus = { x: 0, y: 66, reach: 230, hole: 52, below: 30 };
  * date", which is the one thing it must never say by accident — so up to date
  * is green only when the release server was reached and said so.
  */
+/** The card's heading: the release waiting to be installed, or else the one running. */
+export function aboutTitle(current: string | undefined, status: UpdateStatus | null, text: Text): string {
+  if (status?.available) return escapeHTML(text.t("about.ready", { version: status.latest ?? "" }));
+  return `${escapeHTML(text.t("app.name"))} <bdi class="about-version">${escapeHTML(current || "—")}</bdi>`;
+}
+
 export function updateZone(status: UpdateStatus | "checking" | null, text: Text): string {
   if (status === "checking") {
     return `<p class="about-state checking" role="status"><span class="about-spin" aria-hidden="true"></span>
@@ -5819,7 +5875,7 @@ export function updateZone(status: UpdateStatus | "checking" | null, text: Text)
     // The window it opens has the notes, and the way to do it from outside where
     // this process cannot.
     const headline = parseReleaseNotes(status.notes).title;
-    return `<p class="about-state new" role="status">${escapeHTML(text.t("update.newVersion"))} <bdi>${escapeHTML(status.latest ?? "")}</bdi></p>
+    return `<p class="about-state new" role="status">${escapeHTML(text.t("about.youHave", { version: status.current ?? "" }))}</p>
       ${headline ? `<p class="about-what" lang="en" dir="auto">${escapeHTML(headline)}</p>` : ""}
       <button type="button" class="button primary" data-update>${escapeHTML(text.t("update.install"))}</button>`;
   }

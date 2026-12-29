@@ -1156,7 +1156,6 @@
   "update.errorTitle": "فشل التحديث",
   "update.install": "تحديث",
   "update.modalTitle": "تحديث النظام",
-  "update.newVersion": "نسخة جديدة متاحة!",
   "update.restartTimeout": "لم يستجب الإصدار الجديد في الوقت المحدد. راجع سجلات الخادم؛ قد يكون لا يزال قيد البدء.",
   "update.retry": "إعادة المحاولة",
   "update.runningHint": "لا تغلق هذه النافذة ولا توقف الخادم حتى ينتهي.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "لم يُرسل شيء بعد",
   "channels.deleteConfirm": "هل تريد حذف هذه القناة؟ لن يُرسل أي شيء آخر عبرها.",
   "error.channel_limit": "تتسع القائمة لعشر قنوات كحد أقصى.",
-  "error.channel_duplicate": "هذه القناة موجودة في القائمة بالفعل."
+  "error.channel_duplicate": "هذه القناة موجودة في القائمة بالفعل.",
+  "profile.boxAccount": "الحساب",
+  "profile.boxAccess": "الدخول",
+  "profile.changeImage": "تغيير الصورة",
+  "appearance.themeNow": "السمة: {theme}",
+  "channels.count": "القنوات: {count}",
+  "channels.none": "لا يصل أي إشعار خارج الموقع",
+  "channels.first": "أضف أول قناة",
+  "channels.kinds": "البريد أو ntfy أو Gotify أو webhook",
+  "people.count": "الحسابات: {count}",
+  "people.byKind": "المسؤولون: {admins} · غيرهم: {others}",
+  "antiabuse.count": "الكلمات: {count}",
+  "personalization.changeLogo": "تغيير الشعار",
+  "about.ready": "LastHelp {version} جاهز",
+  "about.youHave": "لديك {version}"
 }

@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Actualización fallida",
   "update.install": "Actualizar",
   "update.modalTitle": "Actualización del sistema",
-  "update.newVersion": "¡Nueva versión disponible!",
   "update.restartTimeout": "La nueva versión no respondió a tiempo. Revisa los registros del servidor; puede que aún esté arrancando.",
   "update.retry": "Reintentar",
   "update.runningHint": "No cierres esta ventana ni apagues el servidor hasta que termine.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Aún no se ha enviado nada",
   "channels.deleteConfirm": "¿Eliminar este canal? No se enviará nada más por él.",
   "error.channel_limit": "Una lista admite hasta 10 canales.",
-  "error.channel_duplicate": "Ese canal ya está en la lista."
+  "error.channel_duplicate": "Ese canal ya está en la lista.",
+  "profile.boxAccount": "Cuenta",
+  "profile.boxAccess": "Acceso",
+  "profile.changeImage": "Cambiar imagen",
+  "appearance.themeNow": "Tema: {theme}",
+  "channels.count": "Canales: {count}",
+  "channels.none": "Nadie recibe avisos fuera de la web",
+  "channels.first": "Añade el primer canal",
+  "channels.kinds": "Correo, ntfy, Gotify o webhook",
+  "people.count": "Cuentas: {count}",
+  "people.byKind": "Administradores: {admins} · Otras: {others}",
+  "antiabuse.count": "Palabras: {count}",
+  "personalization.changeLogo": "Cambiar logotipo",
+  "about.ready": "LastHelp {version} lista",
+  "about.youHave": "Tienes la {version}"
 }

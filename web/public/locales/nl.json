@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Update mislukt",
   "update.install": "Bijwerken",
   "update.modalTitle": "Software-update",
-  "update.newVersion": "Nieuwe versie beschikbaar!",
   "update.restartTimeout": "De nieuwe versie reageerde niet op tijd. Controleer de serverlogs; mogelijk start hij nog op.",
   "update.retry": "Opnieuw proberen",
   "update.runningHint": "Sluit dit venster niet en zet de server niet uit totdat het klaar is.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Nog niets verzonden",
   "channels.deleteConfirm": "Dit kanaal verwijderen? Er wordt niets meer via dit kanaal verzonden.",
   "error.channel_limit": "Een lijst bevat maximaal 10 kanalen.",
-  "error.channel_duplicate": "Dat kanaal staat al in de lijst."
+  "error.channel_duplicate": "Dat kanaal staat al in de lijst.",
+  "profile.boxAccount": "Account",
+  "profile.boxAccess": "Toegang",
+  "profile.changeImage": "Afbeelding wijzigen",
+  "appearance.themeNow": "Thema: {theme}",
+  "channels.count": "Kanalen: {count}",
+  "channels.none": "Niemand krijgt buiten de website bericht",
+  "channels.first": "Eerste kanaal toevoegen",
+  "channels.kinds": "E-mail, ntfy, Gotify of webhook",
+  "people.count": "Accounts: {count}",
+  "people.byKind": "Beheerders: {admins} · Overig: {others}",
+  "antiabuse.count": "Woorden: {count}",
+  "personalization.changeLogo": "Logo wijzigen",
+  "about.ready": "LastHelp {version} staat klaar",
+  "about.youHave": "Je hebt {version}"
 }

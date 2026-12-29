@@ -1156,7 +1156,6 @@
   "update.errorTitle": "अपडेट विफल",
   "update.install": "अपडेट करें",
   "update.modalTitle": "सॉफ़्टवेयर अपडेट",
-  "update.newVersion": "नया संस्करण उपलब्ध है!",
   "update.restartTimeout": "नया संस्करण समय पर उत्तर नहीं दे सका। सर्वर के लॉग देखें; शायद वह अब भी शुरू हो रहा है।",
   "update.retry": "पुनः प्रयास करें",
   "update.runningHint": "पूरा होने तक यह विंडो बंद न करें और सर्वर बंद न करें।",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "अभी तक कुछ नहीं भेजा गया",
   "channels.deleteConfirm": "यह चैनल हटाएँ? इसके ज़रिए अब कुछ नहीं भेजा जाएगा।",
   "error.channel_limit": "एक सूची में अधिकतम 10 चैनल हो सकते हैं।",
-  "error.channel_duplicate": "यह चैनल पहले से सूची में है।"
+  "error.channel_duplicate": "यह चैनल पहले से सूची में है।",
+  "profile.boxAccount": "खाता",
+  "profile.boxAccess": "पहुँच",
+  "profile.changeImage": "चित्र बदलें",
+  "appearance.themeNow": "थीम: {theme}",
+  "channels.count": "चैनल: {count}",
+  "channels.none": "वेब के बाहर किसी को सूचना नहीं मिलती",
+  "channels.first": "पहला चैनल जोड़ें",
+  "channels.kinds": "ईमेल, ntfy, Gotify या webhook",
+  "people.count": "खाते: {count}",
+  "people.byKind": "व्यवस्थापक: {admins} · अन्य: {others}",
+  "antiabuse.count": "शब्द: {count}",
+  "personalization.changeLogo": "लोगो बदलें",
+  "about.ready": "LastHelp {version} तैयार है",
+  "about.youHave": "आपके पास {version} है"
 }

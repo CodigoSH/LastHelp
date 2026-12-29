@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Update fehlgeschlagen",
   "update.install": "Aktualisieren",
   "update.modalTitle": "Software-Update",
-  "update.newVersion": "Neue Version verfügbar!",
   "update.restartTimeout": "Die neue Version hat nicht rechtzeitig geantwortet. Prüfe die Server-Logs – möglicherweise startet sie noch.",
   "update.retry": "Wiederholen",
   "update.runningHint": "Schließe dieses Fenster nicht und stoppe den Server nicht, bis der Vorgang fertig ist.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Noch nichts gesendet",
   "channels.deleteConfirm": "Diesen Kanal löschen? Darüber wird nichts mehr gesendet.",
   "error.channel_limit": "Eine Liste fasst bis zu 10 Kanäle.",
-  "error.channel_duplicate": "Dieser Kanal steht schon in der Liste."
+  "error.channel_duplicate": "Dieser Kanal steht schon in der Liste.",
+  "profile.boxAccount": "Konto",
+  "profile.boxAccess": "Zugang",
+  "profile.changeImage": "Bild ändern",
+  "appearance.themeNow": "Design: {theme}",
+  "channels.count": "Kanäle: {count}",
+  "channels.none": "Außerhalb der Website wird niemand benachrichtigt",
+  "channels.first": "Ersten Kanal hinzufügen",
+  "channels.kinds": "E-Mail, ntfy, Gotify oder Webhook",
+  "people.count": "Konten: {count}",
+  "people.byKind": "Administratoren: {admins} · Andere: {others}",
+  "antiabuse.count": "Wörter: {count}",
+  "personalization.changeLogo": "Logo ändern",
+  "about.ready": "LastHelp {version} ist bereit",
+  "about.youHave": "Du hast {version}"
 }

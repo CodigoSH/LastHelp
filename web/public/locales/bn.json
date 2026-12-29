@@ -1156,7 +1156,6 @@
   "update.errorTitle": "আপডেট ব্যর্থ",
   "update.install": "আপডেট করুন",
   "update.modalTitle": "সফটওয়্যার আপডেট",
-  "update.newVersion": "নতুন সংস্করণ উপলব্ধ!",
   "update.restartTimeout": "নতুন সংস্করণ সময়মতো সাড়া দেয়নি। সার্ভারের লগ দেখুন; এটি এখনও চালু হচ্ছে হতে পারে।",
   "update.retry": "আবার চেষ্টা করুন",
   "update.runningHint": "শেষ না হওয়া পর্যন্ত এই উইন্ডো বন্ধ করবেন না বা সার্ভার থামাবেন না।",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "এখনো কিছু পাঠানো হয়নি",
   "channels.deleteConfirm": "এই চ্যানেলটি মুছবেন? এর মাধ্যমে আর কিছু পাঠানো হবে না।",
   "error.channel_limit": "একটি তালিকায় সর্বোচ্চ ১০টি চ্যানেল রাখা যায়।",
-  "error.channel_duplicate": "চ্যানেলটি আগে থেকেই তালিকায় আছে।"
+  "error.channel_duplicate": "চ্যানেলটি আগে থেকেই তালিকায় আছে।",
+  "profile.boxAccount": "অ্যাকাউন্ট",
+  "profile.boxAccess": "প্রবেশ",
+  "profile.changeImage": "ছবি বদলান",
+  "appearance.themeNow": "থিম: {theme}",
+  "channels.count": "চ্যানেল: {count}",
+  "channels.none": "ওয়েবের বাইরে কেউ কিছু জানতে পায় না",
+  "channels.first": "প্রথম চ্যানেল যোগ করুন",
+  "channels.kinds": "ইমেইল, ntfy, Gotify বা webhook",
+  "people.count": "অ্যাকাউন্ট: {count}",
+  "people.byKind": "প্রশাসক: {admins} · অন্যান্য: {others}",
+  "antiabuse.count": "শব্দ: {count}",
+  "personalization.changeLogo": "লোগো বদলান",
+  "about.ready": "LastHelp {version} প্রস্তুত",
+  "about.youHave": "আপনার আছে {version}"
 }

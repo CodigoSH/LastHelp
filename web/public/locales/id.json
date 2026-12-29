@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Pembaruan gagal",
   "update.install": "Perbarui",
   "update.modalTitle": "Pembaruan sistem",
-  "update.newVersion": "Versi baru tersedia!",
   "update.restartTimeout": "Versi baru tidak merespons tepat waktu. Periksa log server; mungkin masih dalam proses start.",
   "update.retry": "Coba lagi",
   "update.runningHint": "Jangan tutup jendela ini atau matikan server sampai selesai.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Belum ada yang dikirim",
   "channels.deleteConfirm": "Hapus saluran ini? Tidak ada lagi yang akan dikirim melaluinya.",
   "error.channel_limit": "Satu daftar memuat hingga 10 saluran.",
-  "error.channel_duplicate": "Saluran itu sudah ada di daftar."
+  "error.channel_duplicate": "Saluran itu sudah ada di daftar.",
+  "profile.boxAccount": "Akun",
+  "profile.boxAccess": "Akses",
+  "profile.changeImage": "Ubah gambar",
+  "appearance.themeNow": "Tema: {theme}",
+  "channels.count": "Saluran: {count}",
+  "channels.none": "Tidak ada yang diberi tahu di luar web",
+  "channels.first": "Tambahkan saluran pertama",
+  "channels.kinds": "Email, ntfy, Gotify, atau webhook",
+  "people.count": "Akun: {count}",
+  "people.byKind": "Administrator: {admins} · Lainnya: {others}",
+  "antiabuse.count": "Kata: {count}",
+  "personalization.changeLogo": "Ubah logo",
+  "about.ready": "LastHelp {version} siap",
+  "about.youHave": "Anda memakai {version}"
 }

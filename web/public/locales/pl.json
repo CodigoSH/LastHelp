@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Aktualizacja nieudana",
   "update.install": "Aktualizuj",
   "update.modalTitle": "Aktualizacja oprogramowania",
-  "update.newVersion": "Dostępna nowa wersja!",
   "update.restartTimeout": "Nowa wersja nie odpowiedziała na czas. Sprawdź logi serwera — może wciąż się uruchamiać.",
   "update.retry": "Ponów",
   "update.runningHint": "Nie zamykaj tego okna ani nie wyłączaj serwera, dopóki się nie zakończy.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Jeszcze nic nie wysłano",
   "channels.deleteConfirm": "Usunąć ten kanał? Nic więcej nie zostanie przez niego wysłane.",
   "error.channel_limit": "Lista mieści do 10 kanałów.",
-  "error.channel_duplicate": "Ten kanał jest już na liście."
+  "error.channel_duplicate": "Ten kanał jest już na liście.",
+  "profile.boxAccount": "Konto",
+  "profile.boxAccess": "Dostęp",
+  "profile.changeImage": "Zmień obraz",
+  "appearance.themeNow": "Motyw: {theme}",
+  "channels.count": "Kanały: {count}",
+  "channels.none": "Poza stroną nikt nie dostaje powiadomień",
+  "channels.first": "Dodaj pierwszy kanał",
+  "channels.kinds": "E-mail, ntfy, Gotify lub webhook",
+  "people.count": "Konta: {count}",
+  "people.byKind": "Administratorzy: {admins} · Inni: {others}",
+  "antiabuse.count": "Słowa: {count}",
+  "personalization.changeLogo": "Zmień logo",
+  "about.ready": "LastHelp {version} jest gotowy",
+  "about.youHave": "Masz {version}"
 }

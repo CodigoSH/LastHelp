@@ -1156,7 +1156,6 @@
   "update.errorTitle": "اپ ڈیٹ ناکام",
   "update.install": "اپ ڈیٹ کریں",
   "update.modalTitle": "سافٹ ویئر اپ ڈیٹ",
-  "update.newVersion": "نیا ورژن دستیاب ہے!",
   "update.restartTimeout": "نیا ورژن وقت پر جواب نہیں دے سکا۔ سرور کے لاگز دیکھیں؛ شاید یہ ابھی شروع ہو رہا ہو۔",
   "update.retry": "دوبارہ کوشش کریں",
   "update.runningHint": "مکمل ہونے تک یہ ونڈو بند نہ کریں اور سرور بند نہ کریں۔",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "ابھی تک کچھ نہیں بھیجا گیا",
   "channels.deleteConfirm": "یہ چینل حذف کریں؟ اس کے ذریعے مزید کچھ نہیں بھیجا جائے گا۔",
   "error.channel_limit": "ایک فہرست میں زیادہ سے زیادہ 10 چینل ہو سکتے ہیں۔",
-  "error.channel_duplicate": "یہ چینل پہلے ہی فہرست میں ہے۔"
+  "error.channel_duplicate": "یہ چینل پہلے ہی فہرست میں ہے۔",
+  "profile.boxAccount": "اکاؤنٹ",
+  "profile.boxAccess": "رسائی",
+  "profile.changeImage": "تصویر بدلیں",
+  "appearance.themeNow": "تھیم: {theme}",
+  "channels.count": "چینلز: {count}",
+  "channels.none": "ویب سے باہر کسی کو اطلاع نہیں ملتی",
+  "channels.first": "پہلا چینل شامل کریں",
+  "channels.kinds": "ای میل، ntfy، Gotify یا webhook",
+  "people.count": "اکاؤنٹس: {count}",
+  "people.byKind": "منتظمین: {admins} · دیگر: {others}",
+  "antiabuse.count": "الفاظ: {count}",
+  "personalization.changeLogo": "لوگو بدلیں",
+  "about.ready": "LastHelp {version} تیار ہے",
+  "about.youHave": "آپ کے پاس {version} ہے"
 }

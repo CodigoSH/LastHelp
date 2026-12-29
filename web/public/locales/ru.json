@@ -1156,7 +1156,6 @@
   "update.errorTitle": "Обновление не удалось",
   "update.install": "Обновить",
   "update.modalTitle": "Обновление системы",
-  "update.newVersion": "Доступна новая версия!",
   "update.restartTimeout": "Новая версия не ответила вовремя. Проверьте журналы сервера — возможно, она ещё запускается.",
   "update.retry": "Повторить",
   "update.runningHint": "Не закрывайте это окно и не выключайте сервер до завершения.",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "Пока ничего не отправлено",
   "channels.deleteConfirm": "Удалить этот канал? Через него больше ничего не будет отправляться.",
   "error.channel_limit": "В списке может быть не более 10 каналов.",
-  "error.channel_duplicate": "Этот канал уже есть в списке."
+  "error.channel_duplicate": "Этот канал уже есть в списке.",
+  "profile.boxAccount": "Учётная запись",
+  "profile.boxAccess": "Доступ",
+  "profile.changeImage": "Изменить изображение",
+  "appearance.themeNow": "Тема: {theme}",
+  "channels.count": "Каналы: {count}",
+  "channels.none": "Вне сайта никто не получает уведомлений",
+  "channels.first": "Добавьте первый канал",
+  "channels.kinds": "Почта, ntfy, Gotify или webhook",
+  "people.count": "Учётные записи: {count}",
+  "people.byKind": "Администраторы: {admins} · Остальные: {others}",
+  "antiabuse.count": "Слова: {count}",
+  "personalization.changeLogo": "Изменить логотип",
+  "about.ready": "LastHelp {version} готова",
+  "about.youHave": "У вас {version}"
 }

@@ -1156,7 +1156,6 @@
   "update.errorTitle": "更新に失敗しました",
   "update.install": "更新",
   "update.modalTitle": "ソフトウェアの更新",
-  "update.newVersion": "新バージョンが利用可能です！",
   "update.restartTimeout": "新しいバージョンが時間内に応答しませんでした。サーバーのログを確認してください。まだ起動中の可能性があります。",
   "update.retry": "再試行",
   "update.runningHint": "完了するまでこのウィンドウを閉じたりサーバーを停止したりしないでください。",
@@ -1293,5 +1292,19 @@
   "channels.neverSent": "まだ何も送信されていません",
   "channels.deleteConfirm": "このチャンネルを削除しますか？今後このチャンネルには何も送信されません。",
   "error.channel_limit": "リストに登録できるチャンネルは10件までです。",
-  "error.channel_duplicate": "そのチャンネルはすでにリストにあります。"
+  "error.channel_duplicate": "そのチャンネルはすでにリストにあります。",
+  "profile.boxAccount": "アカウント",
+  "profile.boxAccess": "アクセス",
+  "profile.changeImage": "画像を変更",
+  "appearance.themeNow": "テーマ: {theme}",
+  "channels.count": "チャンネル: {count}",
+  "channels.none": "ウェブ以外では誰にも通知されません",
+  "channels.first": "最初のチャンネルを追加",
+  "channels.kinds": "メール、ntfy、Gotify、webhook",
+  "people.count": "アカウント: {count}",
+  "people.byKind": "管理者: {admins} · その他: {others}",
+  "antiabuse.count": "単語: {count}",
+  "personalization.changeLogo": "ロゴを変更",
+  "about.ready": "LastHelp {version} が利用できます",
+  "about.youHave": "現在のバージョン: {version}"
 }
