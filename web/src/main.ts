@@ -25,6 +25,7 @@ import { applyTheme, currentTheme, restoreTheme, type Theme } from "./services/t
 import { escapeAttr, escapeHTML } from "./escape";
 import { toast, toastError } from "./services/toast";
 import { dialogParams, laneCap, lanePlan, laneStatuses, tileNumbers, type Counts, type LaneKey, type LaneSpec } from "./services/boardState";
+import { pageTitle } from "./services/pageTitle";
 import { historyRows, rankedRows, titleHas, type RoadmapFilter } from "./services/roadmapState";
 import { installFilterMenus, syncFilterBar, type FilterApply, type FilterPick } from "./services/filterMenus";
 import { filterMenu } from "./views/filterBar";
@@ -1907,7 +1908,17 @@ function report(err: unknown): void {
 
 // --- the views -------------------------------------------------------------
 
+/** The title the server wrote, which is the front page's: read once, before any screen changes it. */
+const homeTitle = document.title;
+
+/** Draws the screen the address names, and then says which it is in the tab. */
 async function render(): Promise<void> {
+  await draw();
+  const heading = location.pathname === "/" ? null : root?.querySelector("[data-page-title], h1");
+  document.title = pageTitle(heading?.getAttribute("data-page-title") || heading?.textContent || "", instanceName, homeTitle);
+}
+
+async function draw(): Promise<void> {
   sheet.close();
   restoreTheme();
   await i18n.ready;

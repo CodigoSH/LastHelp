@@ -3023,7 +3023,7 @@ export interface ReviewView {
  *     narrow is a queue where something waits unseen.
  */
 export function reviewScreen(data: ReportsData, view: ReviewView, text: Text): string {
-  return `<div class="review">
+  return `<div class="review" data-page-title="${escapeAttr(text.t("review.title"))}">
     <div class="rev-head">
       <span class="rev-where">${icons.queue(15)}<span>${escapeHTML(text.t("review.title"))}</span></span>
       <div class="rev-modes">

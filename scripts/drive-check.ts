@@ -3503,6 +3503,7 @@ async function main() {
   await goTo("/panel", ".ov-kpis, .bento-card, .cards, .empty");
 
   const collaborator = await evaluate(`
+    for (let i = 0; i < 40 && !document.title.includes(" · "); i++) await new Promise(r => setTimeout(r, 50));
     const me = await fetch("/api/me").then(r => r.json());
     const value = (card) => Number(document.querySelector('[data-ov="' + card + '"] .ov-kpi-v')?.textContent ?? -1);
     return {
@@ -3510,6 +3511,7 @@ async function main() {
       items: [...document.querySelectorAll(".side-item")].map(e => e.textContent.trim()),
       equipo: !!document.querySelector(".ov-head"),
       personas: !!document.querySelector('a[href="/panel/people"]') || document.querySelectorAll(".ov-sum > span").length !== 1,
+      tab: document.title === document.querySelector("h1").textContent.trim() + " · " + (await fetch("/api/instance").then(r => r.json()).then(i => i.name || "LastHelp")),
       pendientes: value("pending"),
       servidor: (me.pending?.reports ?? 0) + (me.pending?.messages ?? 0),
       tableros: [...document.querySelectorAll('[data-ov="boards"] [data-board]')].map(a => a.getAttribute("data-board")),
@@ -3520,6 +3522,7 @@ async function main() {
   // The administrator's summary, over their boards: the same screen, so the
   // two read as one product, and none of the server's own numbers. What waits
   // is the number the bar counts, and the work per board is their board.
+  check("a screen names itself in the tab", collaborator.tab === true, JSON.stringify(collaborator));
   check(
     "a collaborator's overview is the summary of their boards, not the server's",
     collaborator.equipo === true && collaborator.personas === false &&
