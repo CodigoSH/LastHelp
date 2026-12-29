@@ -512,6 +512,7 @@ func (s *Server) wrap() http.Handler {
 	h = middleware.RateLimit(s.perAddress, s.perBlock, s.addressOf)(h)
 	h = s.noticeForwarded(h)                     // and is a proxy in front that nobody declared
 	h = middleware.BodyLimit(GlobalBodyLimit)(h) // and is it a sane size
+	h = compressResponses(h)
 	// Outside the rate limiter, so a refused request is answered with the same
 	// policy as a served one: a 429 that arrives without a CSP is a page the
 	// browser will happily run anything in.
