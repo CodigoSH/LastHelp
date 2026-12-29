@@ -439,6 +439,12 @@ func TestOnlyTheThreeNewestCopiesAreKept(t *testing.T) {
 		"lasthelp.db.before-v1.0.0": -40 * 24 * time.Hour,
 		"lasthelp.db.before-v1.0.1": -30 * 24 * time.Hour,
 		"lasthelp.db.before-v1.0.2": -20 * 24 * time.Hour,
+		// The journal the installer copies with a database: not a copy of its
+		// own, and it goes or stays with the one it belongs to.
+		"lasthelp.db.before-v1.0.0-wal": -1 * time.Hour,
+		"lasthelp.db.before-v1.0.2-wal": -20 * 24 * time.Hour,
+		// Left by the installer beside a release this update is copying again.
+		"lasthelp.db.before-v1.1.0-wal": -60 * 24 * time.Hour,
 	}
 	for name, age := range old {
 		path := filepath.Join(dir, name)
@@ -460,12 +466,14 @@ func TestOnlyTheThreeNewestCopiesAreKept(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, gone := range []string{"lasthelp.db.before-v0.9.0", "lasthelp.db.before-v1.0.0"} {
+	for _, gone := range []string{"lasthelp.db.before-v0.9.0", "lasthelp.db.before-v1.0.0",
+		"lasthelp.db.before-v1.0.0-wal", "lasthelp.db.before-v1.1.0-wal"} {
 		if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
 			t.Errorf("%s was kept", gone)
 		}
 	}
-	for _, kept := range []string{"lasthelp.db.before-v1.0.1", "lasthelp.db.before-v1.0.2", "lasthelp.db.before-v1.1.0",
+	for _, kept := range []string{"lasthelp.db.before-v1.0.1", "lasthelp.db.before-v1.0.2", "lasthelp.db.before-v1.0.2-wal",
+		"lasthelp.db.before-v1.1.0",
 		"lasthelp.db", "lasthelp.db-wal", "lasthelp.db.notes", "other.db.before-v1.0.0"} {
 		if _, err := os.Stat(filepath.Join(dir, kept)); err != nil {
 			t.Errorf("%s was removed: %v", kept, err)

@@ -427,7 +427,10 @@ func backup(dbPath, tag string, snapshot func(target string) error) error {
 		_ = os.Remove(partial)
 		return err
 	}
-	// Replaces the copy of the same release from an earlier attempt.
+	// Replaces the copy of the same release from an earlier attempt, or from the
+	// installer. That one may have a journal beside it, which SQLite would read
+	// into this copy: it goes first.
+	removeJournal(final)
 	if err := os.Rename(partial, final); err != nil {
 		_ = os.Remove(partial)
 		return err
@@ -435,6 +438,19 @@ func backup(dbPath, tag string, snapshot func(target string) error) error {
 	pruneBackups(dbPath)
 	return nil
 }
+
+// removeJournal drops what belongs to the copy at path and is not part of it:
+// the installer copies the journal of a database that did not close cleanly, and
+// opening a copy to look at it leaves the other file.
+func removeJournal(path string) {
+	for _, suffix := range journalSuffixes {
+		if err := os.Remove(path + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("could not remove a file beside a copy of the database", "file", path+suffix, "error", err)
+		}
+	}
+}
+
+var journalSuffixes = []string{"-wal", "-shm"}
 
 // previousSuffix names the binary an update replaced, left beside the new one so
 // going back is a rename and not a download from a forge that may be the thing
@@ -484,7 +500,7 @@ func flush(path string) error {
 
 // pruneBackups keeps the newest keptBackups copies named like ours and removes
 // the rest. Only files that are exactly <database>.before-<something> are looked
-// at, and the unfinished ones (.partial) are not copies.
+// at, and neither the unfinished ones (.partial) nor the journals are copies.
 func pruneBackups(dbPath string) {
 	found, err := filepath.Glob(dbPath + backupInfix + "*")
 	if err != nil {
@@ -496,7 +512,7 @@ func pruneBackups(dbPath string) {
 	}
 	copies := make([]copyFile, 0, len(found))
 	for _, path := range found {
-		if strings.HasSuffix(path, ".partial") {
+		if strings.HasSuffix(path, ".partial") || strings.HasSuffix(path, "-wal") || strings.HasSuffix(path, "-shm") {
 			continue
 		}
 		info, err := os.Stat(path)
@@ -514,7 +530,9 @@ func pruneBackups(dbPath string) {
 	for i := keptBackups; i < len(copies); i++ {
 		if err := os.Remove(copies[i].path); err != nil {
 			slog.Warn("could not remove an old copy of the database", "file", copies[i].path, "error", err)
+			continue
 		}
+		removeJournal(copies[i].path)
 	}
 }
 
