@@ -32,6 +32,9 @@ It signs in with the password alone until two-step sign-in is turned on again. F
 
 **Profile**, under **Your account**, says how many browsers the account is signed in on, and **View sessions** opens them in a window: one line for each, with the browser and the system (*Firefox · Linux*), the address it was last used from and when. A green dot marks one used in the last five minutes; yours is marked **This device**.
 
+A new password, set by the person or by the administrator, signs out the other
+sessions, and so does turning on two-step sign-in or disabling the account.
+
 **Close** signs one of the others out and **Close all other sessions** signs out every one but yours; both ask first. Signing out ends the session on the server too, so a copy of its cookie stops working, and a session nobody uses for thirty days ends by itself.
 
 Behind a reverse proxy or a tunnel the address is only the visitor's when `LASTHELP_TRUST_PROXY` says the proxy is there; otherwise every line shows the proxy's. See [About `LASTHELP_TRUST_PROXY`](../getting-started/install.md#about-lasthelp_trust_proxy).

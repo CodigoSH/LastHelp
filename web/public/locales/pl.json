@@ -160,6 +160,7 @@
   "error.invalid_comment": "Nieprawidłowy komentarz.",
   "error.invalid_report": "Nieprawidłowe zgłoszenie.",
   "error.invalid_email": "Wpisz jeden prawidłowy adres e-mail, bez nazwy ani listy wokół niego.",
+  "error.other_account": "Ta strona należy do innego konta. Odśwież ją.",
   "error.report_changed": "Zgłoszenie zmieniło się, odkąd zostało otwarte. Przed publikacją przeczytaj je ponownie.",
   "error.report_locked": "Zespół już pracuje nad tym zgłoszeniem; nie można go już zmienić.",
   "error.comment_locked": "Tej wiadomości nie można już zmienić.",

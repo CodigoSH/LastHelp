@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -68,6 +69,13 @@ func ApplyRestore(path string) (string, error) {
 	pending := waiting[len(waiting)-1]
 	stamp := pending[strings.LastIndex(pending, pendingMark)+len(pendingMark):]
 	kept := filepath.Join(filepath.Dir(path), keptName(stamp))
+
+	// Before it takes the place: a copy brings back every session it was taken
+	// with, the ones closed since included. Cut short here, the next start does
+	// it again.
+	if err := forgetSignIns(pending); err != nil {
+		return "", fmt.Errorf("ending the sign-ins the restored copy brings: %w", err)
+	}
 
 	present, err := exists(path)
 	if err != nil {
@@ -143,6 +151,45 @@ func exists(path string) (bool, error) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// forgetSignIns empties the tables of sessions and of sign-ins under way. A
+// copy from an older version lacks some of them.
+func forgetSignIns(path string) error {
+	// Not a database: there is nothing in it to forget, and refusing here would
+	// keep the server from starting.
+	if !looksLikeSQLite(path) {
+		return nil
+	}
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path))
+	if err != nil {
+		return err
+	}
+	for _, table := range []string{"session", "sign_in_challenge", "passkey_challenge"} {
+		var present int
+		if err = db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&present); err != nil {
+			break
+		}
+		if present == 0 {
+			continue
+		}
+		if _, err = db.Exec(`DELETE FROM ` + table); err != nil {
+			break
+		}
+	}
+	return errors.Join(err, db.Close())
+}
+
+// looksLikeSQLite reads the sixteen bytes every SQLite database starts with.
+func looksLikeSQLite(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	header := make([]byte, 16)
+	_, err = io.ReadFull(f, header)
+	return err == nil && string(header) == "SQLite format 3\x00"
 }
 
 // fold writes what is in a database's journal into the database itself.

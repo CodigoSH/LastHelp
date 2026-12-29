@@ -160,6 +160,7 @@
   "error.invalid_comment": "Geçersiz yorum.",
   "error.invalid_report": "Geçersiz rapor.",
   "error.invalid_email": "Çevresinde ad ya da liste olmadan tek bir geçerli e-posta adresi girin.",
+  "error.other_account": "Bu sayfa başka bir hesaba ait. Sayfayı yenileyin.",
   "error.report_changed": "Rapor siz açtıktan sonra değişti. Yayımlamadan önce yeniden okuyun.",
   "error.report_locked": "Ekip bu rapor üzerinde çalışmaya başladı; artık değiştirilemez.",
   "error.comment_locked": "Bu ileti artık değiştirilemez.",

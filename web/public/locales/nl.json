@@ -160,6 +160,7 @@
   "error.invalid_comment": "Ongeldige reactie.",
   "error.invalid_report": "Ongeldige melding.",
   "error.invalid_email": "Voer één geldig e-mailadres in, zonder naam of lijst eromheen.",
+  "error.other_account": "Deze pagina hoort bij een ander account. Laad haar opnieuw.",
   "error.report_changed": "De melding is gewijzigd sinds je die opende. Lees ze opnieuw voor je publiceert.",
   "error.report_locked": "Het team werkt al aan deze melding; ze kan niet meer worden gewijzigd.",
   "error.comment_locked": "Dit bericht kan niet meer worden gewijzigd.",

@@ -110,8 +110,9 @@ anybody asks and lives in the database, so a backup carries it and a restored
 server keeps every device working. A device whose app was uninstalled is
 forgotten the first time the push service says it is gone.
 A browser that was forgotten while it still holds its subscription and its permission is
-listed again the next time the panel opens on it. The same applies to a device removed from
-another one's list: to switch it off for good, turn push off on that device itself.
+listed again the next time the panel opens on it. A device removed from the list is not: it
+lets go of its subscription the next time it opens the panel, and it comes back only if
+notifications are turned on there again. Signing out turns them off on that device.
 Notifications about one project share a tag, so they stack as one entry per project, the
 latest on top, and each new one still alerts.
 

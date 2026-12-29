@@ -6,7 +6,7 @@
  * entrance animations replay, a focused field loses focus, and a list that was
  * scrolled jumps back to the top. This house has measured that three times.
  */
-import { api, ApiError } from "./api";
+import { api, ApiError, setAccountSource } from "./api";
 import { askConfirm, askSpamWord } from "./confirm";
 import type {
   ItemDetail,
@@ -28,7 +28,7 @@ import { dialogParams, laneCap, lanePlan, laneStatuses, tileNumbers, type Counts
 import { historyRows, rankedRows, titleHas, type RoadmapFilter } from "./services/roadmapState";
 import { installFilterMenus, syncFilterBar, type FilterApply, type FilterPick } from "./services/filterMenus";
 import { filterMenu } from "./views/filterBar";
-import { disablePush, enablePush, loadPush, removePushDevice, resyncPush, testPush, type PushView } from "./services/pushClient";
+import { disablePush, enablePush, loadPush, removePushDevice, leavePush, resyncPush, testPush, type PushView } from "./services/pushClient";
 import { type Fit, ICON, shrink, TooLarge } from "./services/image";
 import { PICTURES_ON_A_MESSAGE, PICTURES_ON_A_REPORT, removePicture, FOLLOW_TOKEN_HEADER, sendPictures, wireTray } from "./services/reportPictures";
 import { attachPictureViewer } from "./services/pictureViewer";
@@ -96,6 +96,8 @@ const foot = document.getElementById("foot");
 const nav = document.getElementById("nav");
 
 let me: Me | null = null;
+// Sent with every write, so a page drawn for one account never saves into another.
+setAccountSource(() => me?.id);
 
 /** The address last drawn, so the review screen knows where it was opened from. */
 let lastRendered = "";
@@ -845,6 +847,10 @@ async function loadInstance(): Promise<void> {
  * and says so, so the caller does not draw a screen that is about to be left.
  */
 async function signOut(): Promise<boolean> {
+  // What this browser holds of the account goes with the session.
+  await leavePush().catch(() => undefined);
+  pushResynced = null;
+  takeDraft();
   const answer = await api.del<{ logout_url?: string } | undefined>("/api/session").catch(() => undefined);
   const next = answer?.logout_url;
   if (next && /^https?:\/\//i.test(next)) {

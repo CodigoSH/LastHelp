@@ -160,6 +160,7 @@
   "error.invalid_comment": "コメントが無効です。",
   "error.invalid_report": "報告が無効です。",
   "error.invalid_email": "有効なメールアドレスを1つだけ入力してください。名前や一覧は付けないでください。",
+  "error.other_account": "このページは別のアカウントのものです。再読み込みしてください。",
   "error.report_changed": "開いたあとで報告が変更されました。公開する前にもう一度読んでください。",
   "error.report_locked": "チームがすでにこの報告に対応しています。変更はできません。",
   "error.comment_locked": "このメッセージはもう変更できません。",

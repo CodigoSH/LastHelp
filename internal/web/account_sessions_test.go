@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/totp"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/web/middleware"
 )
 
 const (
@@ -194,5 +195,29 @@ func TestEditingAPersonSavesEverythingOrNothing(t *testing.T) {
 	}
 	if _, status := signIn(samPassword); status != http.StatusOK {
 		t.Error("the name was changed although the edit was refused")
+	}
+}
+
+func TestAWriteFromAPageDrawnForAnotherAccountIsRefused(t *testing.T) {
+	admin := newInstance(t)
+	admin.claim()
+	id, signIn := admin.person()
+	theirs, _ := signIn(samPassword)
+
+	write := func(drawnFor string) int {
+		req, err := http.NewRequest(http.MethodPost, theirs.server.URL+"/api/sessions/close-others", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.Header.Set(middleware.CSRFHeader, theirs.csrf())
+		req.Header.Set(middleware.AccountHeader, drawnFor)
+		return status(t, mustDo(t, theirs, req))
+	}
+	if got := write(fmt.Sprint(id)); got != http.StatusOK {
+		t.Fatalf("a page of the same account answered %d", got)
+	}
+	if got := write(fmt.Sprint(id - 1)); got != http.StatusConflict {
+		t.Errorf("a page of another account answered %d, want 409", got)
 	}
 }

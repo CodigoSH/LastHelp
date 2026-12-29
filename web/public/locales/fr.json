@@ -160,6 +160,7 @@
   "error.invalid_comment": "Commentaire non valide.",
   "error.invalid_report": "Signalement non valide.",
   "error.invalid_email": "Saisissez une seule adresse e-mail valide, sans nom ni liste autour.",
+  "error.other_account": "Cette page appartient à un autre compte. Rechargez-la.",
   "error.report_changed": "Le signalement a changé depuis que vous l'avez ouvert. Relisez-le avant de publier.",
   "error.report_locked": "L'équipe travaille déjà sur ce signalement ; il ne peut plus être modifié.",
   "error.comment_locked": "Ce message ne peut plus être modifié.",

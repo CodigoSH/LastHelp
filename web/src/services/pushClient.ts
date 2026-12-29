@@ -120,11 +120,23 @@ export async function resyncPush(): Promise<void> {
   if (!sameKey(own.options.applicationServerKey, decodeKey(public_key))) return;
 
   const json = own.toJSON();
-  await api.post("/api/push/subscriptions", {
+  const answer = await api.post<{ removed?: boolean }>("/api/push/subscriptions", {
     endpoint: json.endpoint,
     keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth },
     label: deviceLabel(),
+    resync: true,
   });
+  // Taken off the list from somewhere else: the browser lets go of it too.
+  if (answer?.removed) await own.unsubscribe();
+}
+
+/** Before signing out: a browser nobody is signed in on must not go on receiving the account's notifications. */
+export async function leavePush(): Promise<void> {
+  const own = await ownSubscription();
+  if (!own) return;
+  const { devices } = await api.get<{ devices: PushDevice[] }>("/api/push/subscriptions");
+  const ref = await deviceRef(own.endpoint);
+  await disablePush(devices.find((d) => d.ref === ref)?.id ?? null);
 }
 
 /** Turns notifications off for this browser: the server forgets it and the browser lets go of the subscription. */

@@ -160,6 +160,7 @@
   "error.invalid_comment": "Comentario no válido.",
   "error.invalid_report": "Reporte no válido.",
   "error.invalid_email": "Escribe una sola dirección de correo válida, sin nombre ni lista alrededor.",
+  "error.other_account": "Esta página es de otra cuenta. Recárgala.",
   "error.report_changed": "El reporte ha cambiado desde que lo abriste. Léelo de nuevo antes de publicarlo.",
   "error.report_locked": "El equipo ya está trabajando en este reporte; ya no se puede modificar.",
   "error.comment_locked": "Este mensaje ya no se puede modificar.",

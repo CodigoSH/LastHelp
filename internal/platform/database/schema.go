@@ -784,6 +784,20 @@ var migrations = []migration{
 		// touched, once: whoever leaves the link out from here on keeps it so.
 		fn: showWayToWholeLists,
 	},
+	{
+		// A device taken off the list stays off: the browser it was still holds
+		// its subscription and puts it back the next time it opens the panel.
+		version: 28,
+		name:    "a device taken off the push list stays off",
+		fn: func(tx *sql.Tx) error {
+			_, err := tx.Exec(`CREATE TABLE IF NOT EXISTS push_removed (
+				user_id INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+				ref     TEXT    NOT NULL,
+				PRIMARY KEY (user_id, ref)
+			)`)
+			return err
+		},
+	},
 }
 
 // showWayToWholeLists clears hide_more from the modules the themes "doors" and "deck" made with it. A page that cannot

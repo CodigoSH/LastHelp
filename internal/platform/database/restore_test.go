@@ -82,3 +82,47 @@ func TestARestoreDoesNotWriteOverWhatWasKept(t *testing.T) {
 	holds(t, kept, "previous")
 	holds(t, db, "newer")
 }
+
+// A copy carries the sessions of the day it was taken, the ones closed since
+// included, so restoring one signs everybody out.
+func TestARestoredCopyBringsNoSignIns(t *testing.T) {
+	dir := t.TempDir()
+	path, candidate := filepath.Join(dir, "live.db"), filepath.Join(dir, "copy.db")
+	for _, name := range []string{path, candidate} {
+		db, err := Open(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, stmt := range []string{
+			`INSERT INTO app_user (id, username, password_hash, created_at) VALUES (1, 'sam', 'x', 0)`,
+			`INSERT INTO session (token_hash, user_id, expires_at, created_at, last_seen) VALUES ('h', 1, 99999999999, 0, 0)`,
+			`INSERT INTO sign_in_challenge (token_hash, user_id, expires_at) VALUES ('h', 1, 99999999999)`,
+		} {
+			if _, err := db.Exec(stmt); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := StageRestore(path, candidate, time.Unix(1_700_000_000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplyRestore(path); err != nil {
+		t.Fatal(err)
+	}
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	var sessions, challenges, accounts int
+	if err := db.QueryRow(`SELECT (SELECT count(*) FROM session), (SELECT count(*) FROM sign_in_challenge),
+		(SELECT count(*) FROM app_user)`).Scan(&sessions, &challenges, &accounts); err != nil {
+		t.Fatal(err)
+	}
+	if sessions != 0 || challenges != 0 || accounts != 1 {
+		t.Errorf("%d sessions, %d sign-ins and %d accounts came back", sessions, challenges, accounts)
+	}
+}

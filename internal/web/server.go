@@ -499,6 +499,7 @@ func (s *Server) wrap() http.Handler {
 
 	var h http.Handler = s.mux
 	h = s.noticeInsecure(h)                  // and was somebody signed in using it over plain HTTP
+	h = middleware.SameAccount(h)            // and is it who the page was drawn for
 	h = auth.Attach(h)                       // who is asking
 	h = middleware.CSRF(s.cfg.TrustProxy)(h) // and did the page ask
 	h = middleware.CrossSite(h)              // and was it this site

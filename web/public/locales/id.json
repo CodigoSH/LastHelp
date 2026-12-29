@@ -160,6 +160,7 @@
   "error.invalid_comment": "Komentar tidak valid.",
   "error.invalid_report": "Laporan tidak valid.",
   "error.invalid_email": "Masukkan satu alamat surel yang valid, tanpa nama atau daftar di sekitarnya.",
+  "error.other_account": "Halaman ini milik akun lain. Muat ulang.",
   "error.report_changed": "Laporan berubah sejak Anda membukanya. Baca lagi sebelum menerbitkan.",
   "error.report_locked": "Tim sudah mengerjakan laporan ini; laporan tidak bisa diubah lagi.",
   "error.comment_locked": "Pesan ini tidak dapat diubah lagi.",

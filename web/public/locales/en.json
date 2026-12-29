@@ -160,6 +160,7 @@
   "error.invalid_comment": "Invalid comment.",
   "error.invalid_report": "Invalid report.",
   "error.invalid_email": "Enter one valid email address, with no name or list around it.",
+  "error.other_account": "This page belongs to another account. Reload it.",
   "error.report_changed": "The report changed since you opened it. Read it again before publishing.",
   "error.report_locked": "The team is already working on this report; it can no longer be changed.",
   "error.comment_locked": "This message can no longer be changed.",

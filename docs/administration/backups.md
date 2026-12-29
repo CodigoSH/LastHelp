@@ -17,7 +17,8 @@ and keeps the three newest beside the database.
 ## Putting one back
 
 Restoring replaces everything with what the file holds: whatever was written after
-the copy was made is lost.
+the copy was made is lost. Everybody signs in again afterwards, so a session closed
+since the copy was made does not come back.
 
 ### From the panel
 

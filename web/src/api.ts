@@ -27,10 +27,21 @@ export function csrfToken(): string {
   return "";
 }
 
+let account: () => number | undefined = () => undefined;
+
+/** Where the client reads which account the page was drawn for. */
+export function setAccountSource(source: () => number | undefined): void {
+  account = source;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
   const headers: Record<string, string> = { ...extra };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (method !== "GET" && method !== "HEAD") headers["X-CSRF-Token"] = csrfToken();
+  if (method !== "GET" && method !== "HEAD") {
+    headers["X-CSRF-Token"] = csrfToken();
+    const id = account();
+    if (id !== undefined) headers["X-Account"] = String(id);
+  }
 
   const res = await fetch(path, {
     method,
@@ -66,6 +77,8 @@ async function request<T>(method: string, path: string, body?: unknown, extra?: 
 
   if (!res.ok) {
     const key = typeof payload.error === "string" ? payload.error : "error.internal";
+    // Another tab signed in as somebody else: draw the page again for them.
+    if (key === "error.other_account") window.location.reload();
     throw new ApiError(res.status, key);
   }
   return payload as T;

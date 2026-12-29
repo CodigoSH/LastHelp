@@ -160,6 +160,7 @@
   "error.invalid_comment": "评论无效。",
   "error.invalid_report": "反馈无效。",
   "error.invalid_email": "请输入一个有效的电子邮件地址，不要带姓名或列表。",
+  "error.other_account": "此页面属于另一个账户。请重新加载。",
   "error.report_changed": "打开之后该反馈已发生变化。发布前请重新阅读。",
   "error.report_locked": "团队已在处理该反馈，无法再修改。",
   "error.comment_locked": "这条消息已无法修改。",

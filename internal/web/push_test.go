@@ -548,3 +548,35 @@ func (p *pushService) urgenciesSeen() []string {
 	defer p.mu.Unlock()
 	return append([]string(nil), p.urgencies...)
 }
+
+// The browser a device was taken off still holds its subscription and puts it
+// back when the panel opens. Asked to resync, it is told it was removed; turned
+// on again by hand, it is back.
+func TestARemovedDeviceDoesNotPutItselfBack(t *testing.T) {
+	team, _ := newPushInstance(t)
+	team.claim()
+	sub := subscription(t, "https://fcm.googleapis.com/fcm/send/one")
+	listed := func() []any {
+		return decode(t, team.do(http.MethodGet, "/api/push/subscriptions", nil))["devices"].([]any)
+	}
+	subscribe := func(resync bool) map[string]any {
+		sub["resync"] = resync
+		return decode(t, team.do(http.MethodPost, "/api/push/subscriptions", sub))
+	}
+
+	subscribe(false)
+	id := fmt.Sprint(int64(listed()[0].(map[string]any)["id"].(float64)))
+	if code := team.status(http.MethodDelete, "/api/push/subscriptions/"+id); code != http.StatusOK {
+		t.Fatalf("removing: %d", code)
+	}
+	if got := subscribe(true); got["removed"] != true || len(listed()) != 0 {
+		t.Fatalf("resyncing put it back: %v, %d devices", got, len(listed()))
+	}
+	subscribe(false)
+	if len(listed()) != 1 {
+		t.Fatal("turning it on again did not add it")
+	}
+	if got := subscribe(true); got["removed"] == true {
+		t.Error("turned on again and still marked as removed")
+	}
+}

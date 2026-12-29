@@ -160,6 +160,7 @@
   "error.invalid_comment": "Comentário inválido.",
   "error.invalid_report": "Relato inválido.",
   "error.invalid_email": "Introduza um único endereço de e-mail válido, sem nome nem lista à volta.",
+  "error.other_account": "Esta página é de outra conta. Recarregue-a.",
   "error.report_changed": "O relato mudou desde que o abriu. Leia-o novamente antes de publicar.",
   "error.report_locked": "A equipa já está a tratar deste relato; já não pode ser alterado.",
   "error.comment_locked": "Esta mensagem já não pode ser alterada.",

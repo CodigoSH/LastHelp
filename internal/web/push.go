@@ -504,6 +504,9 @@ type pushSubscribeRequest struct {
 		Auth   string `json:"auth"`
 	} `json:"keys"`
 	Label string `json:"label"`
+	// Resync is the browser putting back a subscription it still holds, not
+	// somebody turning notifications on.
+	Resync bool `json:"resync"`
 }
 
 // handlePushSubscribe stores the subscription a browser made, for the caller.
@@ -532,6 +535,22 @@ func (s *Server) handlePushSubscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = tx.Rollback() }()
+	ref := pushRef(in.Endpoint)
+	if in.Resync {
+		var removed int
+		if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM push_removed WHERE user_id = ? AND ref = ?`,
+			actor.UserID, ref).Scan(&removed); err != nil {
+			writeError(w, http.StatusInternalServerError, "error.internal")
+			return
+		}
+		if removed > 0 {
+			writeJSON(w, http.StatusOK, map[string]any{"removed": true})
+			return
+		}
+	} else if _, err := tx.Exec(`DELETE FROM push_removed WHERE user_id = ? AND ref = ?`, actor.UserID, ref); err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
 	// A device of this account subscribing again is not a new one: only a new
 	// one counts toward the cap.
 	var existing int
@@ -574,13 +593,19 @@ func (s *Server) handlePushDelete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "error.bad_request")
 		return
 	}
-	res, err := s.db.ExecContext(r.Context(), `DELETE FROM push_subscription WHERE id = ? AND user_id = ?`, id, actor.UserID)
-	if err != nil {
+	var endpoint string
+	switch err := s.db.QueryRowContext(r.Context(), `DELETE FROM push_subscription WHERE id = ? AND user_id = ? RETURNING endpoint`,
+		id, actor.UserID).Scan(&endpoint); {
+	case errors.Is(err, sql.ErrNoRows):
+		writeError(w, http.StatusNotFound, "error.not_found")
+		return
+	case err != nil:
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		writeError(w, http.StatusNotFound, "error.not_found")
+	if _, err := s.db.ExecContext(r.Context(), `INSERT OR IGNORE INTO push_removed (user_id, ref) VALUES (?, ?)`,
+		actor.UserID, pushRef(endpoint)); err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
