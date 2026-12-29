@@ -84,7 +84,9 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
-	s.startSession(w, r, actor.UserID, remember)
+	if !s.startSession(w, r, actor.UserID, remember) {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

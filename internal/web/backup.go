@@ -41,7 +41,7 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 
 	if _, err := s.db.Exec(`VACUUM INTO ?`, snapshot); err != nil {
 		slog.Error("could not copy the database", "error", err)
-		writeCopyError(w, err)
+		writeStorageError(w, err)
 		return
 	}
 	written()

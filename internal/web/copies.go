@@ -17,16 +17,15 @@ func diskFull(err error) bool {
 // wrong, unless the disk it was being kept on filled up.
 func writeUploadError(w http.ResponseWriter, err error) {
 	if diskFull(err) {
-		writeCopyError(w, err)
+		writeStorageError(w, err)
 		return
 	}
 	writeError(w, http.StatusBadRequest, "error.bad_request")
 }
 
-// writeCopyError answers a copy or a restore that could not be written. A full
-// disk is the one reason the administrator can do something about, so it is
-// named.
-func writeCopyError(w http.ResponseWriter, err error) {
+// writeStorageError answers something that could not be written. A full disk is
+// the one reason the administrator can do something about, so it is named.
+func writeStorageError(w http.ResponseWriter, err error) {
 	if diskFull(err) {
 		writeError(w, http.StatusInsufficientStorage, "error.disk_full")
 		return

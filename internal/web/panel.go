@@ -740,6 +740,9 @@ func statusForOrgError(err error) int {
 		return http.StatusConflict
 	case errors.Is(err, org.ErrNotFound):
 		return http.StatusNotFound
+	case diskFull(err):
+		slog.Error("storing", "error", err)
+		return http.StatusInsufficientStorage
 	default:
 		return http.StatusBadRequest
 	}
@@ -755,6 +758,8 @@ func keyForOrgError(err error) string {
 		return "error.unknown_forge"
 	case errors.Is(err, org.ErrNotFound):
 		return "error.not_found"
+	case diskFull(err):
+		return "error.disk_full"
 	default:
 		return "error.invalid_request"
 	}

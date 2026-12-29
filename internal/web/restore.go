@@ -64,7 +64,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	candidate := filepath.Join(dir, fmt.Sprintf(".restore-%d.db", s.now().UnixNano()))
 	out, err := os.OpenFile(candidate, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
-		writeCopyError(w, err)
+		writeStorageError(w, err)
 		return
 	}
 	written := false
@@ -80,7 +80,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := out.Close(); err != nil {
-		writeCopyError(w, err)
+		writeStorageError(w, err)
 		return
 	}
 
@@ -92,7 +92,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	kept, err := database.StageRestore(s.cfg.DBFile, candidate, s.now())
 	if err != nil {
 		slog.Error("could not stage the restore", "error", err)
-		writeCopyError(w, err)
+		writeStorageError(w, err)
 		return
 	}
 	written = true

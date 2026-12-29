@@ -383,6 +383,8 @@ func (s *Server) handlePasskeySignInFinish(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	s.passkeyIn.Succeed(address)
-	s.startSession(w, r, user.ID, in.Remember)
+	if !s.startSession(w, r, user.ID, in.Remember) {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "username": user.Username})
 }

@@ -99,7 +99,9 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	slog.Info("instance claimed", "user", user.ID)
-	s.startSession(w, r, user.ID, true)
+	if !s.startSession(w, r, user.ID, true) {
+		return
+	}
 	writeJSON(w, http.StatusCreated, map[string]any{"id": user.ID, "username": user.Username})
 }
 
@@ -156,7 +158,9 @@ func (s *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.startSession(w, r, user.ID, in.Remember)
+	if !s.startSession(w, r, user.ID, in.Remember) {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "username": user.Username})
 }
 
@@ -278,8 +282,9 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 }
 
 // startSession signs the browser in. remember keeps it signed in after the
-// browser is closed.
-func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int64, remember bool) {
+// browser is closed. False means it has already answered with why it could not,
+// and the caller must write nothing more.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int64, remember bool) bool {
 	ttl := session.BrowserTTL
 	if remember {
 		ttl = session.DefaultTTL
@@ -287,8 +292,8 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int
 	token, err := s.sessions().Create(userID, s.now(), ttl, s.deviceOf(r))
 	if err != nil {
 		slog.Error("creating the session", "error", err)
-		writeError(w, http.StatusInternalServerError, "error.internal")
-		return
+		writeStorageError(w, err)
+		return false
 	}
 	cookie := &http.Cookie{
 		Name:     middleware.SessionCookie,
@@ -302,6 +307,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int
 		cookie.MaxAge = int(ttl.Seconds())
 	}
 	http.SetCookie(w, cookie)
+	return true
 }
 
 func readCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {

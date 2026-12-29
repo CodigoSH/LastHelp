@@ -99,7 +99,9 @@ func (s *Server) handleSecondStep(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "error.bad_credentials")
 		return
 	}
-	s.startSession(w, r, user.ID, in.Remember)
+	if !s.startSession(w, r, user.ID, in.Remember) {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "username": user.Username})
 }
 
