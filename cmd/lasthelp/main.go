@@ -47,6 +47,13 @@ func main() {
 		os.Exit(runTwoStep(os.Args[2:], os.Stdout, os.Stderr))
 	}
 
+	// Anything else is a mistake, and starting a server on a mistake is how a
+	// second one ends up working beside the one that is running.
+	if len(os.Args) > 1 {
+		fmt.Fprintf(os.Stderr, "unknown command %q\nRun without arguments to serve, or: version, password reset <username>, 2fa reset <username>\n", os.Args[1])
+		os.Exit(2)
+	}
+
 	cfg := config.Load()
 	setupLogger(cfg)
 
@@ -54,6 +61,22 @@ func main() {
 		"version", version.Current, "commit", version.Commit, "addr", cfg.Addr, "database", cfg.DBFile)
 	for _, problem := range cfg.Problems {
 		slog.Warn("configuration ignored", "problem", problem)
+	}
+
+	// The port comes first: only the process that holds it may touch the
+	// database, or apply a restore under the one that is serving.
+	//
+	// A process that replaced another one is handed its listening socket, so the
+	// port never closed while it started; otherwise it listens as it always did.
+	ln := handoff.Inherit(cfg.ListenFD, cfg.Addr)
+	if ln == nil {
+		var err error
+		if ln, err = net.Listen("tcp", cfg.Addr); err != nil {
+			slog.Error("could not listen", "addr", cfg.Addr, "error", err)
+			os.Exit(1)
+		}
+	} else {
+		slog.Info("took over the listening socket of the process this one replaced", "addr", ln.Addr().String())
 	}
 
 	// Opening also migrates. A schema problem should stop the server here,
@@ -80,18 +103,6 @@ func main() {
 	// Looks for a newer version now and then, and says so through the server's channel
 	// if an administrator asked to be told. Does nothing otherwise.
 	go server.WatchUpdates(workCtx)
-
-	// A process that replaced another one is handed its listening socket, so the
-	// port never closed while it started; otherwise it listens as it always did.
-	ln := handoff.Inherit(cfg.ListenFD, cfg.Addr)
-	if ln == nil {
-		if ln, err = net.Listen("tcp", cfg.Addr); err != nil {
-			slog.Error("could not listen", "addr", cfg.Addr, "error", err)
-			os.Exit(1)
-		}
-	} else {
-		slog.Info("took over the listening socket of the process this one replaced", "addr", ln.Addr().String())
-	}
 
 	if err := serve(web.HTTPServer(cfg, server), ln); err != nil {
 		slog.Error("the server stopped", "error", err)
