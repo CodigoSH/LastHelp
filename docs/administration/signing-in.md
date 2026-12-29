@@ -16,7 +16,9 @@ account it is [set from a terminal](passwords.md#setting-a-forgotten-password).
 
 Being signed in is not enough to keep or take an account. LastHelp asks for your
 password again before adding or removing a passkey, turning two-step sign-in on,
-or changing your username. The administrator is also asked before creating,
+or changing your username. An organisation's owner is asked before adding
+somebody to its team, taking them off or changing what they are there. The
+administrator is also asked before creating,
 changing or deleting an account, giving somebody a role, removing their second
 step, and downloading or restoring a backup. Wrong passwords count towards the
 [lock of its own](passwords.md#when-an-account-is-locked), with the same rule as at sign-in.
