@@ -93,3 +93,27 @@ func TestAFailureIsSaidAsOne(t *testing.T) {
 		}
 	}
 }
+
+// "Nothing here" inside a card or a list is said one way, wherever it is.
+func TestNothingHereLooksTheSameEverywhere(t *testing.T) {
+	names := []string{".ov-empty", ".rm-empty", ".bd-empty", ".rev-nothing"}
+	found := 0
+	for _, r := range panelRules(t) {
+		named := 0
+		for _, name := range names {
+			if strings.Contains(r.selector, name) && !strings.Contains(r.selector, "[hidden]") {
+				named++
+			}
+		}
+		if named == 0 {
+			continue
+		}
+		found++
+		if named != len(names) {
+			t.Errorf("%s draws an empty line its own way", r.selector)
+		}
+	}
+	if found != 1 {
+		t.Errorf("the empty line is drawn %d times, want once", found)
+	}
+}

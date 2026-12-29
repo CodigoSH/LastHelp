@@ -87,11 +87,13 @@ export interface Text {
  * page that failed to load rather than as an answer. What somebody needs here
  * is what happened and one way onward.
  */
-export function failureScreen(message: string, text: Text): string {
+/** `again` for a failure that may pass: the person can ask once more without reloading. */
+export function failureScreen(message: string, text: Text, again = false): string {
   return `<div class="page narrow failure">
     <span class="hero-mark">${icons.warning(28)}</span>
     <h1>${escapeHTML(message)}</h1>
-    <a class="button primary" href="/">${escapeHTML(text.t("nav.home"))}</a>
+    ${again ? `<button type="button" class="button primary" data-retry>${escapeHTML(text.t("update.retry"))}</button>` : ""}
+    <a class="button${again ? "" : " primary"}" href="/">${escapeHTML(text.t("nav.home"))}</a>
   </div>`;
 }
 

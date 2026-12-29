@@ -1578,25 +1578,16 @@ async function showAppearance(): Promise<void> {
 
 async function showPeople(): Promise<void> {
   if (!(await requireAdministrator())) return;
-  const body = await api
-    .get<{ people: Parameters<typeof views.peopleScreen>[0] }>("/api/people")
-    .catch(() => null);
-  if (!body) {
-    await showInShell(views.emptyState(i18n.t("error.forbidden"), icons.warning(28)), "/panel/people");
-    return;
-  }
+  // What cannot be read fails the page: an empty list here would read as a fact.
+  const body = await api.get<{ people: Parameters<typeof views.peopleScreen>[0] }>("/api/people");
 
   // Every place a role can be granted in, named the way the rest of the API
   // names them. Fetched once for the screen rather than per person.
-  const { organizations } = await api
-    .get<{ organizations: OrganizationSummary[] }>("/api/orgs")
-    .catch(() => ({ organizations: [] as OrganizationSummary[] }));
+  const { organizations } = await api.get<{ organizations: OrganizationSummary[] }>("/api/orgs");
   const places: { organization: string; repository?: string; label: string }[] = [];
   for (const org of organizations ?? []) {
     places.push({ organization: org.slug, label: org.name });
-    const repos = await api
-      .get<{ repositories: RepositorySummary[] }>(`/api/orgs/${encodeURIComponent(org.slug)}/repos`)
-      .catch(() => ({ repositories: [] as RepositorySummary[] }));
+    const repos = await api.get<{ repositories: RepositorySummary[] }>(`/api/orgs/${encodeURIComponent(org.slug)}/repos`);
     for (const repo of repos.repositories ?? []) {
       places.push({ organization: org.slug, repository: repo.slug, label: `${org.name} / ${repo.name}` });
     }
@@ -1970,7 +1961,10 @@ function wireAttention(_items: views.AttentionItem[], facts: views.ServerFacts):
 /** A page that could not be loaded. The screen has nothing else to show. */
 function fail(err: unknown): void {
   const key = err instanceof ApiError ? err.key : "error.internal";
-  show(views.failureScreen(i18n.t(key), text));
+  // A refusal or a missing page will answer the same; anything else may not.
+  const again = !(err instanceof ApiError) || err.status >= 500 || err.status === 429;
+  show(views.failureScreen(i18n.t(key), text, again));
+  root?.querySelector("[data-retry]")?.addEventListener("click", () => void render());
 }
 
 /**

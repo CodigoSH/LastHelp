@@ -1612,7 +1612,6 @@ dialog .modal-foot .button.danger[type="submit"] { background: #b91c1c; border-c
 /* A refusal is drawn like the board draws one: hollow, dashed, grey — not a tick. */
 .rm-dismissed { border: 1.5px dashed var(--hue-off); }
 .rm-when { padding-block-start: 2px; }
-.rm-empty { margin: 0; padding: 18px 0; text-align: center; font-size: 0.85rem; color: var(--text-dim); }
 
 .rm-open {
   display: flex;
@@ -1824,7 +1823,8 @@ dialog .modal-foot .button.danger[type="submit"] { background: #b91c1c; border-c
   cursor: pointer;
 }
 .bd-more:hover { color: var(--text-main); border-color: rgba(var(--accent-rgb), 0.4); }
-.bd-empty { margin: 0; padding: 22px 0; text-align: center; font-size: 0.85rem; color: var(--text-dim); }
+/* Nothing here, inside a card or a list: said one way wherever it is. */
+.ov-empty, .rm-empty, .bd-empty, .rev-nothing { margin: 0; padding: 22px 0; text-align: center; font-size: 0.85rem; color: var(--text-dim); }
 .bd-quiet {
   display: grid;
   gap: 10px;
@@ -7678,7 +7678,6 @@ button.ov-more { padding: 0; border: 0; background: none; cursor: pointer; }
   color: var(--text-main);
 }
 
-.ov-empty { margin: 0; padding: 22px 0; text-align: center; color: var(--text-dim); font-size: 0.85rem; }
 
 /* ---- lists */
 
@@ -8731,7 +8730,6 @@ button.project:first-child { border-width: 0; }
 .rev-by { max-inline-size: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/1.3 var(--font); color: var(--text-dim); }
 .rev-by.me { color: var(--accent-text); }
 
-.rev-nothing { margin: 0; padding: 28px 32px; color: var(--text-dim); }
 /* What a message is about, above the decision and not below it: read blind is
    decided blind. */
 .rev-onwhat { color: var(--text-dim); font-size: .9rem; }
