@@ -130,6 +130,7 @@
   "error.cannot_merge": "これらの報告は統合できません。",
   "error.channel_incomplete": "通知チャネルの設定が不完全です。",
   "error.channel_bad_url": "アドレスは http:// または https:// で始まる必要があります。",
+  "error.channel_token_again": "アドレスが変わりました。トークンを入力し直すか、保存済みのトークンを削除してください。",
   "error.channel_denied": "サービスがトークンを拒否しました。トークンを確認して、もう一度テストを送信してください。",
   "error.channel_no_relay": "このサーバーにはメールリレーが設定されていないため、メールを送信できません。",
   "error.channel_not_found": "サービスがこのアドレスは存在しないと応答しました。トピックまたはパスを確認してください。",

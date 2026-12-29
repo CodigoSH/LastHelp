@@ -130,6 +130,7 @@
   "error.cannot_merge": "Estes relatos não podem ser unidos.",
   "error.channel_incomplete": "Canal de notificações incompleto.",
   "error.channel_bad_url": "O endereço tem de começar por http:// ou https://.",
+  "error.channel_token_again": "O endereço mudou: escreva o token de novo ou remova o guardado.",
   "error.channel_denied": "O serviço recusou o token. Verifique-o e envie o teste de novo.",
   "error.channel_no_relay": "Este servidor não tem um relé de correio configurado, por isso não é possível enviar e-mail.",
   "error.channel_not_found": "O serviço respondeu que este endereço não existe. Verifique o tópico ou o caminho.",

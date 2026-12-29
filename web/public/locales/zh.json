@@ -130,6 +130,7 @@
   "error.cannot_merge": "这些反馈无法合并。",
   "error.channel_incomplete": "通知渠道配置不完整。",
   "error.channel_bad_url": "地址必须以 http:// 或 https:// 开头。",
+  "error.channel_token_again": "地址已更改：请重新输入令牌，或删除已保存的令牌。",
   "error.channel_denied": "服务拒绝了该令牌。请检查后重新发送测试。",
   "error.channel_no_relay": "此服务器未配置邮件中继，因此无法发送电子邮件。",
   "error.channel_not_found": "服务回应该地址不存在。请检查主题或路径。",

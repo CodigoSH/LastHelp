@@ -150,7 +150,7 @@ func TestTheTestButtonSendsWithTheStoredToken(t *testing.T) {
 	}
 
 	denied := newReceiver(t, http.StatusUnauthorized)
-	resp = tryChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": denied.srv.URL})
+	resp = tryChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": denied.srv.URL, "token": "tk_refused"})
 	if resp.StatusCode == http.StatusOK || !strings.Contains(body(t, resp), "error.channel_denied") {
 		t.Errorf("a refused token did not say it was refused")
 	}

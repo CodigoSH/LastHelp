@@ -19,3 +19,15 @@ func endSignIns(db database.Execer, userID int64, keep string) (int64, error) {
 	}
 	return sessions.CloseOthers(userID, keep)
 }
+
+// DropDevices removes the ways into an account that do not ask for its
+// password: its passkeys, and the browsers that are told what arrives. For a
+// password reset by somebody else, which is how an account is taken back.
+func DropDevices(db database.Execer, userID int64) error {
+	for _, q := range []string{`DELETE FROM passkey WHERE user_id = ?`, `DELETE FROM push_subscription WHERE user_id = ?`} {
+		if _, err := db.Exec(q, userID); err != nil {
+			return err
+		}
+	}
+	return nil
+}

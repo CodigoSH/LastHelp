@@ -130,6 +130,7 @@
   "error.cannot_merge": "These reports cannot be merged.",
   "error.channel_incomplete": "Notification channel incomplete.",
   "error.channel_bad_url": "The address must start with http:// or https://.",
+  "error.channel_token_again": "The address changed: type the token again, or remove the saved one.",
   "error.channel_denied": "The service refused the token. Check it and send the test again.",
   "error.channel_no_relay": "This server has no mail relay configured, so email cannot be sent.",
   "error.channel_not_found": "The service answered that this address does not exist. Check the topic or path.",

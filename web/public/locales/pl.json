@@ -130,6 +130,7 @@
   "error.cannot_merge": "Tych zgłoszeń nie można połączyć.",
   "error.channel_incomplete": "Niekompletny kanał powiadomień.",
   "error.channel_bad_url": "Adres musi zaczynać się od http:// lub https://.",
+  "error.channel_token_again": "Adres się zmienił: wpisz token ponownie albo usuń zapisany.",
   "error.channel_denied": "Usługa odrzuciła token. Sprawdź go i wyślij test ponownie.",
   "error.channel_no_relay": "Ten serwer nie ma skonfigurowanego przekaźnika poczty, więc nie można wysyłać e-maili.",
   "error.channel_not_found": "Usługa odpowiedziała, że ten adres nie istnieje. Sprawdź temat lub ścieżkę.",

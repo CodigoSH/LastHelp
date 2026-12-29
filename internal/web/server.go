@@ -392,7 +392,7 @@ func (s *Server) routes() {
 	private("GET /api/panel/organizations", s.handleOrganizationsPanel)
 	private("GET /api/orgs/{org}/panel", s.handleOrganizationPanel)
 	private("GET /api/orgs/{org}/team", s.handleTeam)
-	private("POST /api/orgs/{org}/team", s.handleTeamChange)
+	private("POST /api/orgs/{org}/team", s.confirmed(s.handleTeamChange))
 	private("DELETE /api/orgs/{org}/repos/{repo}", s.handleDeleteRepository)
 
 	private("PATCH /api/people/{id}", s.administering(s.handleUpdatePerson))

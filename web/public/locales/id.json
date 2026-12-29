@@ -130,6 +130,7 @@
   "error.cannot_merge": "Laporan-laporan ini tidak bisa digabungkan.",
   "error.channel_incomplete": "Kanal notifikasi belum lengkap.",
   "error.channel_bad_url": "Alamat harus diawali dengan http:// atau https://.",
+  "error.channel_token_again": "Alamat berubah: ketik ulang token, atau hapus yang tersimpan.",
   "error.channel_denied": "Layanan menolak token. Periksa token lalu kirim ulang uji coba.",
   "error.channel_no_relay": "Peladen ini belum memiliki relai surel, sehingga surel tidak dapat dikirim.",
   "error.channel_not_found": "Layanan menjawab bahwa alamat ini tidak ada. Periksa topik atau path-nya.",

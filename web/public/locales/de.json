@@ -130,6 +130,7 @@
   "error.cannot_merge": "Diese Meldungen lassen sich nicht zusammenführen.",
   "error.channel_incomplete": "Benachrichtigungskanal unvollständig.",
   "error.channel_bad_url": "Die Adresse muss mit http:// oder https:// beginnen.",
+  "error.channel_token_again": "Die Adresse hat sich geändert: Gib das Token erneut ein oder entferne das gespeicherte.",
   "error.channel_denied": "Der Dienst hat das Token abgelehnt. Prüfe es und sende den Test erneut.",
   "error.channel_no_relay": "Auf diesem Server ist kein Mail-Relay eingerichtet, daher kann keine E-Mail gesendet werden.",
   "error.channel_not_found": "Der Dienst meldet, dass diese Adresse nicht existiert. Prüfe das Thema oder den Pfad.",

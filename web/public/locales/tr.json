@@ -130,6 +130,7 @@
   "error.cannot_merge": "Bu raporlar birleştirilemez.",
   "error.channel_incomplete": "Bildirim kanalı eksik.",
   "error.channel_bad_url": "Adres http:// veya https:// ile başlamalıdır.",
+  "error.channel_token_again": "Adres değişti: belirteci yeniden yazın veya kayıtlı olanı kaldırın.",
   "error.channel_denied": "Hizmet anahtarı reddetti. Anahtarı kontrol edip testi yeniden gönderin.",
   "error.channel_no_relay": "Bu sunucuda posta aktarıcısı yapılandırılmamış, bu yüzden e-posta gönderilemez.",
   "error.channel_not_found": "Hizmet bu adresin var olmadığını bildirdi. Konuyu veya yolu kontrol edin.",

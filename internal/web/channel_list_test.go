@@ -123,7 +123,7 @@ func TestAChannelThatFailsIsTriedAloneAndSaysWhy(t *testing.T) {
 
 	// Changing where it points forgets what happened at the old address.
 	path := atlasList + "/channels/" + strconv.FormatInt(rows[0].ID, 10)
-	if got := status(t, admin.do(http.MethodPut, path, map[string]any{"kind": "ntfy", "url": good.srv.URL})); got != http.StatusOK {
+	if got := status(t, admin.do(http.MethodPut, path, map[string]any{"kind": "ntfy", "url": good.srv.URL, "clear_token": true})); got != http.StatusOK {
 		t.Fatalf("changing it: %d", got)
 	}
 	if after := channelsOn(t, admin, atlasList)[0]; after.Error != "" || after.LastAt != 0 {

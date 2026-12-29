@@ -130,6 +130,7 @@
   "error.cannot_merge": "Deze meldingen kunnen niet worden samengevoegd.",
   "error.channel_incomplete": "Notificatiekanaal onvolledig.",
   "error.channel_bad_url": "Het adres moet beginnen met http:// of https://.",
+  "error.channel_token_again": "Het adres is gewijzigd: typ het token opnieuw of verwijder het opgeslagen token.",
   "error.channel_denied": "De dienst heeft het token geweigerd. Controleer het en verstuur de test opnieuw.",
   "error.channel_no_relay": "Op deze server is geen mailrelay ingesteld, dus er kan geen e-mail worden verstuurd.",
   "error.channel_not_found": "De dienst meldt dat dit adres niet bestaat. Controleer het onderwerp of het pad.",

@@ -10,7 +10,7 @@ lasthelp password reset ana
 
 It asks for the new password twice, without showing it, so it never reaches the shell's history or the process list. It needs at least ten characters, the same floor as the sign-in form, and nothing is changed if the two do not match.
 
-It does what changing a password from the panel does: the account's sessions are closed, so whoever had the old password is signed out. The other accounts are not touched.
+It does what changing a password from the panel does: the account's sessions are closed, so whoever had the old password is signed out. It also removes the account's passkeys and the devices that get its push notifications. The other accounts are not touched.
 
 It reads the same `LASTHELP_DB_FILE` as the server, and it can run while the server does. In a container it needs a terminal:
 
@@ -33,7 +33,9 @@ It signs in with the password alone until two-step sign-in is turned on again. F
 **Profile**, under **Your account**, says on its **Active sessions** row how many browsers the account is signed in on. The row opens their page: one line for each, with the browser and the system (*Firefox · Linux*), the address it was last used from and when. A green dot marks one used in the last five minutes; yours is marked **This device**.
 
 A new password, set by the person or by the administrator, signs out the other
-sessions, and so does turning on two-step sign-in or disabling the account.
+sessions, and so does turning on two-step sign-in or disabling the account. When the
+administrator sets somebody else's password, that account's passkeys and push devices are
+removed too: they let in, or keep informing, without the password.
 
 **Close** signs one of the others out and **Close all other sessions** signs out every one but yours; both ask first. Signing out ends the session on the server too, so a copy of its cookie stops working, and a session nobody uses for thirty days ends by itself. One opened without **Remember me** ends when the browser is closed, and on the server after a day unused.
 

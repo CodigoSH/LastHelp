@@ -38,7 +38,8 @@ others are not told twice.
 The address and the recipient are shown again once saved, so you can check them. A saved
 token is shown as dots: it is there, and which one it is cannot be seen. Type a new token
 over the dots to replace it, or empty the field to remove it; leave the dots as they are
-and the stored one is kept.
+and the stored one is kept. It was typed for one server: change the address to another host,
+port or scheme and the token has to be typed again, so that it is never sent somewhere new.
 
 **Send a test** sends a message through what is on the form, using the stored
 token if you left that field empty, and says why when it does not arrive: the

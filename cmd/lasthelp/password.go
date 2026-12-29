@@ -15,6 +15,7 @@ import (
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/session"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/config"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/database"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/web"
 )
 
 // minPasswordLength is the floor the panel enforces, held here too: a password
@@ -134,6 +135,10 @@ func resetPassword(db database.Execer, username string, in secretReader, out, er
 		fmt.Fprintf(errOut, "lasthelp: the password was changed but its sessions could not be closed: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(out, "The password of %s is changed, and every session that account had is closed.\n", user.Username)
+	if err := web.DropDevices(db, user.ID); err != nil {
+		fmt.Fprintf(errOut, "lasthelp: the password was changed but its passkeys and push devices could not be removed: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(out, "The password of %s is changed, every session that account had is closed, and its passkeys and push devices are removed.\n", user.Username)
 	return 0
 }

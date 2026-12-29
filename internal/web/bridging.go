@@ -410,6 +410,9 @@ func (in notifyChannel) build(previous notify.Config, mayChooseServer bool) (not
 		return cfg, ""
 	}
 	if cfg.Token == "" && !in.ClearToken && previous.Kind == kind {
+		if previous.Token != "" && !sameServer(previous.URL, cfg.URL) {
+			return notify.Config{}, "error.channel_token_again"
+		}
 		cfg.Token = previous.Token
 	}
 	if !cfg.Active() {
@@ -424,6 +427,17 @@ func (in notifyChannel) build(previous notify.Config, mayChooseServer bool) (not
 		}
 	}
 	return cfg, ""
+}
+
+// sameServer says whether two addresses reach the same service the same way.
+// What a token was typed for is that, not one path under it.
+func sameServer(a, b string) bool {
+	if a == b {
+		return true
+	}
+	x, errX := url.Parse(a)
+	y, errY := url.Parse(b)
+	return errX == nil && errY == nil && x.Scheme == y.Scheme && x.Host != "" && strings.EqualFold(x.Host, y.Host)
 }
 
 // finishChannelTest sends the test message and answers with the reason it did not

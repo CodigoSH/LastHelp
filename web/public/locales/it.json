@@ -130,6 +130,7 @@
   "error.cannot_merge": "Queste segnalazioni non possono essere unite.",
   "error.channel_incomplete": "Canale di notifica incompleto.",
   "error.channel_bad_url": "L’indirizzo deve iniziare con http:// o https://.",
+  "error.channel_token_again": "L’indirizzo è cambiato: scrivi di nuovo il token o rimuovi quello salvato.",
   "error.channel_denied": "Il servizio ha rifiutato il token. Controllalo e invia di nuovo il test.",
   "error.channel_no_relay": "Questo server non ha un relay di posta configurato, quindi non si possono inviare e-mail.",
   "error.channel_not_found": "Il servizio ha risposto che questo indirizzo non esiste. Controlla l’argomento o il percorso.",

@@ -130,6 +130,7 @@
   "error.cannot_merge": "이 제보들은 합칠 수 없습니다.",
   "error.channel_incomplete": "알림 채널 설정이 완전하지 않습니다.",
   "error.channel_bad_url": "주소는 http:// 또는 https://로 시작해야 합니다.",
+  "error.channel_token_again": "주소가 바뀌었습니다. 토큰을 다시 입력하거나 저장된 토큰을 삭제하세요.",
   "error.channel_denied": "서비스가 토큰을 거부했습니다. 토큰을 확인한 뒤 테스트를 다시 보내세요.",
   "error.channel_no_relay": "이 서버에는 메일 릴레이가 설정되어 있지 않아 이메일을 보낼 수 없습니다.",
   "error.channel_not_found": "서비스가 이 주소는 존재하지 않는다고 응답했습니다. 토픽이나 경로를 확인하세요.",

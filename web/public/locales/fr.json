@@ -130,6 +130,7 @@
   "error.cannot_merge": "Ces signalements ne peuvent pas être fusionnés.",
   "error.channel_incomplete": "Canal de notification incomplet.",
   "error.channel_bad_url": "L’adresse doit commencer par http:// ou https://.",
+  "error.channel_token_again": "L’adresse a changé : saisissez à nouveau le jeton ou retirez celui qui est enregistré.",
   "error.channel_denied": "Le service a refusé le jeton. Vérifiez-le et renvoyez le test.",
   "error.channel_no_relay": "Ce serveur n’a pas de relais de messagerie configuré : aucun e-mail ne peut être envoyé.",
   "error.channel_not_found": "Le service indique que cette adresse n’existe pas. Vérifiez le sujet ou le chemin.",

@@ -288,8 +288,17 @@ func (s *Server) handleUpdatePerson(w http.ResponseWriter, r *http.Request) {
 		// An administrator changing their own password keeps the session they
 		// are doing it from.
 		keep := ""
-		if actor, ok := middleware.ActorFrom(r); ok && actor.UserID == userID && !disabling {
+		actor, ok := middleware.ActorFrom(r)
+		own := ok && actor.UserID == userID
+		if own && !disabling {
 			keep = middleware.SessionFrom(r)
+		}
+		if hash != "" && !own {
+			if err := DropDevices(tx, userID); err != nil {
+				slog.Error("removing the person's passkeys and devices", "error", err)
+				writeError(w, http.StatusInternalServerError, "error.internal")
+				return
+			}
 		}
 		if _, err := endSignIns(tx, userID, keep); err != nil {
 			slog.Error("closing the person's sessions", "error", err)

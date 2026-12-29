@@ -130,6 +130,7 @@
   "error.cannot_merge": "Estos reportes no se pueden fusionar.",
   "error.channel_incomplete": "Canal de notificaciones incompleto.",
   "error.channel_bad_url": "La dirección debe empezar por http:// o https://.",
+  "error.channel_token_again": "La dirección ha cambiado: escribe el token de nuevo o quita el guardado.",
   "error.channel_denied": "El servicio rechazó el token. Compruébalo y envía la prueba de nuevo.",
   "error.channel_no_relay": "Este servidor no tiene un relé de correo configurado, así que no se puede enviar correo.",
   "error.channel_not_found": "El servicio respondió que esta dirección no existe. Revisa el tema o la ruta.",

@@ -59,6 +59,7 @@ func teamSetup(t *testing.T) (admin, owner, collaborator *instance) {
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("%s could not sign in: %d", name, resp.StatusCode)
 		}
+		client.password = "a good long passphrase"
 		return client
 	}
 	return admin, signIn("olga"), signIn("ana")

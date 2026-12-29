@@ -121,6 +121,16 @@ func looksLikeOurDatabase(path string) error {
 			version, database.LatestSchema())
 	}
 
+	// Every page, not only the ones asked about here: a copy damaged further on
+	// would be found at the next start, with the database it replaces gone.
+	var sound string
+	if err := db.QueryRow(`PRAGMA quick_check(1)`).Scan(&sound); err != nil {
+		return fmt.Errorf("not a database this can read: %w", err)
+	}
+	if sound != "ok" {
+		return fmt.Errorf("the backup is damaged: %s", sound)
+	}
+
 	var n int
 	if err := db.QueryRow(`SELECT count(*) FROM app_user`).Scan(&n); err != nil {
 		return fmt.Errorf("not a LastHelp backup: %w", err)
