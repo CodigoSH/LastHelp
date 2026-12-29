@@ -775,6 +775,7 @@ async function showInShell(content: string, path: string): Promise<void> {
     });
   }
   attachPasswordToggles(root);
+  if (root) paintTiles(root);
   wireShell();
   watchSideBand(bandAt);
 }
@@ -1215,8 +1216,12 @@ function hasRole(): boolean {
   return me?.admin === true || (me?.memberships ?? []).length > 0;
 }
 
-async function showProfile(): Promise<void> {
+/** The pages inside the profile; any other address under it is the profile itself. */
+const PROFILE_PAGES = ["name", "password", "two-step", "passkeys", "sessions"];
+
+async function showProfile(page = ""): Promise<void> {
   if (!(await requirePanel())) return;
+  if (page && !PROFILE_PAGES.includes(page)) return go("/panel/account");
   // Where this account is signed in: left out of the page, not an error on it, when it cannot be read.
   const sessions = await api
     .get<{ sessions: views.SessionRow[] }>("/api/sessions")
@@ -1235,6 +1240,7 @@ async function showProfile(): Promise<void> {
       sessions,
       twoStep,
       passkeys,
+      page,
     ),
     "/panel/account",
   );
@@ -1521,11 +1527,8 @@ function wireSessions(): void {
   const redraw = async () => {
     const { sessions } = await api.get<{ sessions: views.SessionRow[] }>("/api/sessions");
     body.innerHTML = views.sessionsList(sessions, text);
-    const count = String(sessions.length);
-    const chip = root?.querySelector<HTMLElement>("[data-sessions-chip]");
-    if (chip) chip.textContent = count;
-    const line = root?.querySelector<HTMLElement>("[data-sessions-count]");
-    if (line) line.textContent = i18n.t("sessions.count", { count });
+    const note = root?.querySelector<HTMLElement>(".set-head p span");
+    if (note) note.textContent = i18n.t("sessions.count", { count: String(sessions.length) });
   };
   // One listener on the dialog's body, so a list drawn again needs no wiring of its own.
   body.addEventListener("click", async (event) => {
@@ -2011,6 +2014,7 @@ async function render(): Promise<void> {
     // bookmarks and in the documentation of older releases.
     if (path === "/panel/updates") return go("/panel/about");
     if (path === "/panel/account") return await showProfile();
+    if (parts[0] === "panel" && parts[1] === "account" && parts.length === 3) return await showProfile(parts[2]);
     if (path === "/panel/appearance") return await showAppearance();
     if (path === "/panel/people") return await showPeople();
     if (path === "/panel/organizations") return await showOrganizationsPanel();

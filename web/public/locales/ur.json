@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "بہت زیادہ کوششیں۔ باقی وقت: {time}۔",
   "setup.stepReview": "خلاصہ",
   "setup.reviewTitle": "بنانے سے پہلے جانچ لیں",
-  "setup.goToPanel": "پینل پر جائیں"
+  "setup.goToPanel": "پینل پر جائیں",
+  "twoStep.off": "بند",
+  "passkey.count": "رجسٹرڈ پاس کیز: {count}"
 }

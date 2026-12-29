@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "Terlalu banyak percobaan. Sisa waktu: {time}.",
   "setup.stepReview": "Ringkasan",
   "setup.reviewTitle": "Periksa sebelum membuat",
-  "setup.goToPanel": "Buka panel"
+  "setup.goToPanel": "Buka panel",
+  "twoStep.off": "Mati",
+  "passkey.count": "Passkey terdaftar: {count}"
 }

@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "시도 횟수가 너무 많습니다. 남은 시간: {time}.",
   "setup.stepReview": "요약",
   "setup.reviewTitle": "만들기 전에 확인하세요",
-  "setup.goToPanel": "패널로 이동"
+  "setup.goToPanel": "패널로 이동",
+  "twoStep.off": "꺼짐",
+  "passkey.count": "등록된 패스키: {count}"
 }

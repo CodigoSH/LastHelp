@@ -35,6 +35,7 @@ import { SECRET_MASK } from "../services/secretField";
 import { CODE_MAX_LENGTH, formatSecret } from "../services/twoStep";
 import { actionButton, iconButton, modal } from "./modal";
 import { infoTip } from "./infoTip";
+import { boxHtml, pageHtml, rowHtml } from "./pageParts";
 import {
   isBlocked,
   OPTION_GROUPS,
@@ -3453,20 +3454,21 @@ export function profileScreen(
   sessions: SessionRow[] | null = null,
   twoStep: TwoStepView | null = null,
   passkeys: PasskeysView | null = null,
+  page = "",
 ): string {
-  // Profile and password, a card each: the picture, the name and the role; the username — the one name an account
-  // has, to sign in with and to sign replies — with its save button on the same
-  // line; and the password, closed by one button aligned with the fields
-  // rather than stretched across the card.
-  return `<h1 class="visually-hidden">${escapeHTML(text.t("shell.profile"))}</h1>
-    <div class="settings">
-      ${settingsCard(
+  const root = "/panel/account";
+  const back = { href: root, label: text.t("nav.back") };
+  const twoStepState = twoStep ? text.t(twoStep.enabled ? "twoStep.on" : "twoStep.off") : "";
+  const passkeyCount = passkeys ? text.t("passkey.count", { count: text.number(passkeys.items.length) }) : "";
+  const sessionCount = sessions ? text.t("sessions.count", { count: text.number(sessions.length) }) : "";
+
+  if (page === "name") {
+    return pageHtml(
+      { title: text.t("auth.username"), note: me.username, iconHtml: icons.person(30), back },
+      settingsCard(
         text.t("shell.profile"),
         `<div class="profile-head">
-          ${imagePicker(
-            { what: "avatar", current: me.avatar, label: text.t("profile.picture"), big: true },
-            text,
-          )}
+          ${imagePicker({ what: "avatar", current: me.avatar, label: text.t("profile.picture"), big: true }, text)}
           <div class="profile-who">
             <span class="profile-name">${escapeHTML(me.username)}</span>
             ${me.role ? `<span class="profile-role">${escapeHTML(me.role)}</span>` : ""}
@@ -3483,8 +3485,13 @@ export function profileScreen(
           </div>
           <p class="form-error" role="alert" hidden></p>
         </form>`,
-      )}
-      ${settingsCard(
+      ),
+    );
+  }
+  if (page === "password") {
+    return pageHtml(
+      { title: text.t("profile.password"), note: text.t("profile.passwordHelp"), iconHtml: icons.lock(30), back },
+      settingsCard(
         text.t("profile.password"),
         `<form class="profile-password">
           ${field({ id: "current-password", name: "current", label: text.t("profile.current"), type: "password", required: true, autocomplete: "current-password" }, text)}
@@ -3494,12 +3501,41 @@ export function profileScreen(
           <div class="settings-actions">
             <button class="button primary" type="submit">${escapeHTML(text.t("profile.change"))}</button></div>
         </form>`,
-        { lead: text.t("profile.passwordHelp") },
-      )}
-      ${twoStep ? `<div class="two-step-host" data-two-step-host>${twoStepCard(twoStep, text)}</div>${twoStepPasswordDialog(text)}` : ""}
-      ${passkeys ? `<div class="two-step-host" data-passkeys-host>${passkeysCard(passkeys, text)}</div>` : ""}
-      ${sessions ? sessionsCard(sessions, text) : ""}
-    </div>`;
+      ),
+    );
+  }
+  if (page === "two-step" && twoStep) {
+    return pageHtml(
+      { title: text.t("twoStep.title"), note: twoStepState, tone: twoStep.enabled ? "ok" : "idle", iconHtml: icons.shield(30), back },
+      `<div class="two-step-host" data-two-step-host>${twoStepCard(twoStep, text)}</div>${twoStepPasswordDialog(text)}`,
+    );
+  }
+  if (page === "passkeys" && passkeys) {
+    return pageHtml(
+      { title: text.t("passkey.title"), note: passkeyCount, iconHtml: icons.key(30), back },
+      `<div class="two-step-host" data-passkeys-host>${passkeysCard(passkeys, text)}</div>`,
+    );
+  }
+  if (page === "sessions" && sessions) {
+    return pageHtml(
+      { title: text.t("sessions.title"), note: sessionCount, iconHtml: icons.monitor(30), back },
+      sessionsCard(sessions, text),
+    );
+  }
+
+  const rows = [
+    rowHtml({ title: text.t("auth.username"), note: me.username, iconHtml: icons.person(20), href: `${root}/name` }),
+    rowHtml({ title: text.t("profile.password"), note: text.t("profile.passwordHelp"), iconHtml: icons.lock(20), href: `${root}/password` }),
+    twoStep
+      ? rowHtml({ title: text.t("twoStep.title"), note: twoStepState, noteTone: twoStep.enabled ? "ok" : undefined, iconHtml: icons.shield(20), href: `${root}/two-step` })
+      : "",
+    passkeys ? rowHtml({ title: text.t("passkey.title"), note: passkeyCount, iconHtml: icons.key(20), href: `${root}/passkeys` }) : "",
+    sessions ? rowHtml({ title: text.t("sessions.title"), note: sessionCount, iconHtml: icons.monitor(20), href: `${root}/sessions` }) : "",
+  ].join("");
+  return pageHtml(
+    { title: me.username, note: me.role || undefined, figureHtml: avatar(me.avatar ?? "", { big: true }) },
+    boxHtml(text.t("shell.profile"), rows),
+  );
 }
 
 /**
@@ -3707,28 +3743,13 @@ export function sessionsList(sessions: SessionRow[], text: Text): string {
     ${others}`;
 }
 
-/**
- * Where this account is signed in, on the profile: how many, and the way to the list. The list itself
- * is a dialog, so a long one does not stretch the page.
- */
+/** Where this account is signed in: the list, on its own page. */
 export function sessionsCard(sessions: SessionRow[], text: Text): string {
-  const count = String(sessions.length);
-  return `${settingsCard(
-    text.t("sessions.title"),
-    `<div class="sessions-summary">
-      <p data-sessions-count>${escapeHTML(text.t("sessions.count", { count }))}</p>
-      <button class="button" type="button" data-open-modal="sessions-modal">${escapeHTML(text.t("sessions.manage"))}</button>
-    </div>`,
-    { lead: text.t("sessions.lead") },
-  )}
-  <dialog class="modal ov-modal sessions-modal" id="sessions-modal" aria-labelledby="sessions-modal-title">
-    <header class="ov-modal-head">
-      <h2 id="sessions-modal-title">${escapeHTML(text.t("sessions.title"))}</h2>
-      <span class="ov-chip" data-sessions-chip>${escapeHTML(count)}</span>
-      <button type="button" class="icon-button" data-close aria-label="${escapeAttr(text.t("action.close"))}">${icons.close()}</button>
-    </header>
-    <div class="ov-modal-body" data-sessions-body>${sessionsList(sessions, text)}</div>
-  </dialog>`;
+  return `<section class="bento-card settings-card">
+    <div class="card-top"><h3>${escapeHTML(text.t("sessions.title"))}</h3></div>
+    <p class="card-sub">${escapeHTML(text.t("sessions.lead"))}</p>
+    <div data-sessions-body>${sessionsList(sessions, text)}</div>
+  </section>`;
 }
 
 /**

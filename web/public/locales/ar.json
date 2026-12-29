@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "محاولات كثيرة جدًا. الوقت المتبقي: {time}.",
   "setup.stepReview": "الملخّص",
   "setup.reviewTitle": "راجِع قبل الإنشاء",
-  "setup.goToPanel": "الذهاب إلى اللوحة"
+  "setup.goToPanel": "الذهاب إلى اللوحة",
+  "twoStep.off": "متوقف",
+  "passkey.count": "مفاتيح المرور المسجّلة: {count}"
 }

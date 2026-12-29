@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "Zu viele Versuche. Verbleibende Zeit: {time}.",
   "setup.stepReview": "Übersicht",
   "setup.reviewTitle": "Vor dem Anlegen prüfen",
-  "setup.goToPanel": "Zum Panel"
+  "setup.goToPanel": "Zum Panel",
+  "twoStep.off": "Aus",
+  "passkey.count": "Registrierte Passkeys: {count}"
 }

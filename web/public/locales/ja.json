@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "試行回数が多すぎます。残り時間: {time}。",
   "setup.stepReview": "確認",
   "setup.reviewTitle": "作成する前に確認",
-  "setup.goToPanel": "パネルへ移動"
+  "setup.goToPanel": "パネルへ移動",
+  "twoStep.off": "オフ",
+  "passkey.count": "登録済みパスキー: {count}"
 }

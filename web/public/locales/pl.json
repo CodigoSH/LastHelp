@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "Zbyt wiele prób. Pozostały czas: {time}.",
   "setup.stepReview": "Podsumowanie",
   "setup.reviewTitle": "Sprawdź przed utworzeniem",
-  "setup.goToPanel": "Przejdź do panelu"
+  "setup.goToPanel": "Przejdź do panelu",
+  "twoStep.off": "Wyłączone",
+  "passkey.count": "Zarejestrowane klucze dostępu: {count}"
 }

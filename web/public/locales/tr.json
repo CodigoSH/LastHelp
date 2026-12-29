@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "Çok fazla deneme. Kalan süre: {time}.",
   "setup.stepReview": "Özet",
   "setup.reviewTitle": "Oluşturmadan önce kontrol edin",
-  "setup.goToPanel": "Panele git"
+  "setup.goToPanel": "Panele git",
+  "twoStep.off": "Kapalı",
+  "passkey.count": "Kayıtlı geçiş anahtarları: {count}"
 }

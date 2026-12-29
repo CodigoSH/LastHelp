@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "Слишком много попыток. Осталось: {time}.",
   "setup.stepReview": "Сводка",
   "setup.reviewTitle": "Проверьте перед созданием",
-  "setup.goToPanel": "Перейти в панель"
+  "setup.goToPanel": "Перейти в панель",
+  "twoStep.off": "Выключена",
+  "passkey.count": "Зарегистрированные ключи доступа: {count}"
 }

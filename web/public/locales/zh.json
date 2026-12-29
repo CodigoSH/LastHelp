@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "尝试次数过多。剩余时间：{time}。",
   "setup.stepReview": "摘要",
   "setup.reviewTitle": "创建前请确认",
-  "setup.goToPanel": "前往面板"
+  "setup.goToPanel": "前往面板",
+  "twoStep.off": "已关闭",
+  "passkey.count": "已注册的通行密钥：{count}"
 }

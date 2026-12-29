@@ -7748,13 +7748,8 @@ a.ov-row:hover { background: var(--surface-dim); }
 
 .ov-modal-body > * { flex-shrink: 0; }
 
-/* Active sessions: on the profile, how many and the way in; in the dialog, one line per sign-in in
-   columns under their heads, which scroll when there are many. The device is the column that gives
-   way, so the button and the tag at the end keep their words whole in any language. */
-.sessions-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.sessions-summary p { margin: 0; color: var(--text-dim); }
-.sessions-summary .button { flex: none; }
-
+/* Active sessions: one line per sign-in in columns under their heads. The device is the column that
+   gives way, so the button and the tag at the end keep their words whole in any language. */
 /* The second step's card is drawn again in place, step by step; the box that holds it has none of its
    own, so the card sits in the settings grid like the others. */
 .two-step-host { display: contents; }
@@ -7801,7 +7796,6 @@ a.ov-row:hover { background: var(--surface-dim); }
 }
 /* The way in and, beside it, a passkey: a square key as tall as the button, outlined rather than
    filled, so it reads as the second way and not a rival to the first. */
-.sessions-modal .ov-modal-body { gap: 0; }
 /* One grid for the head and every line, each line a subgrid of it, so a column is as wide as its widest
    cell from the head to the last line and the heads stand over what they name. */
 .sessions-list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 18px; row-gap: 6px; }
@@ -7821,8 +7815,8 @@ a.ov-row:hover { background: var(--surface-dim); }
 .sessions-row__act { display: flex; justify-content: flex-end; }
 .sessions-row__act .button,
 .sessions-row__act .mono-tag { min-inline-size: 128px; text-align: center; white-space: nowrap; box-sizing: border-box; }
-.sessions-modal .ov-modal-foot { margin-block-start: 16px; }
-.sessions-modal .form-error { margin: 10px 0 0; }
+[data-sessions-body] .ov-modal-foot { margin-block-start: 16px; }
+[data-sessions-body] .form-error { margin: 10px 0 0; }
 
 @media (max-width: 40rem) {
   .sessions-head { display: none; }
@@ -7834,7 +7828,7 @@ a.ov-row:hover { background: var(--surface-dim); }
   .sessions-row__act { grid-column: 2; grid-row: 2 / span 2; }
   .sessions-row__act .button,
   .sessions-row__act .mono-tag { min-inline-size: 0; }
-  .sessions-modal .ov-modal-foot .button { inline-size: 100%; }
+  [data-sessions-body] .ov-modal-foot .button { inline-size: 100%; }
 }
 .ov-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
 .ov-sub { margin: 4px 0 -4px; font: 700 10px/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
@@ -10788,3 +10782,54 @@ button.rev-group.shut .icon { transform: rotate(0deg); }
 .signin .auth-code .signin-head { gap: 0.5rem; }
 .signin .auth-code .signin-head h1 { font-size: 1.25rem; }
 .signin .auth-code .signin-head .lead { font-size: 13px; line-height: 1.5; }
+
+/* ------------------------------------------------- the pages of the settings */
+
+.set-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 23px; inline-size: 100%; max-inline-size: 760px; margin-inline: auto; }
+
+.set-head { --tone: var(--text-dim); position: relative; display: flex; align-items: center; gap: 26px; box-sizing: border-box; min-block-size: 132px; padding-block: 16px; padding-inline: 40px 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--sheet); overflow: hidden; }
+.set-head[data-tone="ok"] { --tone: var(--success-color); }
+.set-head[data-tone="warn"] { --tone: var(--warning-color); }
+.set-head[data-tone="bad"] { --tone: var(--danger-color); }
+.set-head[data-tone="accent"] { --tone: var(--accent); }
+.set-head .um-tiles { inset-inline-start: 0; left: auto; transform: scaleX(var(--rtl-flip)); }
+.set-head__fig { position: relative; z-index: 1; flex: none; display: grid; place-items: center; inline-size: 76px; block-size: 76px; color: var(--accent); }
+.set-head__frame { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; fill: rgba(var(--accent-rgb), 0.08); stroke: var(--accent); stroke-width: 2; }
+.set-head__icon { position: relative; display: grid; margin-block-end: 10px; }
+.set-head__text { position: relative; z-index: 1; flex: 1; min-inline-size: 0; }
+.admin-main .set-head h1 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.026em; overflow-wrap: anywhere; }
+.set-head p { display: flex; align-items: baseline; gap: 10px; margin: 7px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+.set-head p::before { content: ""; flex: none; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 20%, transparent); }
+.set-head[data-tone="idle"] p::before { display: none; }
+.set-head__act { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 8px; }
+
+.set-back { position: absolute; z-index: 2; inset-block-end: 7px; inset-inline-start: 4px; display: grid; place-items: center; inline-size: 25px; block-size: 25px; border-radius: var(--radius); background: rgba(var(--accent-rgb), 0.16); color: var(--accent-text); animation: set-back 2.4s ease-in-out 3; transition: background-color 0.2s; }
+.set-back svg { inline-size: 17px; block-size: 17px; transform: scaleX(var(--rtl-flip)); }
+.set-back::after { content: ""; position: absolute; inset-block: -10px; inset-inline: -6px -14px; }
+.set-back:hover { background: rgba(var(--accent-rgb), 0.42); animation: none; }
+.set-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; animation: none; }
+@keyframes set-back { 50% { background: rgba(var(--accent-rgb), 0.42); } }
+@media (prefers-reduced-motion: reduce) { .set-back { animation: none; } }
+/* A phone goes back with its own gesture or button. */
+@media (pointer: coarse) and (max-width: 720px) { .set-back { display: none; } }
+
+.admin-main .set-box { display: grid; padding: 0; gap: 0; overflow: hidden; }
+.admin-main .set-box h2 { margin: 0; padding: 14px 18px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+.set-row { display: flex; align-items: center; gap: 14px; min-block-size: 60px; padding: 9px 18px; color: var(--text-dim); font-size: 12.5px; line-height: 1.45; text-decoration: none; transition: background-color 0.15s; }
+.set-row + .set-row { border-block-start: 1px solid var(--border); }
+.set-row:hover { background: color-mix(in srgb, var(--text-main) 4%, transparent); text-decoration: none; }
+.set-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.set-row__lead { flex: none; display: grid; place-items: center; inline-size: 20px; color: var(--accent); }
+.set-row__text { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.set-row__text b { display: block; font-size: 13.5px; font-weight: 600; color: var(--text-main); }
+.set-row__text > span { display: block; }
+.set-row__text .is-ok { color: var(--success-text); }
+.set-row__text .is-warn { color: var(--warning-text); }
+.set-row__go { flex: none; opacity: 0.7; transform: scaleX(var(--rtl-flip)); }
+
+@media (max-width: 560px) {
+  .set-head { gap: 16px; padding-inline: 18px; flex-wrap: wrap; }
+  .set-head__fig { inline-size: 60px; block-size: 60px; }
+}
+.set-head__fig > * { max-inline-size: 100%; }
+.set-head__fig > .avatar { inline-size: 100%; block-size: 100%; }

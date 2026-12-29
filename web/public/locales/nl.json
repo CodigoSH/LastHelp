@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "Te veel pogingen. Resterende tijd: {time}.",
   "setup.stepReview": "Overzicht",
   "setup.reviewTitle": "Controleer voordat je aanmaakt",
-  "setup.goToPanel": "Naar het paneel"
+  "setup.goToPanel": "Naar het paneel",
+  "twoStep.off": "Uit",
+  "passkey.count": "Geregistreerde passkeys: {count}"
 }

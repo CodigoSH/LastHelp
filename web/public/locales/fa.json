@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "تلاش‌ها بیش از حد است. زمان باقی‌مانده: {time}.",
   "setup.stepReview": "خلاصه",
   "setup.reviewTitle": "پیش از ساختن بررسی کنید",
-  "setup.goToPanel": "رفتن به پنل"
+  "setup.goToPanel": "رفتن به پنل",
+  "twoStep.off": "خاموش",
+  "passkey.count": "کلیدهای عبور ثبت‌شده: {count}"
 }

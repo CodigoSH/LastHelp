@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "Troppi tentativi. Tempo rimanente: {time}.",
   "setup.stepReview": "Riepilogo",
   "setup.reviewTitle": "Controlla prima di creare",
-  "setup.goToPanel": "Vai al pannello"
+  "setup.goToPanel": "Vai al pannello",
+  "twoStep.off": "Disattivata",
+  "passkey.count": "Passkey registrate: {count}"
 }

@@ -1291,5 +1291,7 @@
   "error.too_many_wait": "Πάρα πολλές προσπάθειες. Χρόνος που απομένει: {time}.",
   "setup.stepReview": "Σύνοψη",
   "setup.reviewTitle": "Έλεγξε πριν τη δημιουργία",
-  "setup.goToPanel": "Μετάβαση στον πίνακα"
+  "setup.goToPanel": "Μετάβαση στον πίνακα",
+  "twoStep.off": "Ανενεργό",
+  "passkey.count": "Καταχωρημένα passkey: {count}"
 }

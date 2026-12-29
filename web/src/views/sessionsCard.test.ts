@@ -21,14 +21,11 @@ const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefo
 const row = (over: Partial<SessionRow>): SessionRow => ({ id: "0123456789abcdef", current: false, last_seen: 100, user_agent: firefox, ip: "192.0.2.7", ...over });
 
 describe("the sessions card and its dialog", () => {
-  test("the card says how many and opens the dialog; the list is in the dialog, not on the page", () => {
+  test("is the list itself, under its own head", () => {
     const html = sessionsCard([row({ current: true }), row({ id: "aaaaaaaaaaaaaaaa" })], text);
-    const card = html.slice(0, html.indexOf("<dialog"));
-    expect(card).toContain('[sessions.count {"count":"2"}]'.replace(/"/g, "&quot;"));
-    expect(card).toContain('data-open-modal="sessions-modal"');
-    expect(card).not.toContain("data-session=");
-    expect(html).toContain('<dialog class="modal ov-modal sessions-modal" id="sessions-modal"');
-    expect(html).toContain("data-sessions-chip>2<");
+    expect(html).toContain("data-sessions-body");
+    expect(html).toContain("sessions-list");
+    expect(html).not.toContain("<dialog");
   });
 
   test("this browser comes first, marked and without a button; the others as the server gave them", () => {
@@ -71,7 +68,7 @@ describe("the sessions card and its dialog", () => {
   });
 
   test("the card is on the profile only when the list could be read", () => {
-    expect(profileScreen({ username: "ana", role: "" }, text, null)).not.toContain("[sessions.title]");
+    expect(profileScreen({ username: "ana", role: "" }, text, null)).not.toContain("/panel/account/sessions");
     expect(profileScreen({ username: "ana", role: "" }, text, [row({ current: true })])).toContain("[sessions.title]");
   });
 });

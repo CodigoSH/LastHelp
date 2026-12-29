@@ -1245,7 +1245,7 @@ async function main() {
       canal: !!document.querySelector("form.channel"),
     };
   `);
-  await goTo("/panel/account", ".profile-password");
+  await goTo("/panel/account/password", ".profile-password");
   const perfilSinPush = await evaluate(`return !document.querySelector("[data-push-toggle], [data-push-state], [data-push-test]");`);
   check(
     "Notifications is one entry under the account, beside the profile, with the devices and the server's channel; the profile holds no push",
@@ -1317,7 +1317,7 @@ async function main() {
   // that kept being forgotten: a change made in one place and nowhere else is
   // work handed back to whoever has to find the other three.
   const imagePickers: Array<[string, string]> = [
-    ["profile", "/panel/account"],
+    ["profile", "/panel/account/name"],
     ["personalisation", "/panel/personalization"],
   ];
   for (const [name, path] of imagePickers) {
