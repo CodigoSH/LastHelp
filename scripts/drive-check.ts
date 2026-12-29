@@ -1576,7 +1576,7 @@ async function main() {
       body: JSON.stringify({ slug: "withforge", name: "With a forge", forge: "forgejo",
                              base_url: "https://git.example.com", forge_owner: "CodigoSH" }),
     });
-    history.pushState({}, "", "/panel/withforge");
+    history.pushState({}, "", "/panel/withforge/connection");
     dispatchEvent(new PopStateEvent("popstate"));
     await new Promise(r => setTimeout(r, 900));
 
@@ -1617,7 +1617,7 @@ async function main() {
   const revisit = await evaluate(`
     history.pushState({}, "", "/panel"); dispatchEvent(new PopStateEvent("popstate"));
     await new Promise(r => setTimeout(r, 600));
-    history.pushState({}, "", "/panel/withforge"); dispatchEvent(new PopStateEvent("popstate"));
+    history.pushState({}, "", "/panel/withforge/connection"); dispatchEvent(new PopStateEvent("popstate"));
     await new Promise(r => setTimeout(r, 900));
     const path = document.querySelector("[data-webhook]");
     return path && !path.hidden ? (path.textContent ?? "").trim() : "";
@@ -3620,10 +3620,10 @@ async function main() {
   //      Checked before the administrator's view, because the page is drawn
   //      from what the server says each reader may do — and a page that shows
   //      the owner's cards to everybody looks exactly right to the owner.
-  await goTo("/panel/codigosh/repos/lastboard", ".admin-main .settings");
+  await goTo("/panel/codigosh/repos/lastboard", ".admin-main .set-box");
   const suyo = await evaluate(`
     return {
-      tarjetas: document.querySelectorAll(".admin-main .settings-card").length,
+      tarjetas: document.querySelectorAll(".admin-main .settings-card, .admin-main .set-box").length,
       revision: document.querySelector("[data-repo-review]")?.getAttribute("href") ?? "",
       reportes: document.querySelector("[data-repo-reports]")?.getAttribute("href") ?? "",
       exportar: document.querySelector("[data-export]")?.getAttribute("href") ?? "",
@@ -3642,10 +3642,10 @@ async function main() {
 
   // 12d'. The organisation's page, as the same collaborator: where they work
   //       and the way into it, and none of the owner's sections.
-  await goTo("/panel/codigosh", ".admin-main .settings");
+  await goTo("/panel/codigosh", ".admin-main .repositories");
   const suOrg = await evaluate(`
     return {
-      tarjetas: document.querySelectorAll(".admin-main .settings-card").length,
+      tarjetas: document.querySelectorAll(".admin-main .settings-card, .admin-main .set-box").length,
       filas: [...document.querySelectorAll(".repositories > li")].map(li => li.dataset.repo),
       formularios: document.querySelectorAll(".admin-main form").length,
       equipo: !!document.querySelector(".settings-list.team"),
@@ -3653,7 +3653,7 @@ async function main() {
   `);
   check(
     "a collaborator's organisation page is the boards they work on, and nothing of the owner's",
-    suOrg.tarjetas === 2 && JSON.stringify(suOrg.filas) === '["lastboard"]' &&
+    suOrg.tarjetas === 1 && JSON.stringify(suOrg.filas) === '["lastboard"]' &&
       suOrg.formularios === 0 && suOrg.equipo === false,
     JSON.stringify(suOrg),
   );
@@ -3715,24 +3715,28 @@ async function main() {
   // waiting in each board said where the board is listed — the same number
   // the board's own page gives, or nothing when nothing waits.
   const secciones = await evaluate(`
-    const tarjeta = (sel) => [...document.querySelectorAll(".admin-main .settings-card")]
-      .findIndex(c => c.querySelector(sel));
     const panel = await fetch("/api/orgs/codigosh/repos/lastboard/panel").then(r => r.json());
     const tag = document.querySelector('[data-repo="lastboard"] [data-pending]');
     return {
-      orden: [".repositories", ".settings-list.team", "form.org-settings", "[data-delete-org]"].map(tarjeta),
+      filas: [...document.querySelectorAll(".admin-main a.set-row")].map(a => a.getAttribute("href")),
       pendientes: tag ? Number(tag.dataset.pending) : 0,
       servidor: panel.pending,
+    };
+  `);
+  await goTo("/panel/codigosh/team", ".settings-list.team");
+  const quienes = await evaluate(`
+    return {
       alex: document.querySelector('.team [data-member="alex"] [data-role]')?.dataset.role ?? "",
       quitarseASiMismo: !!document.querySelector('[data-edit-member="alex"], [data-remove-member="alex"]'),
       ana: document.querySelector('.team [data-member="ana"] [data-role]')?.dataset.role ?? "",
     };
   `);
   check(
-    "an organisation's page is in sections, says what waits in each board, and shows its team",
-    JSON.stringify(secciones.orden) === "[1,2,3,4]" && secciones.pendientes === secciones.servidor &&
-      secciones.alex === "owner" && secciones.quitarseASiMismo === false && secciones.ana === "collaborator",
-    JSON.stringify(secciones),
+    "an organisation's page says what waits in each board and leads to its team and settings",
+    JSON.stringify(secciones.filas) === '["/panel/codigosh/team","/panel/codigosh/settings"]' &&
+      secciones.pendientes === secciones.servidor &&
+      quienes.alex === "owner" && quienes.quitarseASiMismo === false && quienes.ana === "collaborator",
+    JSON.stringify({ secciones, quienes }),
   );
 
   // The whole team is managed from here: every member but yourself has a
@@ -3780,6 +3784,7 @@ async function main() {
       equipoOrg.vuelta === "collaborator",
     JSON.stringify(equipoOrg),
   );
+  await goTo("/panel/codigosh", ".repositories");
   // What a repository takes, as the marks of its kinds and not as words; each
   // named, because the picture is all a screen reader would otherwise get.
   const marcas = await evaluate(`
@@ -3798,18 +3803,24 @@ async function main() {
   );
   await evaluate(`[...document.querySelectorAll(".repositories .project")]
     .find(a => a.textContent.includes("Lastboard"))?.click()`);
-  await waitFor(".admin-main form.repo-settings");
+  await waitFor('.admin-main a.set-row[data-repo-reports]');
   const pagina = await evaluate(`
-    const rol = (u) => document.querySelector('[data-member="' + u + '"] [data-role]')?.dataset.role ?? "";
-    // Each card by what it holds, not by its title: the language this pass
-    // runs in at this point is not English.
-    const tarjeta = (sel) => [...document.querySelectorAll(".admin-main .settings-card")]
-      .findIndex(c => c.querySelector(sel));
     return {
       donde: location.pathname,
-      tarjetas: document.querySelectorAll(".admin-main .settings-card").length,
-      orden: ["[data-repo-review]", "form.repo-settings", "[data-add-question]", ".settings-list.team", "form.channel", "[data-delete-repo]"]
-        .map(tarjeta),
+      filas: [...document.querySelectorAll(".admin-main a.set-row")]
+        .map(a => a.getAttribute("href")).filter(h => h.startsWith("/panel/")).map(h => h.split("/").pop()),
+    };
+  `);
+  check(
+    "a repository's row opens its page, which leads to its settings, its questions, its team and its channel",
+    pagina.donde === "/panel/codigosh/repos/lastboard" &&
+      JSON.stringify(pagina.filas) === '["settings","questions","team","channel"]',
+    JSON.stringify(pagina),
+  );
+  await goTo("/panel/codigosh/repos/lastboard/team", ".settings-list.team");
+  const suEquipo = await evaluate(`
+    const rol = (u) => document.querySelector('[data-member="' + u + '"] [data-role]')?.dataset.role ?? "";
+    return {
       alex: rol("alex"),
       ana: rol("ana"),
       quitarAna: !!document.querySelector('[data-revoke="ana"]'),
@@ -3817,12 +3828,9 @@ async function main() {
     };
   `);
   check(
-    "a repository's row opens its page, with its settings, its questions, its team, its channel and its danger zone",
-    pagina.donde === "/panel/codigosh/repos/lastboard" &&
-      pagina.tarjetas === 6 && JSON.stringify(pagina.orden) === "[0,1,2,3,4,5]" &&
-      pagina.alex === "owner" && pagina.ana === "collaborator" &&
-      pagina.quitarAna === true && pagina.quitarAlex === false,
-    JSON.stringify(pagina),
+    "a repository's team is its owners, changed elsewhere, and its collaborators, taken off here",
+    suEquipo.alex === "owner" && suEquipo.ana === "collaborator" && suEquipo.quitarAna === true && suEquipo.quitarAlex === false,
+    JSON.stringify(suEquipo),
   );
 
   // Taking a collaborator off and putting them back, from the page.
@@ -3846,6 +3854,7 @@ async function main() {
   );
 
   // The channel: chosen here, said back as chosen, and never read back.
+  await goTo("/panel/codigosh/repos/lastboard/channel", "form.channel");
   const canal = await evaluate(`
     const f = document.querySelector("form.channel");
     const kind = f.querySelector("#chan-kind");
@@ -3876,6 +3885,7 @@ async function main() {
   );
 
   // What it accepts, saved from the page and read back from the server.
+  await goTo("/panel/codigosh/repos/lastboard/settings", "form.repo-settings");
   const acepta = await evaluate(`
     const f = document.querySelector("form.repo-settings");
     f.querySelector("[name=accepts_ideas]").checked = false;

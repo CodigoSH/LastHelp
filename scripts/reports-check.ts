@@ -600,18 +600,18 @@ async function main() {
 
   // An owner deletes the organisation's repositories, and does not end the
   // organisation: the bin on every repository row, none for the whole.
-  await goTo("/panel/acme", "form.org-settings");
+  await goTo("/panel/acme/settings", "form.org-settings");
+  const orgBin = await evaluate(`return !!document.querySelector("[data-delete-org]")`);
+  await goTo("/panel/acme", ".repositories");
   const owns = await evaluate(`return {
     repoBins: document.querySelectorAll("[data-delete-repo]").length,
     repos: document.querySelectorAll('a[href^="/panel/acme/repos/"]').length,
-    orgBin: !!document.querySelector("[data-delete-org]"),
   }`);
-  await goTo("/panel/acme/repos/atlas", "form.repo-settings");
   const ownsRepo = await evaluate(`return !!document.querySelector("[data-delete-repo], .settings-danger")`);
   check(
     "an owner may delete the organisation's repositories, and may not end the organisation",
-    owns.repoBins === 2 && owns.orgBin === false && ownsRepo === true,
-    JSON.stringify({ owns, ownsRepo }),
+    owns.repoBins === 2 && orgBin === false && ownsRepo === true,
+    JSON.stringify({ owns, orgBin, ownsRepo }),
   );
 
   // 8b. A repository's icon, chosen in its settings: a real picture handed to
@@ -619,7 +619,7 @@ async function main() {
   //     and then on the organisation's public page and the front page — and
   //     taken off again, back to the initials.
   await signIn("alex");
-  await goTo("/panel/acme/repos/atlas", "form.repo-settings");
+  await goTo("/panel/acme/repos/atlas/settings", "form.repo-settings");
   const chosen = await evaluate(`
     const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
     const canvas = document.createElement("canvas");
@@ -652,7 +652,7 @@ async function main() {
   const onFront = await evaluate(`return [...document.querySelectorAll(".lp-covers a")].find(c => c.textContent.includes("Atlas"))?.querySelector(".lp-mark img") ? true : false`);
   check("and it is on the organisation's public page and on the front page", onOrg === true && onFront === true, JSON.stringify({ onOrg, onFront }));
 
-  await goTo("/panel/acme/repos/atlas", "form.repo-settings");
+  await goTo("/panel/acme/repos/atlas/settings", "form.repo-settings");
   await evaluate(`
     document.querySelector("[data-clear-icon]").click();
     document.querySelector("form.repo-settings").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
@@ -667,7 +667,7 @@ async function main() {
 
   // 8c. The same for an organisation, from its settings: beside its name on
   //     its public page and in the panel's list — and taken off again.
-  await goTo("/panel/acme", "form.org-settings");
+  await goTo("/panel/acme/settings", "form.org-settings");
   const orgChosen = await evaluate(`
     const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
     const canvas = document.createElement("canvas");
@@ -707,7 +707,7 @@ async function main() {
     orgHead.img === true && orgHead.w > 40 && orgRow === true,
     JSON.stringify({ orgHead, orgRow }),
   );
-  await goTo("/panel/acme", "form.org-settings");
+  await goTo("/panel/acme/settings", "form.org-settings");
   await evaluate(`
     const form = document.querySelector("form.org-settings");
     form.querySelector("[data-clear-icon]").click();

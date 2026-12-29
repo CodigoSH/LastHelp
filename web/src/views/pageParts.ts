@@ -58,9 +58,11 @@ export interface Row {
   iconHtml: string;
   /** The page this row leads to. */
   href: string;
+  /** More attributes, already written as markup. */
+  attrs?: string;
 }
 
-export const rowHtml = (r: Row): string => `<a class="set-row" href="${escapeAttr(r.href)}">
+export const rowHtml = (r: Row): string => `<a class="set-row" href="${escapeAttr(r.href)}"${r.attrs ? ` ${r.attrs}` : ""}>
     <span class="set-row__lead" aria-hidden="true">${r.iconHtml}</span>
     <span class="set-row__text"><b>${escapeHTML(r.title)}</b>${
       r.note ? `<span${r.noteTone ? ` class="is-${r.noteTone}"` : ""}>${escapeHTML(r.note)}</span>` : ""

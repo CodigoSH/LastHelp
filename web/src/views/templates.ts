@@ -4384,23 +4384,17 @@ export function organizationScreen(
    *  Passed in rather than read from `location`: these templates are pure. */
   origin: string,
   text: Text,
+  page = "",
 ): string {
   const org = data.organization;
   const hasForge = !!org.forge && org.forge !== "none";
 
-  const summary = pageHead({
-    name: org.name,
-    icon: org.icon,
-    tags: `<span class="mono-tag">/${escapeHTML(org.slug)}</span>
-      ${hasForge ? `<span class="mono-tag accent">${escapeHTML(org.forge)}</span>` : ""}${org.private ? privateMark(text) : ""}`,
-    action: `<a class="button ghost" href="/${escapeAttr(org.slug)}">${escapeHTML(text.t("shell.publicBoard"))}</a>`,
-  });
-  const crumb = panelCrumb([["/panel/organizations", text.t("shell.organizations")]], org.name);
+  const root = `/panel/${org.slug}`;
+  const back = { href: root, label: text.t("nav.back") };
+  const figureHtml = markOf(org.name, org.icon, "card-mark ph-mark");
 
   const waiting = data.repositories.reduce((sum, r) => sum + r.pending, 0);
-  const summed = `<span class="card-sum">${escapeHTML(
-    `${text.t("org.repoCount", { count: text.number(data.repositories.length) })} · ${text.t("panel.queue")}: ${text.number(waiting)}`,
-  )}</span>`;
+  const counted = `${text.t("org.repoCount", { count: text.number(data.repositories.length) })} · ${text.t("panel.queue")}: ${text.number(waiting)}`;
   const repositories = settingsCard(
     text.t("portal.boards"),
     data.repositories.length === 0
@@ -4416,22 +4410,26 @@ export function organizationScreen(
               : ""),
         )}</ul>`,
     {
-      action:
-        (data.repositories.length > 0 ? summed : "") +
-        (data.can_manage ? actionButton("add", text.t("panel.newRepository"), 'data-add-repo data-open-modal="repo-modal"', "primary") : ""),
+      action: data.can_manage ? actionButton("add", text.t("panel.newRepository"), 'data-add-repo data-open-modal="repo-modal"', "primary") : "",
     },
   );
 
-  if (!data.can_manage) {
-    return `${crumb}
-      <div class="settings org-page">${summary}${repositories}</div>`;
+  const connected = data.connection?.token === true;
+  const connection = hasForge ? text.t(connected ? "org.connected" : "org.notConnected") : "";
+
+  if (data.can_manage && page === "team" && team) {
+    return pageHtml({ title: text.t("repo.team"), note: org.name, iconHtml: icons.people(30), back }, organizationTeam(data, team, self, text));
   }
-
-  const forge = hasForge ? organizationForge(data, origin, text) : "";
-
-  const settings = settingsCard(
-    text.t("repo.settings"),
-    `<form class="org-settings">
+  if (data.can_manage && page === "connection" && hasForge) {
+    return pageHtml(
+      { title: text.t("panel.connection"), note: connection, tone: connected ? "ok" : "warn", iconHtml: icons.disk(30), back },
+      organizationForge(data, origin, text),
+    );
+  }
+  if (data.can_manage && page === "settings") {
+    const settings = settingsCard(
+      text.t("repo.settings"),
+      `<form class="org-settings">
       ${iconField(text, org.name, org.icon ?? "", "os-icon")}
       ${field({ id: "os-name", name: "name", label: text.t("panel.name"), hint: text.t("panel.nameHelp"), required: true, value: org.name }, text)}
       ${visibilityField(text, org.private ?? false)}
@@ -4439,30 +4437,52 @@ export function organizationScreen(
       <div class="settings-actions">
         <button class="button primary" type="submit">${escapeHTML(text.t("action.save"))}</button></div>
     </form>`,
-  );
-
-  const danger = data.can_delete
-    ? settingsCard(
-        text.t("repo.danger"),
-        `<div class="settings-row">
+    );
+    const danger = data.can_delete
+      ? settingsCard(
+          text.t("repo.danger"),
+          `<div class="settings-row">
           <div class="settings-info">
             <h4>${escapeHTML(text.t("org.delete"))}</h4>
             <p class="settings-danger">${escapeHTML(text.t("org.deleteHelp"))}</p>
           </div>
           ${actionButton("remove", text.t("action.delete"), `data-delete-org="${escapeAttr(org.slug)}" data-name="${escapeAttr(org.name)}"`, "danger")}
         </div>`,
+        )
+      : "";
+    return pageHtml({ title: text.t("repo.settings"), note: org.name, iconHtml: icons.edit(30), back }, settings + danger);
+  }
+
+  const rows = data.can_manage
+    ? boxHtml(
+        org.name,
+        (team
+          ? rowHtml({ title: text.t("repo.team"), note: text.number(team.members.length), iconHtml: icons.people(20), href: `${root}/team` })
+          : "") +
+          (hasForge
+            ? rowHtml({
+                title: text.t("panel.connection"),
+                note: connection,
+                noteTone: connected ? "ok" : "warn",
+                iconHtml: icons.disk(20),
+                href: `${root}/connection`,
+              })
+            : "") +
+          rowHtml({ title: text.t("repo.settings"), note: `/${org.slug}`, iconHtml: icons.edit(20), href: `${root}/settings` }),
       )
     : "";
 
-  return `${crumb}
-    <div class="settings org-page${team ? " has-team" : ""}">
-      ${summary}
-      ${repositories}
-      ${team ? `<div class="org-side">${organizationTeam(data, team, self, text)}</div>` : ""}
-      ${forge}
-      ${settings}
-      ${danger}
-    </div>`;
+  return pageHtml(
+    {
+      title: org.name,
+      note: counted,
+      tone: waiting > 0 ? "warn" : "idle",
+      figureHtml,
+      back: { href: "/panel/organizations", label: text.t("shell.organizations") },
+      actHtml: `<a class="button ghost" href="/${escapeAttr(org.slug)}">${escapeHTML(text.t("shell.publicBoard"))}</a>`,
+    },
+    repositories + rows,
+  );
 }
 
 /**
@@ -4683,6 +4703,7 @@ export function repositoryScreen(
   /** The team of the organisation, or null when the reader may not see it. */
   team: { members: TeamMember[]; accounts: { username: string }[] } | null,
   text: Text,
+  page = "",
 ): string {
   const org = repo.organization;
   const board = `${org.slug}/${repo.slug}`;
@@ -4693,40 +4714,14 @@ export function repositoryScreen(
   // second place for the same work.
   const review = `/review?${new URLSearchParams({ mode: "all", moderation: "pending", board }).toString()}`;
   const reports = `/review?${new URLSearchParams({ mode: "all", board }).toString()}`;
-  const summary = pageHead({
-    name: repo.name,
-    icon: repo.icon,
-    tags: `<span class="mono-tag">/${escapeHTML(board)}</span>${acceptsMarks(repo, text)}`,
-    action: `<a class="button ghost" href="/${escapeAttr(board)}">${escapeHTML(text.t("shell.publicBoard"))}</a>`,
-    rows: `<div class="settings-row">
-      <div class="settings-info">
-        <h4>${escapeHTML(text.t("review.title"))}${infoTip(text.t("repo.reportsHelp"))}</h4>
-      </div>
-      <a class="button primary" href="${escapeAttr(reports)}" data-repo-reports>${escapeHTML(text.t("action.open"))}</a>
-    </div>
-    <div class="settings-row">
-      <div class="settings-info">
-        <h4>${escapeHTML(text.t("repo.pending", { count: text.number(repo.pending) }))}${infoTip(text.t("repo.pendingHelp"))}</h4>
-      </div>
-      <a class="button ghost" href="${escapeAttr(review)}" data-repo-review>${escapeHTML(text.t("action.open"))}</a>
-    </div>
-    <div class="settings-row">
-      <div class="settings-info">
-        <h4>${escapeHTML(text.t("panel.export", { repository: repo.name }))}${infoTip(text.t("repo.exportHelp"))}</h4>
-      </div>
-      <a class="button ghost with-icon" href="/api/orgs/${escapeAttr(org.slug)}/repos/${escapeAttr(repo.slug)}/export"
-         download data-export>${icons.download()}<span>${escapeHTML(text.t("repo.exportDownload"))}</span></a>
-    </div>`,
-  });
+  const root = `/panel/${org.slug}/repos/${repo.slug}`;
+  const back = { href: root, label: text.t("nav.back") };
+  const manage = repo.can_manage;
 
-  if (!repo.can_manage) {
-    return `${repositoryCrumb(org, repo.name, text)}
-      <div class="settings">${summary}</div>`;
-  }
-
-  const settings = settingsCard(
-    text.t("repo.settings"),
-    `<form class="repo-settings">
+  if (manage && page === "settings") {
+    const settings = settingsCard(
+      text.t("repo.settings"),
+      `<form class="repo-settings">
       ${projectForm(text, {
         options: fromProject(repo),
         mode: "settings",
@@ -4739,43 +4734,81 @@ export function repositoryScreen(
       <div class="settings-actions">
         <button class="button primary" type="submit">${escapeHTML(text.t("action.save"))}</button></div>
     </form>`,
-  );
-
-  const channel = settingsCard(
-    text.t("panel.channel"),
-    channelForm(text, {
-      kind: repo.channel,
-      url: repo.channel_url ?? "",
-      to: repo.channel_to ?? "",
-      hasToken: repo.channel_has_token ?? false,
-      repo: repo.slug,
-      server: repo.server_channel ?? { configured: false, kind: "" },
-    }),
-    { lead: text.t("panel.channelHelp") },
-  );
-
-  const danger = repo.can_delete
-    ? settingsCard(
-        text.t("repo.danger"),
-        `<div class="settings-row">
+    );
+    const danger = repo.can_delete
+      ? settingsCard(
+          text.t("repo.danger"),
+          `<div class="settings-row">
           <div class="settings-info">
             <h4>${escapeHTML(text.t("repo.delete"))}</h4>
             <p class="settings-danger">${escapeHTML(text.t("repo.deleteHelp"))}</p>
           </div>
           ${actionButton("remove", text.t("action.delete"), `data-delete-repo="${escapeAttr(repo.slug)}" data-name="${escapeAttr(repo.name)}"`, "danger")}
         </div>`,
+        )
+      : "";
+    return pageHtml({ title: text.t("repo.settings"), note: repo.name, iconHtml: icons.edit(30), back }, settings + danger);
+  }
+  if (manage && page === "questions") {
+    return pageHtml({ title: text.t("repo.questions"), note: repo.name, iconHtml: icons.comment(30), back }, questionsCard(repo.fields ?? [], text));
+  }
+  if (manage && page === "team" && team) {
+    return pageHtml({ title: text.t("repo.team"), note: repo.name, iconHtml: icons.people(30), back }, repositoryTeam(repo, team, text));
+  }
+  if (manage && page === "channel") {
+    const channel = settingsCard(
+      text.t("panel.channel"),
+      channelForm(text, {
+        kind: repo.channel,
+        url: repo.channel_url ?? "",
+        to: repo.channel_to ?? "",
+        hasToken: repo.channel_has_token ?? false,
+        repo: repo.slug,
+        server: repo.server_channel ?? { configured: false, kind: "" },
+      }),
+      { lead: text.t("panel.channelHelp") },
+    );
+    return pageHtml({ title: text.t("panel.channel"), note: repo.name, iconHtml: icons.bell(30), back }, channel);
+  }
+
+  const work = boxHtml(
+    text.t("review.title"),
+    rowHtml({ title: text.t("review.title"), note: text.t("repo.reportsHelp"), iconHtml: icons.queue(20), href: reports, attrs: "data-repo-reports" }) +
+      rowHtml({
+        title: text.t("repo.pending", { count: text.number(repo.pending) }),
+        note: text.t("repo.pendingHelp"),
+        iconHtml: icons.clock(20),
+        href: review,
+        attrs: "data-repo-review",
+      }) +
+      rowHtml({
+        title: text.t("panel.export", { repository: repo.name }),
+        note: text.t("repo.exportHelp"),
+        iconHtml: icons.download(20),
+        href: `/api/orgs/${org.slug}/repos/${repo.slug}/export`,
+        attrs: "download data-export",
+      }),
+  );
+  const rows = manage
+    ? boxHtml(
+        text.t("repo.settings"),
+        rowHtml({ title: text.t("repo.settings"), note: `/${board}`, iconHtml: icons.edit(20), href: `${root}/settings` }) +
+          rowHtml({ title: text.t("repo.questions"), note: text.number((repo.fields ?? []).length), iconHtml: icons.comment(20), href: `${root}/questions` }) +
+          (team ? rowHtml({ title: text.t("repo.team"), note: org.name, iconHtml: icons.people(20), href: `${root}/team` }) : "") +
+          rowHtml({ title: text.t("panel.channel"), note: repo.channel || text.t("panel.channelNone"), iconHtml: icons.bell(20), href: `${root}/channel` }),
       )
     : "";
 
-  return `${repositoryCrumb(org, repo.name, text)}
-    <div class="settings">
-      ${summary}
-      ${settings}
-      ${questionsCard(repo.fields ?? [], text)}
-      ${team ? repositoryTeam(repo, team, text) : ""}
-      ${channel}
-      ${danger}
-    </div>`;
+  return pageHtml(
+    {
+      title: repo.name,
+      note: `/${board}`,
+      figureHtml: markOf(repo.name, repo.icon, "card-mark ph-mark"),
+      back: { href: `/panel/${org.slug}`, label: org.name },
+      actHtml: `<a class="button ghost" href="/${escapeAttr(board)}">${escapeHTML(text.t("shell.publicBoard"))}</a>`,
+    },
+    `<p class="ph-tags">${acceptsMarks(repo, text)}</p>${work}${rows}`,
+  );
 }
 
 /** How many questions of its own a project may ask; the server holds the same. */
@@ -4849,37 +4882,6 @@ function questionModal(text: Text): string {
     },
     text,
   );
-}
-
-/** Where a panel page sits: each step a link, the page itself last and not a link. */
-function panelCrumb(steps: [href: string, label: string][], here: string): string {
-  const sep = `<span class="crumb-sep" aria-hidden="true">›</span>`;
-  return `<nav class="crumb panel-crumb" aria-label="breadcrumb">${steps
-    .map(([href, label]) => `<a href="${escapeAttr(href)}">${escapeHTML(label)}</a>${sep}`)
-    .join("")}<span aria-current="page">${escapeHTML(here)}</span></nav>`;
-}
-
-/**
- * The head of an organisation's or a project's page: its icon, its name as the
- * page's title, what it is beside its address, and the way to its public page.
- * The card's rows, when it has any, follow under it.
- */
-function pageHead(spec: { name: string; icon?: string; tags: string; action: string; rows?: string }): string {
-  return `<section class="bento-card settings-card panel-head-card">
-    <div class="panel-head">
-      ${markOf(spec.name, spec.icon, "card-mark ph-mark")}
-      <div class="ph-text">
-        <h1 class="ph-name">${escapeHTML(spec.name)}</h1>
-        <p class="ph-tags">${spec.tags}</p>
-      </div>
-      ${spec.action}
-    </div>
-    ${spec.rows ?? ""}
-  </section>`;
-}
-
-function repositoryCrumb(org: { slug: string; name: string }, here: string, text: Text): string {
-  return panelCrumb([["/panel/organizations", text.t("shell.organizations")], [`/panel/${org.slug}`, org.name]], here);
 }
 
 /**

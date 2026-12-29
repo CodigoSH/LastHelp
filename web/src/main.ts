@@ -1985,10 +1985,16 @@ async function render(): Promise<void> {
     if (parts[0] === "panel" && parts[1] && parts.length === 2) {
       return await showPanelOrganization(parts[1]);
     }
+    if (parts[0] === "panel" && parts[1] && parts.length === 3 && ["team", "connection", "settings"].includes(parts[2] ?? "")) {
+      return await showPanelOrganization(parts[1], parts[2]);
+    }
     // Under "repos" rather than straight after the organisation: /panel/{org}/new
     // is the wizard, and a repository called "new" would otherwise never open.
     if (parts[0] === "panel" && parts[2] === "repos" && parts[1] && parts[3] && parts.length === 4) {
       return await showPanelRepository(parts[1], parts[3]);
+    }
+    if (parts[0] === "panel" && parts[2] === "repos" && parts[1] && parts[3] && parts.length === 5) {
+      return await showPanelRepository(parts[1], parts[3], parts[4]);
     }
     if (parts[0] === "i" && parts[1]) return await showItem(parts[1]);
     if (parts[0] === "list" && parts[1] && parts.length === 2) return await showList(parts[1]);
@@ -5220,7 +5226,7 @@ async function showPersonalization(): Promise<void> {
   });
 }
 
-async function showPanelOrganization(orgSlug: string): Promise<void> {
+async function showPanelOrganization(orgSlug: string, page = ""): Promise<void> {
   me = await api.get<Me>("/api/me").catch(() => null);
   if (!me) return go("/sign-in");
 
@@ -5237,7 +5243,7 @@ async function showPanelOrganization(orgSlug: string): Promise<void> {
   const forge = data.organization.forge ?? "none";
 
   await showInShell(
-    views.organizationScreen(data, team, me.username ?? "", location.origin, text) +
+    views.organizationScreen(data, team, me.username ?? "", location.origin, text, page) +
       // Only for whoever may add one: a dialog nobody can open is still a
       // form on the page, one the server would refuse.
       (!data.can_manage
@@ -5474,7 +5480,7 @@ function wireQuestions(base: string, fields: Question[]): void {
   );
 }
 
-async function showPanelRepository(orgSlug: string, repoSlug: string): Promise<void> {
+async function showPanelRepository(orgSlug: string, repoSlug: string, page = ""): Promise<void> {
   me = await api.get<Me>("/api/me").catch(() => null);
   if (!me) return go("/sign-in");
 
@@ -5491,7 +5497,7 @@ async function showPanelRepository(orgSlug: string, repoSlug: string): Promise<v
         .catch(() => null)
     : null;
 
-  await showInShell(views.repositoryScreen(repo, team, text), `/panel/${orgSlug}`);
+  await showInShell(views.repositoryScreen(repo, team, text, page), `/panel/${orgSlug}`);
 
   onSubmit("form.repo-settings", async (data) => {
     const form = root?.querySelector<HTMLFormElement>("form.repo-settings");
