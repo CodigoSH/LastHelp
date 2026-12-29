@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "Vous avez déjà 20 appareils. Retirez-en un d'abord.",
   "error.not_votable": "Les problèmes ne peuvent pas recevoir de votes.",
   "error.password_mismatch": "Les mots de passe ne correspondent pas.",
+  "error.password_required": "Saisissez votre mot de passe pour continuer.",
   "error.password_too_short": "Le mot de passe doit contenir au moins 10 caractères.",
   "error.password_wrong": "Mot de passe actuel incorrect.",
   "error.rejected": "Ce projet n'accepte pas ce type de signalement.",

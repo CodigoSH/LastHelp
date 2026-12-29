@@ -34,6 +34,54 @@ export function setAccountSource(source: () => number | undefined): void {
   account = source;
 }
 
+/** Asks for the password of whoever is signed in; null when they close the question. */
+type Asker = (wrong: boolean) => Promise<string | null>;
+
+let ask: Asker = () => Promise.resolve(null);
+
+export function setPasswordAsker(asker: Asker): void {
+  ask = asker;
+}
+
+/**
+ * Sends a request again with the password, as long as the server asks for one.
+ * Closing the question ends it with the error that asked.
+ */
+async function withPassword(
+  send: (headers: Record<string, string>) => Promise<Response>,
+  // A large body is asked about before it goes: a server that refuses it
+  // without reading it may reach the browser as a broken connection.
+  first = false,
+): Promise<Response> {
+  const cancelled = () => new Response(JSON.stringify({ error: "error.password_required" }), { status: 403 });
+  const headers = async (wrong: boolean) => {
+    const password = await ask(wrong);
+    return password === null ? null : { "X-Password": encodeURIComponent(password) };
+  };
+  let typed = false;
+  let extra: Record<string, string> = {};
+  if (first) {
+    const given = await headers(false);
+    if (!given) return cancelled();
+    extra = given;
+    typed = true;
+  }
+  let response = await send(extra);
+  while (response.status === 403) {
+    const key = await response
+      .clone()
+      .json()
+      .then((body: { error?: string }) => body.error)
+      .catch(() => undefined);
+    if (key !== "error.password_required" && !(typed && key === "error.password_wrong")) return response;
+    const given = await headers(typed);
+    if (!given) return cancelled();
+    typed = true;
+    response = await send(given);
+  }
+  return response;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
   const headers: Record<string, string> = { ...extra };
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -43,14 +91,16 @@ async function request<T>(method: string, path: string, body?: unknown, extra?: 
     if (id !== undefined) headers["X-Account"] = String(id);
   }
 
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    // Same-origin only. The portal never talks to anywhere else, which is the
-    // promise the security page makes.
-    credentials: "same-origin",
-  });
+  const res = await withPassword((password) =>
+    fetch(path, {
+      method,
+      headers: { ...headers, ...password },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      // Same-origin only. The portal never talks to anywhere else, which is the
+      // promise the security page makes.
+      credentials: "same-origin",
+    }),
+  );
 
   if (res.status === 204) return undefined as T;
 
@@ -91,14 +141,25 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   /** A multipart upload. Not JSON, so it does not go through request(). */
   upload: async <T>(path: string, form: FormData): Promise<T> => {
-    const response = await fetch(path, {
-      method: "POST",
-      headers: { "X-CSRF-Token": csrfToken() },
-      body: form,
-    });
+    const response = await withPassword(
+      (password) => fetch(path, { method: "POST", headers: { "X-CSRF-Token": csrfToken(), ...password }, body: form }),
+      true,
+    );
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new ApiError(response.status, body.error ?? "error.internal");
     return body as T;
+  },
+  /** A file the server writes, asked for with a POST, with the name it gives it. */
+  download: async (path: string): Promise<{ blob: Blob; name: string }> => {
+    const response = await withPassword((password) =>
+      fetch(path, { method: "POST", headers: { "X-CSRF-Token": csrfToken(), ...password }, credentials: "same-origin" }),
+    );
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new ApiError(response.status, body.error ?? "error.internal");
+    }
+    const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+    return { blob: await response.blob(), name: name ?? "backup" };
   },
   /**
    * The bytes of one file, as the body.

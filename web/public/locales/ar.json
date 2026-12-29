@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "لديك 20 جهازًا بالفعل. أزل جهازًا أولًا.",
   "error.not_votable": "لا يمكن التصويت على المشكلات.",
   "error.password_mismatch": "كلمتا المرور غير متطابقتين.",
+  "error.password_required": "أدخل كلمة المرور للمتابعة.",
   "error.password_too_short": "يجب ألا تقل كلمة المرور عن 10 أحرف.",
   "error.password_wrong": "كلمة المرور الحالية غير صحيحة.",
   "error.rejected": "لا يقبل هذا المشروع هذا النوع من البلاغات.",

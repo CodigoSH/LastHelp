@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "شما همین حالا ۲۰ دستگاه دارید. ابتدا یکی را حذف کنید.",
   "error.not_votable": "به مشکل‌ها نمی‌توان رأی داد.",
   "error.password_mismatch": "گذرواژه‌ها یکسان نیستند.",
+  "error.password_required": "برای ادامه، گذرواژهٔ خود را وارد کنید.",
   "error.password_too_short": "گذرواژه باید دست‌کم ۱۰ نویسه باشد.",
   "error.password_wrong": "گذرواژهٔ فعلی نادرست است.",
   "error.rejected": "این پروژه این نوع گزارش را نمی‌پذیرد.",

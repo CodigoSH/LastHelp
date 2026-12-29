@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "У вас уже 20 устройств. Сначала удалите одно.",
   "error.not_votable": "За проблемы нельзя голосовать.",
   "error.password_mismatch": "Пароли не совпадают.",
+  "error.password_required": "Введите пароль, чтобы продолжить.",
   "error.password_too_short": "Пароль должен содержать не менее 10 символов.",
   "error.password_wrong": "Текущий пароль неверен.",
   "error.rejected": "Этот проект не принимает такой тип сообщений.",

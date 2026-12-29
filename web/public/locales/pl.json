@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "Masz już 20 urządzeń. Najpierw usuń jedno.",
   "error.not_votable": "Na problemy nie można głosować.",
   "error.password_mismatch": "Hasła nie są zgodne.",
+  "error.password_required": "Podaj hasło, aby kontynuować.",
   "error.password_too_short": "Hasło musi mieć co najmniej 10 znaków.",
   "error.password_wrong": "Obecne hasło jest nieprawidłowe.",
   "error.rejected": "Ten projekt nie przyjmuje tego typu zgłoszeń.",

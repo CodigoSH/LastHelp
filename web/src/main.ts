@@ -6,8 +6,8 @@
  * entrance animations replay, a focused field loses focus, and a list that was
  * scrolled jumps back to the top. This house has measured that three times.
  */
-import { api, ApiError, setAccountSource } from "./api";
-import { askConfirm, askSpamWord } from "./confirm";
+import { api, ApiError, setAccountSource, setPasswordAsker } from "./api";
+import { askConfirm, askPassword, askSpamWord } from "./confirm";
 import type {
   ItemDetail,
   ItemSummary,
@@ -98,6 +98,7 @@ const nav = document.getElementById("nav");
 let me: Me | null = null;
 // Sent with every write, so a page drawn for one account never saves into another.
 setAccountSource(() => me?.id);
+setPasswordAsker((wrong) => askPassword(text, wrong));
 
 /** The address last drawn, so the review screen knows where it was opened from. */
 let lastRendered = "";
@@ -1761,6 +1762,21 @@ async function showPeople(): Promise<void> {
 async function showBackups(): Promise<void> {
   if (!(await requireAdministrator())) return;
   await showInShell(views.backupScreen(text), "/panel/backups");
+  root?.querySelector<HTMLButtonElement>("[data-backup]")?.addEventListener("click", async () => {
+    try {
+      const { blob, name } = await api.download("/api/backup");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      report(err);
+    }
+  });
 
   const file = root?.querySelector<HTMLInputElement>("#restore-file");
   const note = root?.querySelector<HTMLParagraphElement>(".restore-note");

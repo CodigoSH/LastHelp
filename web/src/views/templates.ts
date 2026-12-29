@@ -5194,7 +5194,7 @@ export function backupScreen(text: Text): string {
           <div class="settings-info">
             <h4>${escapeHTML(text.t("backups.take"))}${infoTip(text.t("backups.help"))}</h4>
           </div>
-          <a class="button primary with-icon" href="/api/backup" download>${icons.download()}<span>${escapeHTML(text.t("backups.download"))}</span></a>
+          <button type="button" class="button primary with-icon" data-backup>${icons.download()}<span>${escapeHTML(text.t("backups.download"))}</span></button>
         </div>
         <div class="settings-row">
           <div class="settings-info">

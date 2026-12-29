@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "Je hebt al 20 apparaten. Verwijder er eerst een.",
   "error.not_votable": "Op problemen kan niet worden gestemd.",
   "error.password_mismatch": "Wachtwoorden komen niet overeen.",
+  "error.password_required": "Voer uw wachtwoord in om door te gaan.",
   "error.password_too_short": "Het wachtwoord moet minstens 10 tekens bevatten.",
   "error.password_wrong": "Huidig wachtwoord is onjuist.",
   "error.rejected": "Dit project accepteert dit meldingstype niet.",

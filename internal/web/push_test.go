@@ -122,6 +122,7 @@ func (p *pushService) setReply(code int) {
 func (i *instance) signInAs(username string) *instance {
 	i.t.Helper()
 	c := i.anonymous()
+	c.password = "a good long passphrase"
 	resp := c.do(http.MethodPost, "/api/session", map[string]string{"username": username, "password": "a good long passphrase"})
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

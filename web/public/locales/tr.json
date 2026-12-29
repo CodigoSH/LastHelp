@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "Zaten 20 cihazınız var. Önce birini kaldırın.",
   "error.not_votable": "Sorunlara oy verilemez.",
   "error.password_mismatch": "Parolalar eşleşmiyor.",
+  "error.password_required": "Devam etmek için parolanızı girin.",
   "error.password_too_short": "Parola en az 10 karakter olmalıdır.",
   "error.password_wrong": "Mevcut parola yanlış.",
   "error.rejected": "Bu proje bu rapor türünü kabul etmiyor.",

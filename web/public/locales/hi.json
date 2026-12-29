@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "आपके पास पहले से 20 उपकरण हैं। पहले एक हटाएँ।",
   "error.not_votable": "समस्याओं पर वोट नहीं दिया जा सकता।",
   "error.password_mismatch": "पासवर्ड मेल नहीं खाते।",
+  "error.password_required": "जारी रखने के लिए अपना पासवर्ड डालें।",
   "error.password_too_short": "पासवर्ड कम से कम 10 अक्षरों का होना चाहिए।",
   "error.password_wrong": "मौजूदा पासवर्ड गलत है।",
   "error.rejected": "यह प्रोजेक्ट इस प्रकार की रिपोर्ट स्वीकार नहीं करता।",

@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "すでに20台のデバイスがあります。先に1台削除してください。",
   "error.not_votable": "問題には投票できません。",
   "error.password_mismatch": "パスワードが一致しません。",
+  "error.password_required": "続行するにはパスワードを入力してください。",
   "error.password_too_short": "パスワードは 10 文字以上にしてください。",
   "error.password_wrong": "現在のパスワードが正しくありません。",
   "error.rejected": "このプロジェクトはこの種類の報告を受け付けていません。",

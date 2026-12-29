@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "آپ کے پاس پہلے ہی 20 آلات ہیں۔ پہلے ایک ہٹائیں۔",
   "error.not_votable": "مسائل پر ووٹ نہیں دیا جا سکتا۔",
   "error.password_mismatch": "پاس ورڈ مماثل نہیں۔",
+  "error.password_required": "جاری رکھنے کے لیے اپنا پاس ورڈ درج کریں۔",
   "error.password_too_short": "پاس ورڈ کم از کم 10 حروف کا ہونا چاہیے۔",
   "error.password_wrong": "موجودہ پاس ورڈ غلط ہے۔",
   "error.rejected": "یہ پروجیکٹ اس قسم کی رپورٹ قبول نہیں کرتا۔",

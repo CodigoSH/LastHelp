@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "You already have 20 devices. Remove one first.",
   "error.not_votable": "Problems cannot be voted on.",
   "error.password_mismatch": "Passwords do not match.",
+  "error.password_required": "Enter your password to continue.",
   "error.password_too_short": "Password must be at least 10 characters.",
   "error.password_wrong": "Current password is incorrect.",
   "error.rejected": "This project does not accept this report type.",

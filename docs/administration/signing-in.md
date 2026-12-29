@@ -6,6 +6,20 @@ the administrator can let a proxy that already signs people in do it for them.
 
 ![The sign-in page, with the key for passkeys beside the button](../images/sign-in.png)
 
+## Asking for the password again
+
+Being signed in is not enough to keep or take an account. LastHelp asks for your
+password again before adding or removing a passkey, turning two-step sign-in on,
+or changing your username. The administrator is also asked before creating,
+changing or deleting an account, giving somebody a role, removing their second
+step, and downloading or restoring a backup. Wrong passwords count towards the
+[same lock](passwords.md#when-an-account-is-locked) as at sign-in.
+
+Somebody who only ever signs in [through a proxy](#signing-in-through-a-proxy)
+needs a password for those: the administrator sets one from **Users**, or for the
+administrator's own account `lasthelp password reset <username>` does it on the
+server.
+
 ## Two-step sign-in
 
 With it on, the password is not enough: after it, LastHelp asks for the six-digit

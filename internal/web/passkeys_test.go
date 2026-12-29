@@ -39,6 +39,9 @@ func (i *instance) atLocalhost(method, path string, body any) *http.Response {
 	if token := i.csrf(); token != "" {
 		req.Header.Set(middleware.CSRFHeader, token)
 	}
+	if i.password != "" {
+		req.Header.Set(PasswordHeader, url.PathEscape(i.password))
+	}
 	// With a Host other than the URL's the client sends no cookies from its jar,
 	// and keeps none it is given: both are done here by hand, under the URL.
 	for _, c := range i.client.Jar.Cookies(req.URL) {
@@ -291,6 +294,7 @@ func TestAPasskeyIsRemovedOnlyByItsAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	member := i.anonymous()
+	member.password = ownerPassword
 	if got := statusOf(member, http.MethodPost, "/api/session", map[string]string{"username": "member", "password": ownerPassword}); got != http.StatusOK {
 		t.Fatalf("member sign-in: %d", got)
 	}

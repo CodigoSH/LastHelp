@@ -344,15 +344,15 @@ func (s *Server) routes() {
 	private("DELETE /api/sessions/{id}", s.handleCloseSession)
 	private("POST /api/sessions/close-others", s.handleCloseOtherSessions)
 	private("GET /api/me/two-step", s.handleTwoStepStatus)
-	private("POST /api/me/two-step/setup", s.handleTwoStepSetup)
+	private("POST /api/me/two-step/setup", s.confirmed(s.handleTwoStepSetup))
 	private("POST /api/me/two-step/enable", s.handleTwoStepEnable)
 	private("POST /api/me/two-step/disable", s.handleTwoStepDisable)
 	private("POST /api/me/two-step/recovery-codes", s.handleTwoStepRecoveryCodes)
 	private("GET /api/me/passkeys", s.handleListPasskeys)
-	private("POST /api/me/passkeys/register/begin", s.handlePasskeyRegisterBegin)
+	private("POST /api/me/passkeys/register/begin", s.confirmed(s.handlePasskeyRegisterBegin))
 	private("POST /api/me/passkeys/register/finish", s.handlePasskeyRegisterFinish)
-	private("DELETE /api/me/passkeys/{id}", s.handleDeletePasskey)
-	private("POST /api/me/profile", s.handleChangeProfile)
+	private("DELETE /api/me/passkeys/{id}", s.confirmed(s.handleDeletePasskey))
+	private("POST /api/me/profile", s.confirmed(s.handleChangeProfile))
 	private("POST /api/me/language", s.handleChangeLanguage)
 	private("POST /api/me/avatar", s.handleChangeAvatar)
 
@@ -377,17 +377,17 @@ func (s *Server) routes() {
 	private("POST /api/orgs/{org}/team", s.handleTeamChange)
 	private("DELETE /api/orgs/{org}/repos/{repo}", s.handleDeleteRepository)
 
-	private("PATCH /api/people/{id}", s.handleUpdatePerson)
-	private("DELETE /api/people/{id}", s.handleDeletePerson)
-	private("DELETE /api/people/{id}/two-step", s.handleRemovePersonTwoStep)
+	private("PATCH /api/people/{id}", s.administering(s.handleUpdatePerson))
+	private("DELETE /api/people/{id}", s.administering(s.handleDeletePerson))
+	private("DELETE /api/people/{id}/two-step", s.administering(s.handleRemovePersonTwoStep))
 
-	private("POST /api/restore", s.handleRestore)
+	private("POST /api/restore", s.administering(s.handleRestore))
 
 	private("GET /api/people", s.handleListPeople)
-	private("POST /api/people", s.handleCreatePerson)
-	private("POST /api/people/{id}/grants", s.handleGrant)
+	private("POST /api/people", s.administering(s.handleCreatePerson))
+	private("POST /api/people/{id}/grants", s.administering(s.handleGrant))
 
-	private("GET /api/backup", s.handleBackup)
+	private("POST /api/backup", s.administering(s.handleBackup))
 
 	private("POST /api/instance", s.handleSetInstance)
 

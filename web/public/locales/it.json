@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "Hai già 20 dispositivi. Rimuovine uno prima.",
   "error.not_votable": "I problemi non possono essere votati.",
   "error.password_mismatch": "Le password non coincidono.",
+  "error.password_required": "Inserisci la password per continuare.",
   "error.password_too_short": "La password deve avere almeno 10 caratteri.",
   "error.password_wrong": "La password attuale non è corretta.",
   "error.rejected": "Questo progetto non accetta questo tipo di segnalazione.",

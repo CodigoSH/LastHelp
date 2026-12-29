@@ -6,7 +6,7 @@
  * own voice, on top of a product that otherwise never does that.
  */
 import { i18n } from "./services/i18n";
-import { confirmDialog, spamDialog } from "./views/modal";
+import { confirmDialog, passwordDialog, spamDialog } from "./views/modal";
 import type { Text } from "./views/templates";
 
 let dialog: HTMLDialogElement | null = null;
@@ -73,6 +73,34 @@ export function askSpamWord(text: Text): Promise<string | null> {
     box.addEventListener("close", () => {
       box.remove();
       resolve(word);
+    });
+    box.showModal();
+    field.focus();
+  });
+}
+
+/** The password of whoever is signed in, or null when the question is closed. */
+export function askPassword(text: Text, wrong: boolean): Promise<string | null> {
+  document.getElementById("password-dialog")?.remove();
+  document.body.insertAdjacentHTML("beforeend", passwordDialog(text));
+  const box = document.getElementById("password-dialog") as HTMLDialogElement;
+  const field = box.querySelector<HTMLInputElement>("input")!;
+  const line = box.querySelector<HTMLParagraphElement>(".form-error")!;
+  line.textContent = wrong ? text.t("error.password_wrong") : "";
+  line.hidden = !wrong;
+  return new Promise((resolve) => {
+    let typed: string | null = null;
+    box.querySelector("form")!.addEventListener("submit", (e) => {
+      e.preventDefault();
+      typed = field.value;
+      box.close();
+    });
+    box.addEventListener("click", (e) => {
+      if (e.target === box || (e.target as HTMLElement).closest("[data-close]")) box.close();
+    });
+    box.addEventListener("close", () => {
+      box.remove();
+      resolve(typed);
     });
     box.showModal();
     field.focus();

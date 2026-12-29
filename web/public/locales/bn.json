@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "আপনার ইতিমধ্যে ২০টি ডিভাইস আছে। আগে একটি সরান।",
   "error.not_votable": "সমস্যায় ভোট দেওয়া যায় না।",
   "error.password_mismatch": "পাসওয়ার্ড মিলছে না।",
+  "error.password_required": "চালিয়ে যেতে আপনার পাসওয়ার্ড লিখুন।",
   "error.password_too_short": "পাসওয়ার্ড অন্তত ১০ অক্ষরের হতে হবে।",
   "error.password_wrong": "বর্তমান পাসওয়ার্ড ভুল।",
   "error.rejected": "এই প্রকল্প এই ধরনের রিপোর্ট গ্রহণ করে না।",

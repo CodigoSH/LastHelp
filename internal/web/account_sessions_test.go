@@ -30,6 +30,7 @@ func (i *instance) person() (int64, func(password string) (*instance, int)) {
 	}
 	return id, func(password string) (*instance, int) {
 		c := i.anonymous()
+		c.password = password
 		return c, statusOf(c, http.MethodPost, "/api/session", map[string]string{"username": "sam", "password": password})
 	}
 }

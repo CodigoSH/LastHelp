@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "Anda sudah punya 20 perangkat. Hapus satu dulu.",
   "error.not_votable": "Masalah tidak dapat diberi suara.",
   "error.password_mismatch": "Kata sandi tidak cocok.",
+  "error.password_required": "Masukkan kata sandi Anda untuk melanjutkan.",
   "error.password_too_short": "Kata sandi minimal 10 karakter.",
   "error.password_wrong": "Kata sandi saat ini salah.",
   "error.rejected": "Proyek ini tidak menerima jenis laporan ini.",

@@ -72,6 +72,8 @@ func (r *running) send(method, path, contentType string, body []byte) []byte {
 	if err != nil {
 		r.t.Fatal(err)
 	}
+	// The owner's, typed again where it is asked for.
+	req.Header.Set(web.PasswordHeader, url.PathEscape("a good long passphrase"))
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	req.Header.Set(middleware.CSRFHeader, token())
@@ -185,7 +187,7 @@ func TestARestoreTakesEffectOnRestart(t *testing.T) {
 	first := start(t, dbPath, jar)
 	first.post("/api/setup", map[string]string{"username": "owner", "password": "a good long passphrase"})
 	first.organization("before")
-	backup := first.send(http.MethodGet, "/api/backup", "", nil)
+	backup := first.send(http.MethodPost, "/api/backup", "", nil)
 	first.organization("after")
 	kept := first.restore(backup)
 	first.organization("meanwhile")

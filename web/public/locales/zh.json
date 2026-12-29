@@ -186,6 +186,7 @@
   "error.push_too_many_devices": "你已有 20 台设备。请先移除一台。",
   "error.not_votable": "问题不能投票。",
   "error.password_mismatch": "两次输入的密码不一致。",
+  "error.password_required": "请输入密码以继续。",
   "error.password_too_short": "密码至少需要 10 个字符。",
   "error.password_wrong": "当前密码不正确。",
   "error.rejected": "此项目不接受此类反馈。",

@@ -30,6 +30,8 @@ type instance struct {
 	dbHandle *sql.DB
 	clock    func() time.Time
 	tick     *testClock
+	// password is what this browser's person would type when asked again.
+	password string
 }
 
 // testClock is the one source of time in these tests. Real sleeps would make
@@ -137,6 +139,9 @@ func (i *instance) do(method, path string, body any) *http.Response {
 	if token := i.csrf(); token != "" {
 		req.Header.Set(middleware.CSRFHeader, token)
 	}
+	if i.password != "" {
+		req.Header.Set(PasswordHeader, url.PathEscape(i.password))
+	}
 
 	resp, err := i.client.Do(req)
 	if err != nil {
@@ -200,6 +205,7 @@ var ownerHash = sync.OnceValues(func() (string, error) { return password.Hash(ow
 // hash is the one a real sign-in checks, so every test that signs in afterwards still proves it.
 func (i *instance) claim() {
 	i.t.Helper()
+	i.password = ownerPassword
 	hash, err := ownerHash()
 	if err != nil {
 		i.t.Fatal(err)
@@ -227,6 +233,7 @@ func (i *instance) claim() {
 // claimThroughTheRoute is claim as a visitor does it: the setup route, with its hashing.
 func (i *instance) claimThroughTheRoute() {
 	i.t.Helper()
+	i.password = ownerPassword
 	resp := i.do(http.MethodPost, "/api/setup", map[string]string{
 		"username": "owner", "password": ownerPassword,
 	})

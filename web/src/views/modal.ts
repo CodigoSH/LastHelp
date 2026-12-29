@@ -71,6 +71,24 @@ export function confirmDialog(words: { close: string; confirm: string }): string
   </dialog>`;
 }
 
+/** The password again, before something that keeps or takes an account. */
+export function passwordDialog(text: Text): string {
+  return modal(
+    {
+      id: "password-dialog",
+      title: text.t("auth.password"),
+      lead: text.t("error.password_required"),
+      body: `<div class="field">
+        <label for="password-again">${escapeHTML(text.t("auth.password"))}</label>
+        <input type="password" id="password-again" autocomplete="current-password" required />
+      </div>`,
+      submit: text.t("action.confirm"),
+      formClass: "password-again",
+    },
+    text,
+  );
+}
+
 /** Marking a report as spam: the word that gave it away, which may be left empty. */
 export function spamDialog(text: Text): string {
   return modal(

@@ -7,8 +7,8 @@ those tokens**: keep it on another machine, where only you can read it.
 
 ## Making one
 
-As the administrator, open **Backups**, under **This server**, and press **Create a
-backup**. LastHelp takes a consistent snapshot of the running database and offers it
+As the administrator, open **Backups**, under **This server**, and press **Download a
+backup**, which asks for your password. LastHelp takes a consistent snapshot of the running database and offers it
 as `lasthelp-<date>-<time>.db`, with the time in UTC. There is nothing to stop first.
 
 The [updater](updating.md) also takes one on its own before it replaces the program,
