@@ -130,8 +130,10 @@ docker compose up -d
 ```
 
 Open `http://localhost:8080`. An unclaimed instance opens on the setup wizard
-rather than hiding it behind a sign-in link: three steps — the language and the
-look, the administrator account, and what this installation calls itself.
+rather than hiding it behind a sign-in link: the language and the look, the
+administrator account, what this installation calls itself, and a summary of all
+of it. Nothing is created until **Create** is pressed there, so **Back** changes
+anything; reloading the page starts over.
 
 ![The first step](../images/setup.png)
 
@@ -141,7 +143,8 @@ administrator, so claim it before you put it on the internet.
 
 It asks for a **username**, not an email address. Nothing is ever sent to it,
 and the second password box is the one thing standing between a typo and an
-installation nobody can sign into — there is no reset here.
+installation nobody can sign into — a forgotten password is only set again
+[from a terminal](../administration/passwords.md#setting-a-forgotten-password).
 
 ## On Proxmox VE (OCI image)
 

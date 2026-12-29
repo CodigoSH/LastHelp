@@ -35,7 +35,7 @@ It signs in with the password alone until two-step sign-in is turned on again. F
 A new password, set by the person or by the administrator, signs out the other
 sessions, and so does turning on two-step sign-in or disabling the account.
 
-**Close** signs one of the others out and **Close all other sessions** signs out every one but yours; both ask first. Signing out ends the session on the server too, so a copy of its cookie stops working, and a session nobody uses for thirty days ends by itself.
+**Close** signs one of the others out and **Close all other sessions** signs out every one but yours; both ask first. Signing out ends the session on the server too, so a copy of its cookie stops working, and a session nobody uses for thirty days ends by itself. One opened without **Remember me** ends when the browser is closed, and on the server after a day unused.
 
 Behind a reverse proxy or a tunnel the address is only the visitor's when `LASTHELP_TRUST_PROXY` says the proxy is there; otherwise every line shows the proxy's. See [About `LASTHELP_TRUST_PROXY`](../getting-started/install.md#about-lasthelp_trust_proxy).
 
@@ -43,6 +43,6 @@ Behind a reverse proxy or a tunnel the address is only the visitor's when `LASTH
 
 Five wrong passwords for one name inside a minute lock that name for five minutes, and for an hour after that one more wrong password locks it again. Attempts sent together count from the moment they start. The lock is on the name, whichever addresses the guesses came from, and it refuses the right password too while it lasts, because a lock that opens for the correct guess only tells the guesser when to stop. A name with no account is counted the same way, so the refusal does not say which names exist.
 
-The sign-in form answers *Too many requests* and the response carries `Retry-After`. Waiting out the five minutes is enough; restarting the server also clears it, since the count is held in memory.
+The sign-in form says how many minutes are left, and the response carries `Retry-After`. Waiting out the five minutes is enough; restarting the server also clears it, since the count is held in memory.
 
 Password hashing is limited to two at a time. Each one takes 64 MiB, and a form anybody can post to must not turn a burst of requests into a burst of memory. A sign-in under load waits its turn instead of failing.

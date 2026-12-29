@@ -4,7 +4,13 @@ Every account signs in with its username and password. Each person can add a
 second step or a passkey from their own **Profile**, under **Your account**, and
 the administrator can let a proxy that already signs people in do it for them.
 
-![The sign-in page, with the key for passkeys beside the button](../images/sign-in.png)
+**Remember me**, ticked to begin with, keeps the browser signed in for thirty
+days of no use. Without it the session ends when the browser is closed, and after
+a day unused. **Forgot your password?** under the card says the two ways back:
+the administrator sets a new one from **Users**, and for the administrator's own
+account it is [set from a terminal](passwords.md#setting-a-forgotten-password).
+
+![The sign-in page](../images/sign-in.png)
 
 ## Asking for the password again
 
@@ -41,7 +47,8 @@ old ones stop working. Turning it off, and drawing new codes, both ask for the
 password again.
 
 **When signing in.** After the password comes a box for the code, or for a
-recovery code. It has five minutes and five tries; after that the password has
+recovery code; a six-digit code pasted whole goes on by itself. It has five
+minutes and five tries; after that the password has
 to be typed again. The username and password are checked first and with the
 usual limits (see [Passwords and locked accounts](passwords.md)).
 
@@ -69,15 +76,16 @@ system it was made on (*Firefox · Linux*) and shows when it was added and last
 used; **Remove** takes one away. A device that already has a passkey for the
 account is not given a second.
 
-**Signing in with one.** On the sign-in page, the key beside **Sign in** — *Use a
-passkey* — asks the browser for it, with no username typed. Browsers that can
+**Signing in with one.** Once any account has a passkey, the sign-in page shows
+**Passkey** under *Or sign in with*, which asks the browser for it, with no
+username typed. Browsers that can
 also offer the account's passkeys in the username box itself. A passkey signs in
 on its own: it already proves the device and the person, so two-step sign-in is
 not asked for after it. Failed tries count towards a lock, like wrong passwords.
 
 **Where they work.** Browsers only allow passkeys on a page opened over
 **HTTPS, by its name** — not by an IP address — and on `localhost` while
-testing. Opened any other way, the sign-in page shows no key and the
+testing. Opened any other way, the sign-in page offers no passkey and the
 **Passkeys** card says why, instead of offering something that would fail.
 Behind a reverse proxy or a tunnel, the name the browser uses is the one the
 proxy passes on, read only when `LASTHELP_TRUST_PROXY` is on (see
