@@ -385,13 +385,13 @@ func TestAPushChannelNeedsNothingTypedIn(t *testing.T) {
 	team.createOrg("codigosh")
 	team.createRepo("codigosh", "lastboard")
 
-	resp := team.do(http.MethodPost, "/api/orgs/codigosh/repos/lastboard/channel", map[string]any{"kind": "push", "url": "https://junk.example", "token": "x"})
+	resp := onlyChannel(t, team, "/api/orgs/codigosh/repos/lastboard", map[string]any{"kind": "push", "url": "https://junk.example", "token": "x"})
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("choosing push returned %d", resp.StatusCode)
 	}
 	var stored string
-	if err := team.db().QueryRow(`SELECT notify_config FROM repository`).Scan(&stored); err != nil {
+	if err := team.db().QueryRow(`SELECT config FROM channel`).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
 	if cfg := notify.Parse(stored); cfg.Kind != notify.Push || cfg.URL != "" || cfg.Token != "" {

@@ -1694,7 +1694,7 @@ export interface ProjectFormContext {
   icon?: string;
   forgeRepo?: string;
   /** Create only: the server's channel, offered when it would send something. */
-  serverChannel?: { configured: boolean; kind: string };
+  serverChannel?: { configured: boolean };
 }
 
 /** The words of one option: what it is, and what it means. */
@@ -1760,7 +1760,7 @@ export function projectPresets(text: Text, chosen: PresetName): string {
 }
 
 /** "It will have / It will not have", then who sees it and who is told. */
-export function projectSummary(text: Text, o: ProjectOptions, channel?: { server: boolean; kind: string }): string {
+export function projectSummary(text: Text, o: ProjectOptions, channel?: { server: boolean }): string {
   const s = summary(o);
   const list = (keys: OptionKey[], cls: string) =>
     keys.length
@@ -1862,7 +1862,7 @@ export function projectForm(text: Text, ctx: ProjectFormContext): string {
         <div class="po-groups">${group(reports)}${group(visibility, forgeRow + channelRow)}</div>
       </details>`,
     )}
-    ${step(3, text.t("project.stepSummary"), `<div class="po-summary" aria-live="polite" data-summary>${projectSummary(text, o, channelOn ? { server: true, kind: ctx.serverChannel?.kind ?? "" } : undefined)}</div>`)}
+    ${step(3, text.t("project.stepSummary"), `<div class="po-summary" aria-live="polite" data-summary>${projectSummary(text, o, channelOn ? { server: true } : undefined)}</div>`)}
   </div>`;
 }
 
@@ -2072,7 +2072,7 @@ export function organizationWizard(step: number, text: Text, forge = "none", ico
 export function repositoryWizard(
   org: OrganizationSummary & { forge?: string },
   text: Text,
-  serverChannel?: { configured: boolean; kind: string },
+  serverChannel?: { configured: boolean },
 ): string {
   return wizard(
     {
@@ -3866,19 +3866,18 @@ function themeChoice(theme: string, text: Text): string {
 function channelForm(
   text: Text,
   spec: {
-    kind: string;
-    url: string;
-    to: string;
-    hasToken: boolean;
-    /** Set for a repository's form; the server's own has none. */
+    /** The channel being changed; a new one has none. */
+    entry?: ChannelEntry;
+    /** Every channel of the list it is on, since some kinds may be there once. */
+    all: ChannelEntry[];
+    /** Set for a project's form; the server's own has none. */
     repo?: string;
-    server?: { configured: boolean; kind: string };
-    /** The server's own form only: whether the administrators are told about a newer version through it. */
-    updates?: boolean;
+    server?: { configured: boolean };
   },
 ): string {
+  const entry = spec.entry;
+  const current = entry?.kind ?? "ntfy";
   const kinds: [string, string][] = [
-    ["", spec.repo === undefined ? text.t("notifications.off") : text.t("panel.channelNone")],
     ["ntfy", "ntfy"],
     ["gotify", "Gotify"],
     ["webhook", "Webhook"],
@@ -3886,6 +3885,9 @@ function channelForm(
     ["push", text.t("panel.channelPush")],
   ];
   if (spec.server) kinds.push(["server", text.t("panel.channelServer")]);
+  // The team's browsers and the server's channels point nowhere of their own: a second would repeat the message.
+  const once = new Set(spec.all.filter((c) => c.id !== entry?.id && (c.kind === "push" || c.kind === "server")).map((c) => c.kind));
+  const free = kinds.filter(([kind]) => !once.has(kind));
 
   const serverNote = spec.server
     ? `<p class="hint" data-channel-server hidden>${escapeHTML(
@@ -3895,12 +3897,12 @@ function channelForm(
 
   const pushNote = `<p class="hint" data-channel-push hidden>${escapeHTML(text.t("panel.channelPushNote"))}</p>`;
 
-  return `<form class="channel"${spec.repo === undefined ? " data-server-channel" : ""} data-kind="${escapeAttr(spec.kind)}"${
-    spec.hasToken ? " data-has-token" : ""
-  }>
-    ${choiceField({ id: "chan-kind", name: "kind", label: text.t("panel.channel"), options: kinds, selected: spec.kind })}
+  return `<form class="channel"${spec.repo === undefined ? " data-server-channel" : ""} data-kind="${escapeAttr(current)}"${
+    entry ? ` data-id="${entry.id}"` : ""
+  }${entry?.has_token ? " data-has-token" : ""}>
+    ${choiceField({ id: "chan-kind", name: "kind", label: text.t("panel.channel"), options: free, selected: current })}
     <div class="channel-fields" hidden>
-      ${field({ id: "chan-url", name: "url", label: text.t("panel.address2"), example: "https://ntfy.sh/acme-feedback", value: spec.url }, text)}
+      ${field({ id: "chan-url", name: "url", label: text.t("panel.address2"), example: "https://ntfy.sh/acme-feedback", value: entry?.url ?? "" }, text)}
       ${field(
         {
           id: "chan-token",
@@ -3910,30 +3912,21 @@ function channelForm(
           secret: true,
           autocomplete: "new-password",
           // A saved token is dots: it is there, and which one it is cannot be seen.
-          value: spec.hasToken ? SECRET_MASK : undefined,
-          hint: spec.hasToken ? text.t("panel.tokenSaved") : undefined,
+          value: entry?.has_token ? SECRET_MASK : undefined,
+          hint: entry?.has_token ? text.t("panel.tokenSaved") : undefined,
         },
         text,
       )}
     </div>
     <div class="channel-mail" hidden>
-      ${field({ id: "chan-to", name: "to", label: text.t("panel.mailTo"), type: "email", example: "team@example.com", value: spec.to }, text)}
+      ${field({ id: "chan-to", name: "to", label: text.t("panel.mailTo"), type: "email", example: "team@example.com", value: entry?.to ?? "" }, text)}
     </div>
     ${serverNote}
     ${pushNote}
-    ${
-      spec.repo === undefined
-        ? `<div class="toggle-rows" data-channel-updates${spec.kind === "" ? " hidden" : ""}>${toggleRow(
-            "updates",
-            text.t("notifications.updates"),
-            text.t("notifications.updatesHelp"),
-            spec.updates === true,
-          )}</div>`
-        : ""
-    }
     <p class="form-error" role="alert" hidden></p>
     <p class="hint channel-result" role="status" hidden></p>
     <div class="settings-actions">
+      ${entry ? `<button class="button danger" type="button" data-channel-delete>${escapeHTML(text.t("action.delete"))}</button>` : ""}
       <button class="button" type="button" data-channel-test>${escapeHTML(text.t("panel.channelTest"))}</button>
       <button class="button primary" type="submit">${escapeHTML(text.t("action.save"))}</button></div>
   </form>`;
@@ -4150,45 +4143,108 @@ function failedJobs(jobs: FailedJob[], text: Text): string {
   );
 }
 
+/** One channel of a list, as the server describes it to whoever may change it. */
+export interface ChannelEntry {
+  id: number;
+  kind: string;
+  url?: string;
+  to?: string;
+  has_token?: boolean;
+  /** When a message last went to it, and why that one did not arrive. */
+  last_at?: number;
+  error?: string;
+}
+
+/** The server's channels, and whether the administrators hear of new versions through them. */
+export interface ServerChannels {
+  channels: ChannelEntry[];
+  updates: boolean;
+}
+
+/** How many channels a list holds. */
+export const CHANNEL_LIMIT = 10;
+
+function channelName(kind: string, text: Text): string {
+  const names: Record<string, string> = { ntfy: "ntfy", gotify: "Gotify", webhook: "Webhook", smtp: "Email" };
+  if (kind in names) return names[kind]!;
+  return text.t(kind === "server" ? "panel.channelServer" : "panel.channelPush");
+}
+
+const channelNameList = (all: ChannelEntry[], text: Text): string => all.map((c) => channelName(c.kind, text)).join(", ");
+
+/** A list of channels: a row each, with where it points and how its last message went, and the way to add one. */
+function channelList(all: ChannelEntry[], root: string, title: string, text: Text, moreHtml = ""): string {
+  const rows = all
+    .map((c) => {
+      const when = c.last_at ? text.dateTime(c.last_at) : "";
+      const last = c.error
+        ? [when, text.t(c.error)].filter(Boolean).join(" · ")
+        : c.last_at
+          ? text.t("channels.sentAt", { date: when })
+          : c.kind === "server"
+            ? ""
+            : text.t("channels.neverSent");
+      return rowHtml({
+        title: channelName(c.kind, text),
+        note: [c.url || c.to || "", last].filter(Boolean).join(" · "),
+        noteTone: c.error ? "warn" : c.last_at ? "ok" : undefined,
+        iconHtml: icons.bell(20),
+        href: `${root}/${c.id}`,
+        attrs: "data-channel-row",
+      });
+    })
+    .join("");
+  const add =
+    all.length < CHANNEL_LIMIT
+      ? rowHtml({ title: text.t("channels.add"), iconHtml: icons.add(20), href: `${root}/new`, attrs: "data-channel-add" })
+      : "";
+  return boxHtml(title, rows + add + moreHtml);
+}
+
 export function notificationsScreen(
-  channel: { kind: string; channel_url: string; channel_to: string; channel_has_token: boolean; updates?: boolean } | null,
+  server: ServerChannels | null,
   push: PushView | null,
   text: Text,
   page = "",
   failed: FailedJob[] = [],
 ): string {
   const root = "/panel/notifications";
-  const kinds: Record<string, string> = { ntfy: "ntfy", gotify: "Gotify", webhook: "Webhook", smtp: "Email" };
-  const state = !channel ? "" : channel.kind === "" ? text.t("notifications.off") : kinds[channel.kind] ?? text.t("panel.channelPush");
+  const listRoot = `${root}/channel`;
+  const state = !server ? "" : server.channels.length === 0 ? text.t("notifications.off") : channelNameList(server.channels, text);
+  const tone = server?.channels.some((c) => c.error) ? "warn" : server?.channels.length ? "ok" : "idle";
 
-  if (page === "channel" && channel) {
-    return pageHtml(
-      { title: text.t("panel.channelServer"), note: state, tone: channel.kind ? "ok" : "idle", iconHtml: icons.bell(30), back: { href: root, label: text.t("nav.back") } },
-      settingsCard(
-        text.t("panel.channelServer"),
-        channelForm(text, {
-          kind: channel.kind,
-          url: channel.channel_url,
-          to: channel.channel_to,
-          hasToken: channel.channel_has_token,
-          updates: channel.updates === true,
-        }),
-        { lead: text.t("notifications.lead") },
-      ),
-    );
+  if (page && server) {
+    const head = { title: text.t("panel.channelServer"), note: state, tone, iconHtml: icons.bell(30) } as const;
+    if (page === "channel") {
+      // A notice about a new version needs a channel to go through.
+      const updates = server.channels.length
+        ? controlRowHtml({
+            title: text.t("notifications.updates"),
+            note: text.t("notifications.updatesHelp"),
+            iconHtml: icons.download(20),
+            ctlHtml: `<label class="toggle" data-channel-updates><input type="checkbox" role="switch" name="updates"${server.updates ? " checked" : ""} aria-label="${escapeAttr(text.t("notifications.updates"))}" /><span class="toggle-track" aria-hidden="true"></span></label>`,
+          })
+        : "";
+      return pageHtml(
+        { ...head, back: { href: root, label: text.t("nav.back") } },
+        `<p class="card-sub">${escapeHTML(text.t("notifications.lead"))}</p>${channelList(server.channels, listRoot, text.t("panel.channel"), text, updates)}`,
+      );
+    }
+    const form = channelForm(text, { entry: server.channels.find((c) => String(c.id) === page), all: server.channels });
+    return pageHtml({ ...head, back: { href: listRoot, label: text.t("nav.back") } }, settingsCard(text.t("panel.channel"), form));
   }
   return pageHtml(
     { title: text.t("shell.notifications"), iconHtml: icons.bell(30) },
     `${push ? pushCard(push, text) : ""}${
-      channel
+      server
         ? boxHtml(
             text.t("panel.channel"),
             rowHtml({
               title: text.t("panel.channelServer"),
               note: state,
-              noteTone: channel.kind ? "ok" : undefined,
+              noteTone: tone === "idle" ? undefined : tone,
               iconHtml: icons.bell(20),
-              href: `${root}/channel`,
+              href: listRoot,
             }),
           )
         : ""
@@ -4392,7 +4448,7 @@ export interface OrganizationPanel {
   /** Deleting one of its repositories: whoever runs it. */
   can_delete_repos?: boolean;
   /** For whoever runs it: whether a new project can start on the server's channel. */
-  server_channel?: { configured: boolean; kind: string };
+  server_channel?: { configured: boolean };
 }
 
 /**
@@ -4696,15 +4752,10 @@ export interface RepositoryPanel {
   roadmap_public?: boolean;
   /** A data URL, or absent for the initials of the name. */
   icon?: string;
-  /** Which channel tells the team. Empty for none. */
-  channel: string;
-  /** Where the channel points and whom it writes to: a manager's, absent for anybody else. */
-  channel_url?: string;
-  channel_to?: string;
-  /** Whether a token is saved. The token itself never comes back. */
-  channel_has_token?: boolean;
-  /** What the server's own channel is, when somebody who may choose it asks. */
-  server_channel?: { configured: boolean; kind: string };
+  /** The channels that tell the team. Only a manager is told where they point, and nobody a token. */
+  channels: ChannelEntry[];
+  /** Whether the server has channels of its own, when somebody who may choose them asks. */
+  server_channel?: { configured: boolean };
   pending: number;
   organization: { slug: string; name: string; forge: string };
   can_manage: boolean;
@@ -4786,19 +4837,24 @@ export function repositoryScreen(
     return pageHtml({ title: text.t("repo.team"), note: repo.name, iconHtml: icons.people(30), back }, repositoryTeam(repo, team, text));
   }
   if (manage && page === "channel") {
-    const channel = settingsCard(
-      text.t("panel.channel"),
-      channelForm(text, {
-        kind: repo.channel,
-        url: repo.channel_url ?? "",
-        to: repo.channel_to ?? "",
-        hasToken: repo.channel_has_token ?? false,
-        repo: repo.slug,
-        server: repo.server_channel ?? { configured: false, kind: "" },
-      }),
-      { lead: text.t("panel.channelHelp") },
+    const list = channelList(repo.channels, `${root}/channel`, text.t("panel.channel"), text);
+    return pageHtml(
+      { title: text.t("panel.channel"), note: repo.name, iconHtml: icons.bell(30), back },
+      `<p class="card-sub">${escapeHTML(text.t("panel.channelHelp"))}</p>${list}`,
     );
-    return pageHtml({ title: text.t("panel.channel"), note: repo.name, iconHtml: icons.bell(30), back }, channel);
+  }
+  if (manage && page.startsWith("channel/")) {
+    const id = page.slice("channel/".length);
+    const form = channelForm(text, {
+      entry: repo.channels.find((c) => String(c.id) === id),
+      all: repo.channels,
+      repo: repo.slug,
+      server: repo.server_channel ?? { configured: false },
+    });
+    return pageHtml(
+      { title: text.t("panel.channel"), note: repo.name, iconHtml: icons.bell(30), back: { href: `${root}/channel`, label: text.t("nav.back") } },
+      settingsCard(text.t("panel.channel"), form),
+    );
   }
 
   const work = boxHtml(
@@ -4825,7 +4881,7 @@ export function repositoryScreen(
         rowHtml({ title: text.t("repo.settings"), note: `/${board}`, iconHtml: icons.edit(20), href: `${root}/settings` }) +
           rowHtml({ title: text.t("repo.questions"), note: text.number((repo.fields ?? []).length), iconHtml: icons.comment(20), href: `${root}/questions` }) +
           (team ? rowHtml({ title: text.t("repo.team"), note: org.name, iconHtml: icons.people(20), href: `${root}/team` }) : "") +
-          rowHtml({ title: text.t("panel.channel"), note: repo.channel || text.t("panel.channelNone"), iconHtml: icons.bell(20), href: `${root}/channel` }),
+          rowHtml({ title: text.t("panel.channel"), note: channelNameList(repo.channels, text) || text.t("panel.channelNone"), iconHtml: icons.bell(20), href: `${root}/channel` }),
       )
     : "";
 

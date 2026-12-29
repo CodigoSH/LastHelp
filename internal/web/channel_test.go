@@ -54,14 +54,11 @@ func TestARepositoryMadeWhileTheServerHasAChannelStartsOnIt(t *testing.T) {
 	admin, _, _ := teamSetup(t)
 	channelOf := func(org, repo string) string {
 		t.Helper()
-		panel := body(t, admin.do(http.MethodGet, "/api/orgs/"+org+"/repos/"+repo+"/panel", nil))
-		switch {
-		case strings.Contains(panel, `"channel":"server"`):
-			return "server"
-		case strings.Contains(panel, `"channel":""`):
-			return ""
+		kinds := []string{}
+		for _, c := range channelsOn(t, admin, "/api/orgs/"+org+"/repos/"+repo) {
+			kinds = append(kinds, c.Kind)
 		}
-		return "?" + panel
+		return strings.Join(kinds, ",")
 	}
 	create := func(slug string) {
 		t.Helper()
@@ -77,7 +74,7 @@ func TestARepositoryMadeWhileTheServerHasAChannelStartsOnIt(t *testing.T) {
 	}
 
 	// The administrator sets one: the boards made from now on start on it, and the ones there are do not move.
-	if got := status(t, admin.do(http.MethodPut, "/api/notifications", map[string]string{"kind": "ntfy", "url": "https://ntfy.example/server"})); got != http.StatusOK {
+	if got := status(t, onlyChannel(t, admin, serverList, map[string]any{"kind": "ntfy", "url": "https://ntfy.example/server"})); got != http.StatusOK {
 		t.Fatalf("setting the server's channel: %d", got)
 	}
 	create("after")
@@ -91,7 +88,7 @@ func TestARepositoryMadeWhileTheServerHasAChannelStartsOnIt(t *testing.T) {
 	}
 
 	// The server's channel is taken away again: a board made then has none.
-	if got := status(t, admin.do(http.MethodPut, "/api/notifications", map[string]string{"kind": ""})); got != http.StatusOK {
+	if got := status(t, onlyChannel(t, admin, serverList, map[string]any{"kind": ""})); got != http.StatusOK {
 		t.Fatalf("clearing the server's channel: %d", got)
 	}
 	create("later")
@@ -104,29 +101,29 @@ func TestARepositoryMadeWhileTheServerHasAChannelStartsOnIt(t *testing.T) {
 // again and never the token, so saving it back has to leave the token alone.
 func TestSavingAChannelWithoutATokenKeepsTheOneStored(t *testing.T) {
 	admin, _, _ := teamSetup(t)
-	const path = "/api/orgs/acme/repos/atlas/channel"
+	const path = atlasList
 
-	admin.do(http.MethodPost, path, map[string]string{"kind": "ntfy", "url": "https://ntfy.example/a", "token": "tk_kept"}).Body.Close()
-	if got := status(t, admin.do(http.MethodPost, path, map[string]string{"kind": "ntfy", "url": "https://ntfy.example/b"})); got != http.StatusOK {
+	onlyChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": "https://ntfy.example/a", "token": "tk_kept"}).Body.Close()
+	if got := status(t, onlyChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": "https://ntfy.example/b"})); got != http.StatusOK {
 		t.Fatalf("saving without a token: %d", got)
 	}
 	panel := body(t, admin.do(http.MethodGet, "/api/orgs/acme/repos/atlas/panel", nil))
-	if !strings.Contains(panel, `"channel_has_token":true`) || !strings.Contains(panel, "ntfy.example/b") {
+	if !strings.Contains(panel, `"has_token":true`) || !strings.Contains(panel, "ntfy.example/b") {
 		t.Errorf("the token was lost or the address not saved: %s", panel)
 	}
 
 	// Asking for it to go removes it.
-	admin.do(http.MethodPost, path, map[string]any{"kind": "ntfy", "url": "https://ntfy.example/b", "clear_token": true}).Body.Close()
+	onlyChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": "https://ntfy.example/b", "clear_token": true}).Body.Close()
 	panel = body(t, admin.do(http.MethodGet, "/api/orgs/acme/repos/atlas/panel", nil))
-	if !strings.Contains(panel, `"channel_has_token":false`) {
+	if strings.Contains(panel, `"has_token":true`) {
 		t.Errorf("the token was not removed: %s", panel)
 	}
 
 	// Another kind never inherits the token of the one before.
-	admin.do(http.MethodPost, path, map[string]string{"kind": "gotify", "url": "https://g.example", "token": "tk_gotify"}).Body.Close()
-	admin.do(http.MethodPost, path, map[string]string{"kind": "ntfy", "url": "https://ntfy.example/c"}).Body.Close()
+	onlyChannel(t, admin, path, map[string]any{"kind": "gotify", "url": "https://g.example", "token": "tk_gotify"}).Body.Close()
+	onlyChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": "https://ntfy.example/c"}).Body.Close()
 	panel = body(t, admin.do(http.MethodGet, "/api/orgs/acme/repos/atlas/panel", nil))
-	if !strings.Contains(panel, `"channel_has_token":false`) {
+	if strings.Contains(panel, `"has_token":true`) {
 		t.Errorf("a token crossed from one kind of channel to another: %s", panel)
 	}
 }
@@ -134,12 +131,12 @@ func TestSavingAChannelWithoutATokenKeepsTheOneStored(t *testing.T) {
 // TestTheTestButtonSendsWithTheStoredToken, and says why when it cannot.
 func TestTheTestButtonSendsWithTheStoredToken(t *testing.T) {
 	admin, _, collaborator := teamSetup(t)
-	const path = "/api/orgs/acme/repos/atlas/channel"
+	const path = atlasList
 	ok := newReceiver(t, http.StatusOK)
 
-	admin.do(http.MethodPost, path, map[string]string{"kind": "ntfy", "url": ok.srv.URL, "token": "tk_stored"}).Body.Close()
+	onlyChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": ok.srv.URL, "token": "tk_stored"}).Body.Close()
 	// The form is sent as it was shown: with the address and no token.
-	resp := admin.do(http.MethodPost, path+"/test", map[string]string{"kind": "ntfy", "url": ok.srv.URL})
+	resp := tryChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": ok.srv.URL})
 	if got := resp.StatusCode; got != http.StatusOK {
 		t.Fatalf("the test did not go out: %d %s", got, body(t, resp))
 	}
@@ -148,12 +145,12 @@ func TestTheTestButtonSendsWithTheStoredToken(t *testing.T) {
 		t.Errorf("the test did not carry the stored token: hits=%d auth=%v", hits, auth)
 	}
 
-	if got := status(t, collaborator.do(http.MethodPost, path+"/test", map[string]string{"kind": "ntfy", "url": ok.srv.URL})); got != http.StatusForbidden {
+	if got := status(t, collaborator.do(http.MethodPost, path+"/channels/test", map[string]string{"kind": "ntfy", "url": ok.srv.URL})); got != http.StatusForbidden {
 		t.Errorf("a collaborator sent a test: %d", got)
 	}
 
 	denied := newReceiver(t, http.StatusUnauthorized)
-	resp = admin.do(http.MethodPost, path+"/test", map[string]string{"kind": "ntfy", "url": denied.srv.URL})
+	resp = tryChannel(t, admin, path, map[string]any{"kind": "ntfy", "url": denied.srv.URL})
 	if resp.StatusCode == http.StatusOK || !strings.Contains(body(t, resp), "error.channel_denied") {
 		t.Errorf("a refused token did not say it was refused")
 	}
@@ -168,31 +165,31 @@ func TestTheServerChannelIsTheAdministratorsAndABoardChoosesIt(t *testing.T) {
 		if got := status(t, who.do(http.MethodGet, "/api/notifications", nil)); got != http.StatusForbidden {
 			t.Errorf("a non-administrator read the server's channel: %d", got)
 		}
-		if got := status(t, who.do(http.MethodPut, "/api/notifications", map[string]string{"kind": "ntfy", "url": recv.srv.URL})); got != http.StatusForbidden {
+		if got := status(t, onlyChannel(t, who, serverList, map[string]any{"kind": "ntfy", "url": recv.srv.URL})); got != http.StatusForbidden {
 			t.Errorf("a non-administrator set the server's channel: %d", got)
 		}
 	}
 
 	// A board cannot pick it while there is none.
-	if got := status(t, admin.do(http.MethodPost, "/api/orgs/acme/repos/atlas/channel/test", map[string]string{"kind": "server"})); got != http.StatusUnprocessableEntity {
+	if got := status(t, tryChannel(t, admin, "/api/orgs/acme/repos/atlas", map[string]any{"kind": "server"})); got != http.StatusUnprocessableEntity {
 		t.Errorf("a test through an unset server channel: %d", got)
 	}
 
-	if got := status(t, admin.do(http.MethodPut, "/api/notifications", map[string]string{"kind": "ntfy", "url": recv.srv.URL, "token": "tk_server"})); got != http.StatusOK {
+	if got := status(t, onlyChannel(t, admin, serverList, map[string]any{"kind": "ntfy", "url": recv.srv.URL, "token": "tk_server"})); got != http.StatusOK {
 		t.Fatalf("setting the server's channel: %d", got)
 	}
 	got := body(t, admin.do(http.MethodGet, "/api/notifications", nil))
-	if strings.Contains(got, "tk_server") || !strings.Contains(got, `"channel_has_token":true`) || !strings.Contains(got, recv.srv.URL) {
+	if strings.Contains(got, "tk_server") || !strings.Contains(got, `"has_token":true`) || !strings.Contains(got, recv.srv.URL) {
 		t.Errorf("the server's channel read back wrongly: %s", got)
 	}
 	// It cannot be told to be itself.
-	if got := status(t, admin.do(http.MethodPut, "/api/notifications", map[string]string{"kind": "server"})); got == http.StatusOK {
+	if got := status(t, onlyChannel(t, admin, serverList, map[string]any{"kind": "server"})); got == http.StatusOK {
 		t.Errorf("the server's channel was set to itself")
 	}
 
 	// The board that chose it sends through it, with the server's token.
-	admin.do(http.MethodPost, "/api/orgs/acme/repos/atlas/channel", map[string]string{"kind": "server"}).Body.Close()
-	resp := admin.do(http.MethodPost, "/api/orgs/acme/repos/atlas/channel/test", map[string]string{"kind": "server"})
+	onlyChannel(t, admin, "/api/orgs/acme/repos/atlas", map[string]any{"kind": "server"}).Body.Close()
+	resp := tryChannel(t, admin, "/api/orgs/acme/repos/atlas", map[string]any{"kind": "server"})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("the test through the server's channel: %d %s", resp.StatusCode, body(t, resp))
 	}

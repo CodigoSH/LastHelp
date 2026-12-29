@@ -336,8 +336,10 @@ func (s *Server) routes() {
 	private("POST /api/items/{id}/issue", s.handleCreateIssue)
 	private("POST /api/items/{id}/attach", s.handleAttachIssue)
 	private("POST /api/orgs/{org}/credentials", s.handleSetCredentials)
-	private("POST /api/orgs/{org}/repos/{repo}/channel", s.handleSetNotifyChannel)
-	private("POST /api/orgs/{org}/repos/{repo}/channel/test", s.handleTestNotifyChannel)
+	private("POST /api/orgs/{org}/repos/{repo}/channels", s.handleSaveChannel)
+	private("PUT /api/orgs/{org}/repos/{repo}/channels/{id}", s.handleSaveChannel)
+	private("DELETE /api/orgs/{org}/repos/{repo}/channels/{id}", s.handleDeleteChannel)
+	private("POST /api/orgs/{org}/repos/{repo}/channels/test", s.handleTestChannel)
 
 	// Push notifications to this account's own browsers.
 	private("GET /api/push/key", s.handlePushKey)
@@ -402,12 +404,15 @@ func (s *Server) routes() {
 	// repository chooses in its own settings.
 	private("GET /api/antiabuse", s.handleGetAntiabuse)
 	private("PUT /api/antiabuse/words", s.handleSetWords)
-	private("GET /api/notifications", s.handleGetServerChannel)
+	private("GET /api/notifications", s.handleGetServerChannels)
+	private("PUT /api/notifications", s.handleSetUpdateNotice)
+	private("POST /api/notifications/channels", s.handleSaveChannel)
+	private("PUT /api/notifications/channels/{id}", s.handleSaveChannel)
+	private("DELETE /api/notifications/channels/{id}", s.handleDeleteChannel)
+	private("POST /api/notifications/test", s.handleTestChannel)
 	private("GET /api/jobs/failed", s.handleFailedJobs)
 	private("POST /api/jobs/{id}/retry", s.handleRetryJob)
 	private("DELETE /api/jobs/{id}", s.handleDiscardJob)
-	private("PUT /api/notifications", s.handleSetServerChannel)
-	private("POST /api/notifications/test", s.handleTestServerChannel)
 
 	private("GET /api/update", s.handleUpdateStatus)
 	private("POST /api/update", s.handleUpdatePerform)

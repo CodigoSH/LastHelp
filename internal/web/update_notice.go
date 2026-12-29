@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/channel"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/outbox"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/settings"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/notify"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/updater"
@@ -92,8 +94,8 @@ func (s *Server) notifyUpdate(ctx context.Context) {
 	if s.cfg.Offline || !s.updateNoticeOn() {
 		return
 	}
-	channel := s.serverChannel()
-	if !channel.Active() {
+	channels := s.channelList(channel.Server)
+	if len(channels) == 0 {
 		return
 	}
 	// A build that cannot verify an update still has an update to be told about in a
@@ -134,8 +136,16 @@ func (s *Server) notifyUpdate(ctx context.Context) {
 	}
 	sending, stop := context.WithTimeout(ctx, 20*time.Second)
 	defer stop()
-	if err := s.notifier().Send(sending, channel, msg); err != nil {
-		slog.Warn("telling the administrators about a newer version", "kind", string(channel.Kind), "error", err)
+	// Once is enough: the version counts as told when any channel took it.
+	told := false
+	for _, c := range channels {
+		if err := s.sendTo(sending, c, msg); err != nil {
+			slog.Warn("telling the administrators about a newer version", "kind", string(c.Config.Kind), "error", outbox.Redact(err.Error()))
+			continue
+		}
+		told = true
+	}
+	if !told {
 		return
 	}
 	if err := s.settings().Set(settings.UpdateNotified, release.Tag); err != nil {

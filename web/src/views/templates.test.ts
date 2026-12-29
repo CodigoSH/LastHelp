@@ -1134,9 +1134,9 @@ describe("a project's choices", () => {
 
   test("the server's channel is offered only when it would send something, and only when creating", () => {
     expect(form()).not.toContain('name="channel"');
-    expect(form({ serverChannel: { configured: false, kind: "" } })).not.toContain('name="channel"');
-    expect(form({ serverChannel: { configured: true, kind: "push" } })).toContain('name="channel"');
-    expect(form({ mode: "settings", serverChannel: { configured: true, kind: "push" } })).not.toContain('name="channel"');
+    expect(form({ serverChannel: { configured: false } })).not.toContain('name="channel"');
+    expect(form({ serverChannel: { configured: true } })).toContain('name="channel"');
+    expect(form({ mode: "settings", serverChannel: { configured: true } })).not.toContain('name="channel"');
   });
 
   test("an option that depends on one switched off is drawn off and cannot be ticked", () => {

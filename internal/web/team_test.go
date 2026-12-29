@@ -141,8 +141,7 @@ func TestACollaboratorNeitherSeesNorChangesTheTeam(t *testing.T) {
 func TestARepositoryPageSaysWhatEachRoleMayDo(t *testing.T) {
 	admin, owner, collaborator := teamSetup(t)
 
-	if got := status(t, admin.do(http.MethodPost, "/api/orgs/acme/repos/atlas/channel",
-		map[string]string{"kind": "ntfy", "url": "https://ntfy.example/secret-topic", "token": "tk_very_secret"})); got != http.StatusOK {
+	if got := status(t, onlyChannel(t, admin, "/api/orgs/acme/repos/atlas", map[string]any{"kind": "ntfy", "url": "https://ntfy.example/secret-topic", "token": "tk_very_secret"})); got != http.StatusOK {
 		t.Fatalf("setting the channel: %d", got)
 	}
 
@@ -163,10 +162,10 @@ func TestARepositoryPageSaysWhatEachRoleMayDo(t *testing.T) {
 		if sees := strings.Contains(text, "secret-topic"); sees != (name != "collaborator") {
 			t.Errorf("the channel's address reached the wrong readers, %s: %s", name, text)
 		}
-		if name != "collaborator" && !strings.Contains(text, `"channel_has_token":true`) {
+		if name != "collaborator" && !strings.Contains(text, `"has_token":true`) {
 			t.Errorf("a manager is not told a token is saved: %s", text)
 		}
-		if !strings.Contains(text, `"channel":"ntfy"`) {
+		if !strings.Contains(text, `"kind":"ntfy"`) {
 			t.Errorf("the page does not say which channel is set, to %s: %s", name, text)
 		}
 		wantManage := name != "collaborator"

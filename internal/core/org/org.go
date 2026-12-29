@@ -123,11 +123,6 @@ type Repository struct {
 	Votes         bool
 	RoadmapPublic bool
 
-	// NotifyConfig is the channel this board's team reads, stored as JSON. It
-	// is opaque here on purpose: the domain has no business knowing what a
-	// Gotify token is.
-	NotifyConfig string
-
 	// Icon is a data URL, or empty for the initials of its name.
 	Icon string
 
@@ -288,7 +283,7 @@ func (s Store) RepositoryBySlugs(orgSlug, repoSlug string) (Repository, error) {
 	return s.scanRepository(s.DB.QueryRow(`
 		SELECT r.id, r.org_id, r.slug, r.name, r.forge_repo,
 		       r.accepts_bugs, r.accepts_ideas, r.accepts_images, r.asks_version, r.asks_steps, r.votes_on, r.roadmap_public,
-		       r.notify_config, r.icon, r.is_private, r.created_at
+		       r.icon, r.is_private, r.created_at
 		FROM repository r
 		JOIN organization o ON o.id = r.org_id
 		WHERE o.slug = ? AND r.slug = ?`, NormaliseSlug(orgSlug), NormaliseSlug(repoSlug)))
@@ -298,7 +293,7 @@ func (s Store) RepositoryByID(id int64) (Repository, error) {
 	return s.scanRepository(s.DB.QueryRow(`
 		SELECT id, org_id, slug, name, forge_repo,
 		       accepts_bugs, accepts_ideas, accepts_images, asks_version, asks_steps, votes_on, roadmap_public,
-		       notify_config, icon, is_private, created_at
+		       icon, is_private, created_at
 		FROM repository WHERE id = ?`, id))
 }
 
@@ -306,7 +301,7 @@ func (s Store) ListRepositories(orgID int64) ([]Repository, error) {
 	rows, err := s.DB.Query(`
 		SELECT id, org_id, slug, name, forge_repo,
 		       accepts_bugs, accepts_ideas, accepts_images, asks_version, asks_steps, votes_on, roadmap_public,
-		       notify_config, icon, is_private, created_at
+		       icon, is_private, created_at
 		FROM repository WHERE org_id = ? ORDER BY name COLLATE NOCASE, id`, orgID)
 	if err != nil {
 		return nil, fmt.Errorf("listing repositories: %w", err)
@@ -358,7 +353,7 @@ func scanRepositoryRow(row scanner) (Repository, error) {
 	var created int64
 	err := row.Scan(&r.ID, &r.OrgID, &r.Slug, &r.Name, &r.ForgeRepo,
 		&r.AcceptsBugs, &r.AcceptsIdeas, &r.AcceptsImages, &r.AsksVersion, &r.AsksSteps, &r.Votes, &r.RoadmapPublic,
-		&r.NotifyConfig, &r.Icon, &r.Private, &created)
+		&r.Icon, &r.Private, &created)
 	if err != nil {
 		return Repository{}, err
 	}
@@ -372,22 +367,6 @@ func isUnique(err error) bool {
 
 func isForeignKey(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "FOREIGN KEY constraint failed")
-}
-
-// SetNotifyConfig stores the channel a board's team reads.
-//
-// Stored as opaque JSON: this package does not know what a Gotify token is, and
-// the less of the notification setup that reaches the domain the fewer places
-// there are to leak one.
-func (s Store) SetNotifyConfig(repoID int64, config string) error {
-	res, err := s.DB.Exec(`UPDATE repository SET notify_config = ? WHERE id = ?`, config, repoID)
-	if err != nil {
-		return fmt.Errorf("storing the notification channel: %w", err)
-	}
-	if n, err := res.RowsAffected(); err == nil && n == 0 {
-		return ErrNotFound
-	}
-	return nil
 }
 
 // RenameOrganization changes what an organisation is called, and nothing else.
@@ -534,7 +513,7 @@ func (s Store) ListBoards() ([]Board, error) {
 	rows, err := s.DB.Query(`
 		SELECT r.id, r.org_id, r.slug, r.name, r.forge_repo,
 		       r.accepts_bugs, r.accepts_ideas, r.accepts_images, r.asks_version, r.asks_steps, r.votes_on, r.roadmap_public,
-		       r.notify_config, r.icon, r.is_private, r.created_at,
+		       r.icon, r.is_private, r.created_at,
 		       o.slug, o.name, o.is_private
 		FROM repository r
 		JOIN organization o ON o.id = r.org_id
@@ -550,7 +529,7 @@ func (s Store) ListBoards() ([]Board, error) {
 		var created int64
 		err := rows.Scan(&b.ID, &b.OrgID, &b.Slug, &b.Name, &b.ForgeRepo,
 			&b.AcceptsBugs, &b.AcceptsIdeas, &b.AcceptsImages, &b.AsksVersion, &b.AsksSteps, &b.Votes, &b.RoadmapPublic,
-			&b.NotifyConfig, &b.Icon, &b.Private, &created,
+			&b.Icon, &b.Private, &created,
 			&b.OrgSlug, &b.OrgName, &b.OrgPrivate)
 		if err != nil {
 			return nil, fmt.Errorf("listing boards: %w", err)

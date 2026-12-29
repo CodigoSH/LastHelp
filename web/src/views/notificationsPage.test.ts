@@ -6,7 +6,7 @@ import type { PushView } from "../services/pushClient";
 
 const text = { t: (k: string) => `[${k}]`, number: (n: number) => String(n), dateTime: () => "when", age: () => "1m" } as never;
 
-const channel = { kind: "ntfy", channel_url: "https://ntfy.example/a", channel_to: "", channel_has_token: false };
+const channel = { channels: [{ id: 7, kind: "ntfy", url: "https://ntfy.example/a" }], updates: false };
 const ready: PushView = { support: "ready", devices: [], thisDevice: null };
 
 const shell = (over: Partial<ShellSpec>): string =>
@@ -67,9 +67,37 @@ describe("the page", () => {
     expect(html).toContain("data-push-toggle");
     expect(html).toContain('href="/panel/notifications/channel"');
     const inner = notificationsScreen(channel, ready, text, "channel");
-    expect(inner).toContain('class="channel"');
+    expect(inner).toContain('href="/panel/notifications/channel/7"');
+    expect(inner).toContain('href="/panel/notifications/channel/new"');
     expect(inner).toContain('class="set-back" href="/panel/notifications"');
     expect(inner).not.toContain("data-push-toggle");
+
+    const saved = notificationsScreen(channel, ready, text, "7");
+    expect(saved).toContain('class="channel"');
+    expect(saved).toContain('data-id="7"');
+    expect(saved).toContain("data-channel-delete");
+    expect(saved).toContain('class="set-back" href="/panel/notifications/channel"');
+    const fresh = notificationsScreen(channel, ready, text, "new");
+    expect(fresh).toContain('class="channel"');
+    expect(fresh).not.toContain("data-channel-delete");
+  });
+
+  test("a list says how each channel did, and stops at ten", () => {
+    const failed = notificationsScreen({ channels: [{ id: 1, kind: "ntfy", last_at: 5, error: "error.channel_denied" }], updates: false }, null, text, "channel");
+    expect(failed).toContain('<span class="is-warn">when · [error.channel_denied]</span>');
+    const sent = notificationsScreen({ channels: [{ id: 1, kind: "ntfy", last_at: 5 }], updates: true }, null, text, "channel");
+    expect(sent).toContain('<span class="is-ok">[channels.sentAt]</span>');
+    expect(sent).toContain('name="updates" checked');
+    const none = notificationsScreen({ channels: [], updates: false }, null, text, "channel");
+    expect(none).not.toContain("data-channel-updates");
+    const full = { channels: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, kind: "ntfy" })), updates: false };
+    expect(notificationsScreen(full, null, text, "channel")).not.toContain("data-channel-add");
+  });
+
+  test("a kind that points nowhere of its own is not offered twice", () => {
+    const list = { channels: [{ id: 1, kind: "push" }], updates: false };
+    expect(notificationsScreen(list, null, text, "new")).not.toContain('value="push"');
+    expect(notificationsScreen(list, null, text, "1")).toContain('value="push"');
   });
 
   test("an owner or a collaborator has the devices and no channel to set", () => {

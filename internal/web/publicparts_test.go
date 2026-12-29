@@ -233,7 +233,7 @@ func TestAPrivateRoadmapIsNotLinkedFromTheFrontPageToStrangers(t *testing.T) {
 func TestANewBoardCanStartWithNoChannel(t *testing.T) {
 	team := newInstance(t)
 	team.claim()
-	if got := status(t, team.do(http.MethodPut, "/api/notifications", map[string]any{"kind": "webhook", "url": "https://hooks.example.com/x"})); got != http.StatusOK {
+	if got := status(t, onlyChannel(t, team, serverList, map[string]any{"kind": "webhook", "url": "https://hooks.example.com/x"})); got != http.StatusOK {
 		t.Fatalf("setting the server's channel: %d", got)
 	}
 	team.createOrg("codigosh")
@@ -242,7 +242,8 @@ func TestANewBoardCanStartWithNoChannel(t *testing.T) {
 
 	config := func(slug string) string {
 		var c string
-		if err := team.db().QueryRow(`SELECT notify_config FROM repository WHERE slug = ?`, slug).Scan(&c); err != nil {
+		if err := team.db().QueryRow(`SELECT COALESCE(group_concat(c.config), '') FROM repository r
+			LEFT JOIN channel c ON c.repo_id = r.id WHERE r.slug = ?`, slug).Scan(&c); err != nil {
 			t.Fatal(err)
 		}
 		return c

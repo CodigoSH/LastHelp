@@ -9,9 +9,9 @@ import (
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/account"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/authz"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/channel"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/item"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/org"
-	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/notify"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/web/middleware"
 )
 
@@ -61,7 +61,7 @@ func (s *Server) handleRepositoryPanel(w http.ResponseWriter, r *http.Request) {
 		// Which channel. The address and the recipient go only to whoever may
 		// change them, and the token to nobody: an endpoint that returns a stored
 		// token is a way to read one.
-		"channel":      channelKind(repo.NotifyConfig),
+		"channels":     channelViews(s.channelList(repo.ID), canManage),
 		"pending":      counts[string(item.Pending)],
 		"organization": map[string]any{"slug": organisation.Slug, "name": organisation.Name, "forge": organisation.Forge, "private": organisation.Private},
 		"can_manage":   canManage,
@@ -77,26 +77,11 @@ func (s *Server) handleRepositoryPanel(w http.ResponseWriter, r *http.Request) {
 	}
 	body["fields"] = describeQuestions(own)
 	if canManage {
-		for key, value := range channelDetails(repo.NotifyConfig) {
-			body[key] = value
-		}
-		// Whether "the server's" channel can be chosen, and what it is, so the
-		// picker says so instead of offering something that would send nothing.
-		server := s.serverChannel()
-		body["server_channel"] = map[string]any{"configured": server.Active(), "kind": string(server.Kind)}
+		// Whether "the server's" can be put on the list, so the picker says so
+		// instead of offering something that would send nothing.
+		body["server_channel"] = map[string]any{"configured": len(s.channelList(channel.Server)) > 0}
 	}
 	writeJSON(w, http.StatusOK, body)
-}
-
-// channelDetails is what a channel form needs to show itself again: where it
-// points and whether a token is saved, and never the token.
-func channelDetails(stored string) map[string]any {
-	cfg := notify.Parse(stored)
-	return map[string]any{
-		"channel_url":       cfg.URL,
-		"channel_to":        cfg.To,
-		"channel_has_token": cfg.Token != "",
-	}
 }
 
 // projectRows is the projects of one organisation this person may triage, each
@@ -181,8 +166,7 @@ func (s *Server) handleOrganizationPanel(w http.ResponseWriter, r *http.Request)
 	// Whether a new project can start on the server's channel, so the create
 	// dialog offers that choice only when it would send something.
 	if manage {
-		server := s.serverChannel()
-		body["server_channel"] = map[string]any{"configured": server.Active(), "kind": string(server.Kind)}
+		body["server_channel"] = map[string]any{"configured": len(s.channelList(channel.Server)) > 0}
 	}
 
 	// Where the forge is and whether it is connected, for whoever runs it:
@@ -274,13 +258,6 @@ func (s *Server) handleOrganizationsPanel(w http.ResponseWriter, r *http.Request
 		"can_add":       actor.Can(authz.ManageServer, authz.Scope{}),
 		"can_delete":    actor.Can(authz.ManageServer, authz.Scope{}),
 	})
-}
-
-// channelKind reads which channel a stored configuration is, and nothing else.
-// Through the notifier's own reader: a second parser of the same JSON is the
-// kind of copy that reads a key the other spells differently.
-func channelKind(stored string) string {
-	return string(notify.Parse(stored).Kind)
 }
 
 // handleTeam says who works in one organisation, and on which of its

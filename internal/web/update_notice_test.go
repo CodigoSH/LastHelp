@@ -90,7 +90,7 @@ func noticeSetup(t *testing.T, on bool) (*instance, *Server, *releaseForge, *not
 	forge := newReleaseForge(t, "v1.1.0")
 	srv.releaseAPI = forge.srv.URL
 	hook := newNoticeReceiver(t)
-	resp := team.do(http.MethodPut, "/api/notifications", map[string]any{"kind": "webhook", "url": hook.srv.URL, "updates": on})
+	resp := onlyChannel(t, team, serverList, map[string]any{"kind": "webhook", "url": hook.srv.URL, "updates": on})
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("setting the server's channel: %d", resp.StatusCode)
@@ -172,7 +172,7 @@ func TestTheNoticeThroughPushGoesToAdministratorsInTheirLanguage(t *testing.T) {
 	team.createOrg("codigosh")
 	team.createRepo("codigosh", "lastboard")
 	grantOnBoard(t, team, "helper", "lastboard")
-	resp := team.do(http.MethodPut, "/api/notifications", map[string]any{"kind": "push", "updates": true})
+	resp := onlyChannel(t, team, serverList, map[string]any{"kind": "push", "updates": true})
 	_ = resp.Body.Close()
 
 	// Nobody has a device yet: not told, and not marked.
@@ -223,7 +223,7 @@ func TestOnlyAnAdministratorTurnsTheNoticeOnAndAnAbsentFieldLeavesIt(t *testing.
 	grantOnBoard(t, team, "helper", "lastboard")
 	helper := team.signInAs("helper")
 
-	if got := status(t, helper.do(http.MethodPut, "/api/notifications", map[string]any{"kind": "", "updates": false})); got != http.StatusForbidden {
+	if got := status(t, onlyChannel(t, helper, serverList, map[string]any{"kind": "", "updates": false})); got != http.StatusForbidden {
 		t.Errorf("a collaborator changed the server's channel: %d", got)
 	}
 	if !srv.updateNoticeOn() {
@@ -231,7 +231,7 @@ func TestOnlyAnAdministratorTurnsTheNoticeOnAndAnAbsentFieldLeavesIt(t *testing.
 	}
 
 	// A page that does not know the field.
-	resp := team.do(http.MethodPut, "/api/notifications", map[string]any{"kind": "ntfy", "url": "https://ntfy.sh/acme"})
+	resp := onlyChannel(t, team, serverList, map[string]any{"kind": "ntfy", "url": "https://ntfy.sh/acme"})
 	_ = resp.Body.Close()
 	if !srv.updateNoticeOn() {
 		t.Error("a save without the field turned the notice off")
@@ -241,7 +241,7 @@ func TestOnlyAnAdministratorTurnsTheNoticeOnAndAnAbsentFieldLeavesIt(t *testing.
 		t.Errorf("the channel reads back updates=%v, want true", got["updates"])
 	}
 
-	resp = team.do(http.MethodPut, "/api/notifications", map[string]any{"kind": "ntfy", "url": "https://ntfy.sh/acme", "updates": false})
+	resp = onlyChannel(t, team, serverList, map[string]any{"kind": "ntfy", "url": "https://ntfy.sh/acme", "updates": false})
 	_ = resp.Body.Close()
 	if srv.updateNoticeOn() {
 		t.Error("asking for it off left it on")
@@ -273,7 +273,7 @@ func TestTurningTheNoticeOnTellsAtOnceWhenTheWatcherIsRunning(t *testing.T) {
 	team, srv, _, hook := noticeSetup(t, false)
 	srv.watching.Store(true)
 
-	resp := team.do(http.MethodPut, "/api/notifications", map[string]any{"kind": "webhook", "url": hook.srv.URL, "updates": true})
+	resp := onlyChannel(t, team, serverList, map[string]any{"kind": "webhook", "url": hook.srv.URL, "updates": true})
 	_ = resp.Body.Close()
 
 	deadline := time.Now().Add(5 * time.Second)

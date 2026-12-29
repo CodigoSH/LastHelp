@@ -48,7 +48,7 @@ const (
 // A function rather than a dependency on the notification package, so the
 // domain stays free of channels, tokens and HTTP: it says what happened, and
 // something outside decides where that goes.
-type Announcer func(ctx context.Context, repoID int64, title, body, url string) error
+type Announcer func(ctx context.Context, repoID, channelID int64, title, body, url string) error
 
 // AssigneeTeller tells one account that a report is theirs to look after. It
 // goes to that person and to nobody else: not to the board's channel, which the
@@ -84,6 +84,8 @@ type Bridge struct {
 	// Announce is optional: an instance with no channel configured simply has
 	// nothing here, and the job finishes doing nothing.
 	Announce Announcer
+	// Channels lists where a project's messages go.
+	Channels func(repoID int64) []int64
 
 	// Tell is optional in the same way. With no mail relay there is nothing to
 	// tell anybody with, which is why the form never offers the address field
@@ -108,6 +110,9 @@ type announcePayload struct {
 	// What happened, when it is not a new report. Empty for the original job,
 	// which is what jobs queued before this field existed carry.
 	What string `json:"what,omitempty"`
+	// The one channel to tell, when a project has several and this is one of
+	// the messages they were split into.
+	Channel int64 `json:"channel,omitempty"`
 }
 
 type assigneePayload struct {
@@ -239,7 +244,7 @@ func (b Bridge) run(ctx context.Context, job outbox.Job, now time.Time) error {
 		if err := json.Unmarshal([]byte(job.Payload), &payload); err != nil {
 			return fmt.Errorf("unreadable payload: %w", err)
 		}
-		return b.announce(ctx, payload.ItemID, payload.What)
+		return b.announce(ctx, payload, now)
 
 	case JobTellAssignee:
 		var payload assigneePayload
@@ -424,12 +429,12 @@ func Fingerprint(issue forge.Issue) string {
 // the submission. A notification containing the whole report is a notification
 // that delivers spam to wherever the team reads it — which is the one place the
 // moderation queue was supposed to keep it out of.
-func (b Bridge) announce(ctx context.Context, itemID int64, what string) error {
+func (b Bridge) announce(ctx context.Context, job announcePayload, now time.Time) error {
 	if b.Announce == nil {
 		return nil
 	}
 
-	it, err := b.Items.ByID(itemID)
+	it, err := b.Items.ByID(job.ItemID)
 	// Deleted while the message waited: nothing left to tell, and not a failure.
 	if errors.Is(err, item.ErrNotFound) {
 		return nil
@@ -438,6 +443,7 @@ func (b Bridge) announce(ctx context.Context, itemID int64, what string) error {
 		return err
 	}
 
+	what := job.What
 	link := ""
 	if b.PublicURL != "" {
 		link = strings.TrimSuffix(b.PublicURL, "/") + "/i/" + it.PublicID
@@ -445,7 +451,21 @@ func (b Bridge) announce(ctx context.Context, itemID int64, what string) error {
 	if what == "" {
 		what = string(it.Kind)
 	}
-	return b.Announce(ctx, it.RepoID, it.Title, what, link)
+	// Several channels become a message each, so that one that fails is tried
+	// again on its own.
+	if job.Channel == 0 && b.Channels != nil {
+		if ids := b.Channels(it.RepoID); len(ids) > 1 {
+			for _, id := range ids {
+				one := job
+				one.Channel = id
+				if err := b.Queue.Enqueue(JobAnnounce, one, now); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}
+	return b.Announce(ctx, it.RepoID, job.Channel, it.Title, what, link)
 }
 
 // tellAssignee tells an account a report is theirs, if it still is: given to

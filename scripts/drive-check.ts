@@ -1253,7 +1253,7 @@ async function main() {
       notificaciones.dispositivos && notificaciones.canal && perfilSinPush === true,
     JSON.stringify({ ...notificaciones, perfilSinPush }),
   );
-  await goTo("/panel/notifications/channel", "form.channel");
+  await goTo("/panel/notifications/channel/new", "form.channel");
   const servidor = await evaluate(`
     const f = document.querySelector("form.channel");
     const kind = f.querySelector("#chan-kind");
@@ -1263,6 +1263,9 @@ async function main() {
     f.querySelector("#chan-token").value = "tk_server_drive";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
     await new Promise(r => setTimeout(r, 1100));
+    // Saving goes back to the list, whose row leads to the channel again.
+    document.querySelector("[data-channel-row]")?.click();
+    await new Promise(r => setTimeout(r, 900));
     const g = document.querySelector("form.channel");
     const res = { url: g.querySelector("#chan-url")?.value ?? "", token: g.querySelector("#chan-token")?.value ?? "",
       guardado: g.querySelector("#chan-token")?.value === "••••••••",
@@ -1270,9 +1273,7 @@ async function main() {
     // Off again, so nothing afterwards delivers anywhere.
     const csrf = document.cookie.split(";").map(c => c.trim())
       .find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
-    await fetch("/api/notifications", { method: "PUT",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-      body: JSON.stringify({ kind: "" }) });
+    await fetch("/api/notifications/channels/" + g.dataset.id, { method: "DELETE", headers: { "X-CSRF-Token": csrf } });
     return res;
   `);
   check(
@@ -3857,7 +3858,7 @@ async function main() {
   );
 
   // The channel: chosen here, said back as chosen, and never read back.
-  await goTo("/panel/codigosh/repos/lastboard/channel", "form.channel");
+  await goTo("/panel/codigosh/repos/lastboard/channel/new", "form.channel");
   const canal = await evaluate(`
     const f = document.querySelector("form.channel");
     const kind = f.querySelector("#chan-kind");
@@ -3867,17 +3868,18 @@ async function main() {
     f.querySelector("#chan-token").value = "tk_drive";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
     await new Promise(r => setTimeout(r, 1100));
-    const elegido = document.querySelector("#chan-kind")?.value ?? "";
-    const url = document.querySelector("#chan-url")?.value ?? "";
-    // Back to none, so nothing afterwards tries to deliver anywhere.
+    [...document.querySelectorAll("[data-channel-row]")].at(-1)?.click();
+    await new Promise(r => setTimeout(r, 900));
+    const g = document.querySelector("form.channel");
+    const elegido = g.querySelector("#chan-kind")?.value ?? "";
+    const url = g.querySelector("#chan-url")?.value ?? "";
+    const quitar = g.querySelector("#chan-token")?.value === "••••••••";
+    const prueba = !!g.querySelector("[data-channel-test]");
+    const token = g.querySelector("#chan-token")?.value ?? "";
+    // Removed, so nothing afterwards tries to deliver anywhere.
     const csrf = document.cookie.split(";").map(c => c.trim())
       .find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
-    await fetch("/api/orgs/codigosh/repos/lastboard/channel", { method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-      body: JSON.stringify({ kind: "" }) });
-    const quitar = document.querySelector("#chan-token")?.value === "••••••••";
-    const prueba = !!document.querySelector("[data-channel-test]");
-    const token = document.querySelector("#chan-token")?.value ?? "";
+    await fetch("/api/orgs/codigosh/repos/lastboard/channels/" + g.dataset.id, { method: "DELETE", headers: { "X-CSRF-Token": csrf } });
     return { elegido, url, quitar, prueba, token };
   `);
   check(

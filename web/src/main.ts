@@ -968,7 +968,7 @@ function newProjectBody(data: FormData): Record<string, unknown> {
  * summary say what it now comes to. Only the cards, the boxes' states and the
  * summary are repainted — never the fields, so nothing typed is lost.
  */
-function wireProjectOptions(serverChannel?: { configured: boolean; kind: string }): void {
+function wireProjectOptions(serverChannel?: { configured: boolean }): void {
   for (const box of root?.querySelectorAll<HTMLElement>("[data-project-options]") ?? []) {
     const custom = box.querySelector<HTMLDetailsElement>("[data-custom]");
     let chosen: ReturnType<typeof presetOf> = presetOf(optionsIn(box));
@@ -986,7 +986,7 @@ function wireProjectOptions(serverChannel?: { configured: boolean; kind: string 
       if (presets) presets.innerHTML = views.projectPresets(text, chosen);
       const channelSelect = box.querySelector<HTMLSelectElement>("[data-channel]");
       const channel = box.dataset.mode === "create" && serverChannel?.configured
-        ? { server: channelSelect?.value !== "none", kind: serverChannel.kind }
+        ? { server: channelSelect?.value !== "none" }
         : undefined;
       const summary = box.querySelector("[data-summary]");
       if (summary) summary.innerHTML = views.projectSummary(text, o, channel);
@@ -1978,6 +1978,9 @@ async function draw(): Promise<void> {
     if (parts[0] === "panel" && parts[1] === "people" && parts.length === 3) return await showPeople(Number(parts[2]));
     if (parts[0] === "panel" && parts[1] === "antiabuse" && parts.length === 3) return await showAntiabuse(false, parts[2]);
     if (parts[0] === "panel" && parts[1] === "notifications" && parts.length === 3) return await showNotifications(parts[2]);
+    if (parts[0] === "panel" && parts[1] === "notifications" && parts[2] === "channel" && parts.length === 4) {
+      return await showNotifications(parts[3]);
+    }
     if (path === "/panel/appearance") return await showAppearance();
     if (path === "/panel/people") return await showPeople();
     if (path === "/panel/organizations") return await showOrganizationsPanel();
@@ -2006,6 +2009,9 @@ async function draw(): Promise<void> {
     }
     if (parts[0] === "panel" && parts[2] === "repos" && parts[1] && parts[3] && parts.length === 5) {
       return await showPanelRepository(parts[1], parts[3], parts[4]);
+    }
+    if (parts[0] === "panel" && parts[2] === "repos" && parts[1] && parts[3] && parts[4] === "channel" && parts.length === 6) {
+      return await showPanelRepository(parts[1], parts[3], `channel/${parts[5]}`);
     }
     if (parts[0] === "i" && parts[1]) return await showItem(parts[1]);
     if (parts[0] === "list" && parts[1] && parts.length === 2) return await showList(parts[1]);
@@ -3495,6 +3501,27 @@ function wirePush(view: PushView | null, again: () => Promise<void>): void {
 }
 
 /** Choosing where a board's team is told something arrived. */
+/** The form of one channel of the list at `list`: saved there, tried at `test`, removed from there. */
+function wireChannelForm(list: string, test: string, done: () => void): void {
+  const id = root?.querySelector<HTMLFormElement>("form.channel")?.dataset.id;
+  wireChannel(
+    {
+      save: (data) => (id ? api.put(`${list}/${id}`, data) : api.post(list, data)),
+      test: (data) => api.post(test, data),
+    },
+    async () => done(),
+  );
+  root?.querySelector<HTMLButtonElement>("[data-channel-delete]")?.addEventListener("click", async () => {
+    if (!(await askConfirm(i18n.t("action.delete"), i18n.t("channels.deleteConfirm")))) return;
+    try {
+      await api.del(`${list}/${id}`);
+      done();
+    } catch (err) {
+      report(err);
+    }
+  });
+}
+
 function wireChannel(
   where: { save: (data: Record<string, unknown>) => Promise<unknown>; test: (data: Record<string, unknown>) => Promise<unknown> },
   saved?: () => Promise<void>,
@@ -3507,7 +3534,6 @@ function wireChannel(
   const mail = form.querySelector<HTMLDivElement>(".channel-mail");
   const serverNote = form.querySelector<HTMLParagraphElement>("[data-channel-server]");
   const pushNote = form.querySelector<HTMLParagraphElement>("[data-channel-push]");
-  const updatesRow = form.querySelector<HTMLElement>("[data-channel-updates]");
   const errorLine = form.querySelector<HTMLParagraphElement>(".form-error");
   const result = form.querySelector<HTMLParagraphElement>(".channel-result");
   const testButton = form.querySelector<HTMLButtonElement>("[data-channel-test]");
@@ -3521,9 +3547,6 @@ function wireChannel(
     if (mail) mail.hidden = value !== "smtp";
     if (serverNote) serverNote.hidden = value !== "server";
     if (pushNote) pushNote.hidden = value !== "push";
-    // A notice about a new version needs a channel to go through.
-    if (updatesRow) updatesRow.hidden = value === "";
-    if (testButton) testButton.hidden = value === "";
   };
   kind?.addEventListener("change", sync);
   sync();
@@ -3552,8 +3575,8 @@ function wireChannel(
       },
       hadToken(),
     );
-    // Only the server's own form has the switch; a repository's sends nothing about it.
-    if (updatesRow) payload.updates = form.querySelector<HTMLInputElement>('input[name="updates"]')?.checked === true;
+    // A saved channel is named, so that its stored token can be the one tried.
+    if (form.dataset.id) payload.id = Number(form.dataset.id);
     return payload;
   };
   // The failure stays beside the form as well as toasting: it is about what was
@@ -5173,33 +5196,37 @@ async function showNotifications(page = ""): Promise<void> {
   }
   // What this account's devices are doing: left out of the page, not an error on it, when it cannot be read.
   const push = await loadPush().catch(() => null);
-  // The channel every repository can choose is the administrator's alone, and so is the card that sets it.
-  const channel = isAdministrator()
-    ? ((await api
-        .get<{ kind: string; channel_url: string; channel_to: string; channel_has_token: boolean; updates: boolean }>("/api/notifications")
-        .catch(() => null)) ?? { kind: "", channel_url: "", channel_to: "", channel_has_token: false, updates: false })
+  // The channels every repository can choose are the administrator's alone, and so is the card that sets them.
+  const channels = isAdministrator()
+    ? ((await api.get<views.ServerChannels>("/api/notifications").catch(() => null)) ?? { channels: [], updates: false })
     : null;
 
-  if (page && (page !== "channel" || !channel)) return go("/panel/notifications");
+  const known = page === "channel" || page === "new" || channels?.channels.some((c) => String(c.id) === page);
+  if (page && (!channels || !known)) return go("/panel/notifications");
   // What the server gave up on sending, which is the administrator's to try again.
   const failed =
     !page && isAdministrator()
       ? ((await api.get<{ jobs: views.FailedJob[] }>("/api/jobs/failed").catch(() => null))?.jobs ?? [])
       : [];
-  await showInShell(views.notificationsScreen(channel, push, text, page, failed), "/panel/notifications");
+  await showInShell(views.notificationsScreen(channels, push, text, page, failed), "/panel/notifications");
   const again = () => showNotifications(page);
   if (!page) {
     wirePush(push, again);
     wireFailedJobs(again);
   }
-  if (page) {
-    wireChannel(
-      {
-        save: (data) => api.put("/api/notifications", data),
-        test: (data) => api.post("/api/notifications/test", data),
-      },
-      again,
-    );
+  if (page === "channel") {
+    const box = root?.querySelector<HTMLInputElement>('[data-channel-updates] input[name="updates"]');
+    box?.addEventListener("change", async () => {
+      try {
+        await api.put("/api/notifications", { updates: box.checked });
+        toast(i18n.t("panel.saved"));
+      } catch (err) {
+        report(err);
+        await again();
+      }
+    });
+  } else if (page) {
+    wireChannelForm("/api/notifications/channels", "/api/notifications/test", () => go("/panel/notifications/channel"));
   }
 }
 
@@ -5554,14 +5581,7 @@ async function showPanelRepository(orgSlug: string, repoSlug: string, page = "")
   wireIconPicker();
   if (repo.can_manage) wireQuestions(base, repo.fields ?? []);
 
-  const channelURL = `${base}/channel`;
-  wireChannel(
-    {
-      save: (data) => api.post(channelURL, data),
-      test: (data) => api.post(`${channelURL}/test`, data),
-    },
-    render,
-  );
+  wireChannelForm(`${base}/channels`, `${base}/channels/test`, () => go(`/panel/${orgSlug}/repos/${repoSlug}/channel`));
 
   const teamURL = `/api/orgs/${encodeURIComponent(orgSlug)}/team`;
   onSubmit("form.team-add", async (data) => {

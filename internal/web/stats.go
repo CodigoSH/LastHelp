@@ -4,11 +4,13 @@ import (
 	"database/sql"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/authz"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/channel"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/item"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/org"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/notify"
@@ -345,37 +347,9 @@ func (s *Server) pushBoards(repoIDs []int64) (int, error) {
 	if len(repoIDs) == 0 {
 		return 0, nil
 	}
-	in := strings.TrimSuffix(strings.Repeat("?,", len(repoIDs)), ",")
-	args := make([]any, 0, len(repoIDs))
-	for _, id := range repoIDs {
-		args = append(args, id)
-	}
-	rows, err := s.db.Query(`SELECT notify_config FROM repository WHERE id IN (`+in+`)`, args...)
-	if err != nil {
-		return 0, err
-	}
-	// Read all of them and let go of the connection before asking what the server's channel is: that is a
-	// second question to the same database, and with the first still open it waits for a connection the
-	// first is holding.
-	var stored []string
-	for rows.Next() {
-		var one string
-		if err := rows.Scan(&one); err != nil {
-			_ = rows.Close()
-			return 0, err
-		}
-		stored = append(stored, one)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return 0, err
-	}
-	if err := rows.Close(); err != nil {
-		return 0, err
-	}
 	n := 0
-	for _, one := range stored {
-		if s.channelFor(one).Kind == notify.Push {
+	for _, id := range repoIDs {
+		if slices.ContainsFunc(s.targets(id), func(c channel.Channel) bool { return c.Config.Kind == notify.Push }) {
 			n++
 		}
 	}
@@ -581,7 +555,7 @@ func (s *Server) handleOverviewBoards(w http.ResponseWriter, r *http.Request) {
 			Org: b.org.Slug, Repo: b.repo.Slug, Name: b.repo.Name, Organization: b.org.Name,
 			StatusesByKind: map[string]map[string]int{string(item.Idea): {}, string(item.Bug): {}},
 			Forge:          string(b.org.Forge),
-			Channel:        string(notify.Parse(b.repo.NotifyConfig).Kind),
+			Channel:        s.kindsOf(b.repo.ID),
 		})
 	}
 	fail := func(what string, err error) {
@@ -715,4 +689,13 @@ func (s *Server) handleOverviewBoards(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"boards": out})
+}
+
+// kindsOf names the channels on a project's list.
+func (s *Server) kindsOf(repo int64) string {
+	kinds := []string{}
+	for _, c := range s.channelList(repo) {
+		kinds = append(kinds, string(c.Config.Kind))
+	}
+	return strings.Join(kinds, ",")
 }

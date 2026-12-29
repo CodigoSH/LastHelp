@@ -372,7 +372,7 @@ func TestACommentWaitingIsAnnouncedToTheTeam(t *testing.T) {
 	b, _, it := setup(t, org.ForgeNone)
 
 	var kinds []string
-	b.Announce = func(_ context.Context, _ int64, _, kind, _ string) error {
+	b.Announce = func(_ context.Context, _, _ int64, _, kind, _ string) error {
 		kinds = append(kinds, kind)
 		return nil
 	}

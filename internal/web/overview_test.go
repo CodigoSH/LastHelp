@@ -102,10 +102,10 @@ func TestTheOverviewCountsTheBoardsThatTellTheirTeamByPush(t *testing.T) {
 	}
 
 	// One board of each organisation: atlas chose Push; elsewhere takes the server's channel, which is not set.
-	if got := status(t, admin.do(http.MethodPost, "/api/orgs/acme/repos/atlas/channel", map[string]string{"kind": "push"})); got != http.StatusOK {
+	if got := status(t, onlyChannel(t, admin, "/api/orgs/acme/repos/atlas", map[string]any{"kind": "push"})); got != http.StatusOK {
 		t.Fatalf("choosing Push for atlas: %d", got)
 	}
-	if got := status(t, admin.do(http.MethodPost, "/api/orgs/other/repos/elsewhere/channel", map[string]string{"kind": "server"})); got != http.StatusOK {
+	if got := status(t, onlyChannel(t, admin, "/api/orgs/other/repos/elsewhere", map[string]any{"kind": "server"})); got != http.StatusOK {
 		t.Fatalf("choosing the server's channel: %d", got)
 	}
 	for who, got := range map[string]float64{"the administrator": count(admin), "an owner": count(owner), "a collaborator": count(collaborator)} {
@@ -116,7 +116,7 @@ func TestTheOverviewCountsTheBoardsThatTellTheirTeamByPush(t *testing.T) {
 
 	// The server's channel becomes Push: the board that took it now counts, for the administrator, who sees
 	// it; not for the owner of the other organisation's neighbour, who never could.
-	if got := status(t, admin.do(http.MethodPut, "/api/notifications", map[string]string{"kind": "push"})); got != http.StatusOK {
+	if got := status(t, onlyChannel(t, admin, serverList, map[string]any{"kind": "push"})); got != http.StatusOK {
 		t.Fatalf("setting the server's channel to Push: %d", got)
 	}
 	if got := count(admin); got != 2 {

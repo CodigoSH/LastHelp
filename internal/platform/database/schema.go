@@ -798,6 +798,38 @@ var migrations = []migration{
 			return err
 		},
 	},
+	{
+		// One channel for the server and one for each project become a list of
+		// them. What was chosen is the first entry, and is taken out of where it
+		// was, so that a channel removed later does not leave its token behind.
+		version: 29,
+		name:    "notification channels are a list",
+		fn: func(tx *sql.Tx) error {
+			for _, stmt := range []string{
+				`CREATE TABLE IF NOT EXISTS channel (
+					id         INTEGER PRIMARY KEY AUTOINCREMENT,
+					repo_id    INTEGER REFERENCES repository(id) ON DELETE CASCADE,
+					config     TEXT    NOT NULL,
+					last_at    INTEGER NOT NULL DEFAULT 0,
+					last_error TEXT    NOT NULL DEFAULT ''
+				)`,
+				`CREATE INDEX IF NOT EXISTS channel_by_repo ON channel (repo_id)`,
+				`INSERT INTO channel (repo_id, config) SELECT id, notify_config FROM repository
+				 WHERE CASE WHEN json_valid(notify_config) THEN COALESCE(json_extract(notify_config, '$.kind'), '') ELSE '' END <> ''
+				 ORDER BY id`,
+				`INSERT INTO channel (repo_id, config) SELECT NULL, value FROM settings
+				 WHERE key = 'notify_channel'
+				 AND CASE WHEN json_valid(value) THEN COALESCE(json_extract(value, '$.kind'), '') ELSE '' END NOT IN ('', 'server')`,
+				`UPDATE repository SET notify_config = '{}'`,
+				`DELETE FROM settings WHERE key = 'notify_channel'`,
+			} {
+				if _, err := tx.Exec(stmt); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	},
 }
 
 // showWayToWholeLists clears hide_more from the modules the themes "doors" and "deck" made with it. A page that cannot

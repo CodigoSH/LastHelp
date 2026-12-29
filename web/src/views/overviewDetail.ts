@@ -203,7 +203,8 @@ export function repoDetail(b: BoardDetail, now: number, text: Text): Filled {
     `<div class="ov-tr"><span class="ov-td label">${escapeHTML(label)}</span><span class="ov-td">${value}</span></div>`;
   const age = (at: number) => (at > 0 ? escapeHTML(text.age(Math.max(0, now - at))) : "—");
   const forge = b.forge in forgeNames ? forgeNames[b.forge]! : text.t("overview.forgeNone");
-  const channel = b.channel in channelNames ? channelNames[b.channel]! : b.channel === "server" ? text.t("overview.channelServer") : text.t("overview.channelNone");
+  const named = (kind: string) => (kind in channelNames ? channelNames[kind]! : text.t(kind === "server" ? "overview.channelServer" : "panel.channelPush"));
+  const channel = b.channel ? b.channel.split(",").map(named).join(", ") : text.t("overview.channelNone");
 
   const flow = (kind: string, title: string) => {
     const entries = Object.entries(b.statuses_by_kind?.[kind] ?? {}).filter(([, n]) => n > 0);

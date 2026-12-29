@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/authz"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/channel"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/item"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/org"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/notify"
@@ -192,16 +193,11 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request) 
 	// reaches the boards made after it without somebody having to choose it on each. Only a new one:
 	// a board that exists keeps what it has, and nothing already in use starts telling a team something
 	// it did not choose to hear. The board can still pick another channel, or none.
-	if in.Channel != "none" && s.serverChannel().Active() {
-		encoded, err := json.Marshal(notify.Config{Kind: notify.Server})
-		if err == nil {
-			err = s.orgs().SetNotifyConfig(created.ID, string(encoded))
-		}
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "error.internal")
+	if in.Channel != "none" && len(s.channelList(channel.Server)) > 0 {
+		if _, err := s.channels().Add(created.ID, notify.Config{Kind: notify.Server}); err != nil {
+			writeChannelError(w, err)
 			return
 		}
-		created.NotifyConfig = string(encoded)
 	}
 	writeJSON(w, http.StatusCreated, describeRepository(created, s.mailConfigured()))
 }

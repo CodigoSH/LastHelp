@@ -187,7 +187,7 @@ async function main() {
   };
   const reference = await widthOf("/panel/personalization", "form.instance-settings");
   const anti = await widthOf("/panel/antiabuse/words", "form.word-add");
-  const notif = await widthOf("/panel/notifications/channel", "form.channel");
+  const notif = await widthOf("/panel/notifications/channel/new", "form.channel");
   check("the anti-abuse and notifications cards are as wide as the rest of the panel's", anti === reference && notif === reference, JSON.stringify({ reference, anti, notif }));
 
   // A message is read for the same words, sent or rewritten; and a rewrite that is
@@ -253,7 +253,7 @@ async function main() {
   // journey, which already sits near the per-address ceiling.
   // A window that is not in front gets no focus events, and selecting on focus is what is asked about.
   await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-  await goTo("/panel/notifications/channel", "form.channel");
+  await goTo("/panel/notifications/channel/new", "form.channel");
   const secret = await evaluate(`
     const wait = async (f) => { for (let i = 0; i < 50 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
     const submit = async (token) => {
@@ -262,20 +262,24 @@ async function main() {
       f.querySelector("#chan-url").value = "https://ntfy.example/secret-check";
       if (token !== null) f.querySelector("#chan-token").value = token;
       f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-      await new Promise(r => setTimeout(r, 1200));
+      // Saving goes back to the list; its row leads to the channel again.
+      await wait(() => !document.querySelector("form.channel"));
+      (await wait(() => document.querySelector("[data-channel-row]"))).click();
+      await wait(() => document.querySelector("form.channel"));
       return fetch("/api/notifications").then(r => r.json());
     };
+    const saved = (list) => list.channels[0]?.has_token === true;
     const out = {};
-    out.set = (await submit("tk_first")).channel_has_token;
+    out.set = saved(await submit("tk_first"));
     const mask = document.querySelector("#chan-token")?.value;
     out.mask = mask;
     out.focusSelects = (() => { const t = document.querySelector("#chan-token"); t.focus(); return t.selectionStart === 0 && t.selectionEnd === t.value.length; })();
-    out.keptByDots = (await submit(null)).channel_has_token;
-    out.replaced = (await submit("tk_second")).channel_has_token;
-    out.removed = (await submit("")).channel_has_token;
+    out.keptByDots = saved(await submit(null));
+    out.replaced = saved(await submit("tk_second"));
+    out.removed = saved(await submit(""));
     out.maskAfterRemoval = document.querySelector("#chan-token")?.value ?? "";
     const csrf = document.cookie.split(";").map(c => c.trim()).find(c => c.startsWith("lasthelp_csrf="))?.split("=")[1];
-    await fetch("/api/notifications", { method: "PUT", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ kind: "" }) });
+    await fetch("/api/notifications/channels/" + document.querySelector("form.channel").dataset.id, { method: "DELETE", headers: { "X-CSRF-Token": csrf } });
     return out;
   `);
   check(

@@ -14,9 +14,9 @@ import (
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/authz"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/bridge"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/channel"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/forge"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/org"
-	"git.codigosh.com/CodigoSH/LastHelp/internal/core/settings"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/forge/gitea"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/forge/github"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/forge/gitlab"
@@ -78,7 +78,7 @@ func receiverFor(kind org.Forge) (forge.Receiver, bool) {
 func (s *Server) bridge() bridge.Bridge {
 	return bridge.Bridge{
 		DB: s.db, Orgs: s.orgs(), Items: s.items(), Queue: s.outbox(),
-		Clients: s.clientFor, Announce: s.announce, Tell: s.tellReporter,
+		Clients: s.clientFor, Announce: s.announce, Channels: s.channelsOf, Tell: s.tellReporter,
 		TellAssignee: s.tellAssignee,
 		PublicURL:    s.cfg.PublicURL,
 	}
@@ -297,23 +297,18 @@ func (s *Server) handleSetCredentials(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"webhook_path": "/hooks/" + hook})
 }
 
-// announce delivers a notification for one repository, on whatever channel that
-// repository has configured.
+// announce delivers a notification about one project down one channel: the one
+// named, or the only one it has. With several, the queue asks once for each, so
+// that a channel that fails is tried again without repeating the others.
 //
-// Per repository, so a group can send one board to one room and another
-// somewhere else. The server's own channel is a choice a board makes in its
-// settings, not something that applies to every board by itself: one channel
-// for everything is one everybody eventually silences, and a silenced channel is
-// the same as no channel with extra steps.
-func (s *Server) announce(ctx context.Context, repoID int64, title, kind, link string) error {
+// Per project, so a group can send one board to one room and another somewhere
+// else. The server's own channels are a choice a board makes in its list, not
+// something that applies to every board by itself: one channel for everything
+// is one everybody eventually silences.
+func (s *Server) announce(ctx context.Context, repoID, channelID int64, title, kind, link string) error {
 	repo, err := s.orgs().RepositoryByID(repoID)
 	if err != nil {
 		return err
-	}
-
-	cfg := s.channelFor(repo.NotifyConfig)
-	if !cfg.Active() {
-		return nil
 	}
 	// What arrived is a code and not a word: a channel the whole team reads has no
 	// one language to say it in, and one that goes to a person writes it in theirs.
@@ -321,13 +316,29 @@ func (s *Server) announce(ctx context.Context, repoID int64, title, kind, link s
 	if kind == bridge.CommentWaiting {
 		code = "comment"
 	}
-	return s.notifier().Send(ctx, cfg, notify.Message{
-		Title: repo.Name,
-		Body:  title,
-		URL:   link,
-		Kind:  code,
-		Repo:  repoID,
-	})
+	for _, c := range s.targets(repoID) {
+		if channelID != 0 && c.ID != channelID {
+			continue
+		}
+		return s.sendTo(ctx, c, notify.Message{
+			Title: repo.Name,
+			Body:  title,
+			URL:   link,
+			Kind:  code,
+			Repo:  repoID,
+		})
+	}
+	// None, or the one asked for has been removed since.
+	return nil
+}
+
+// channelsOf lists the ids of the channels a project's messages go to.
+func (s *Server) channelsOf(repoID int64) []int64 {
+	ids := []int64{}
+	for _, c := range s.targets(repoID) {
+		ids = append(ids, c.ID)
+	}
+	return ids
 }
 
 // tellAssignee puts "this one is yours" on the devices of whoever a report was
@@ -365,54 +376,25 @@ func (s *Server) notifier() notify.Notifier {
 	}
 }
 
-// channelFor is the channel a message really goes out on: the board's own, or the
-// server's when the board chose it. An unreadable or missing server channel
-// resolves to nothing rather than to an error, for the same reason a bad JSON
-// blob on a repository does: a report must be accepted whatever state the
-// notifications are in.
-func (s *Server) channelFor(stored string) notify.Config {
-	cfg := notify.Parse(stored)
-	if cfg.Kind != notify.Server {
-		return cfg
-	}
-	return s.serverChannel()
-}
-
-// serverChannel is the channel set for the whole installation, or none.
-func (s *Server) serverChannel() notify.Config {
-	raw, err := s.settings().Get(settings.NotifyChannel)
-	if err != nil {
-		slog.Error("reading the server's notification channel", "error", err)
-		return notify.Config{}
-	}
-	cfg := notify.Parse(raw)
-	if cfg.Kind == notify.Server {
-		// A server channel that points at itself is nothing, not a loop.
-		return notify.Config{}
-	}
-	return cfg
-}
-
 // notifyChannel is what the channel form sends.
 //
 // A token is never sent back to the page, so an empty one means "leave it as it
 // is", and removing it is its own explicit flag: the alternative is a form that
 // erases a credential every time somebody corrects the address next to it.
 type notifyChannel struct {
+	// ID is the saved channel the form is about, or zero for a new one.
+	ID         int64  `json:"id"`
 	Kind       string `json:"kind"`
 	URL        string `json:"url"`
 	Token      string `json:"token"`
 	To         string `json:"to"`
 	ClearToken bool   `json:"clear_token"`
-	// Updates is only the server's: whether the administrators are told about a newer
-	// version. A pointer, so that a page which does not send it leaves it as it is.
-	Updates *bool `json:"updates"`
 }
 
 // build turns what the form sent into the channel to store, given what is stored.
 func (in notifyChannel) build(previous notify.Config, mayChooseServer bool) (notify.Config, string) {
 	kind := notify.Kind(in.Kind)
-	if kind == notify.Server && !mayChooseServer {
+	if kind == notify.None || (kind == notify.Server && !mayChooseServer) {
 		return notify.Config{}, "error.channel_incomplete"
 	}
 	cfg := notify.Config{
@@ -430,7 +412,7 @@ func (in notifyChannel) build(previous notify.Config, mayChooseServer bool) (not
 	if cfg.Token == "" && !in.ClearToken && previous.Kind == kind {
 		cfg.Token = previous.Token
 	}
-	if kind != "" && !cfg.Active() {
+	if !cfg.Active() {
 		return notify.Config{}, "error.channel_incomplete"
 	}
 	switch kind {
@@ -444,88 +426,10 @@ func (in notifyChannel) build(previous notify.Config, mayChooseServer bool) (not
 	return cfg, ""
 }
 
-// handleSetNotifyChannel stores where a board's team wants to be told.
-//
-// Owner-level, like the forge credentials and for the same reason: the channel
-// carries a token, and somebody trusted to triage a repository is not
-// automatically somebody trusted with a credential.
-func (s *Server) handleSetNotifyChannel(w http.ResponseWriter, r *http.Request) {
-	repo, organisation, ok := s.lookupRepository(w, r)
-	if !ok {
-		return
-	}
-	if !s.may(w, r, authz.ManageOrganization, authz.Organization(organisation.ID)) {
-		return
-	}
-
-	r.Body = http.MaxBytesReader(w, r.Body, panelBodyLimit)
-	var in notifyChannel
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "error.bad_request")
-		return
-	}
-
-	cfg, failure := in.build(notify.Parse(repo.NotifyConfig), true)
-	if failure != "" {
-		writeError(w, http.StatusBadRequest, failure)
-		return
-	}
-
-	encoded, err := json.Marshal(cfg)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "error.internal")
-		return
-	}
-	if err := s.orgs().SetNotifyConfig(repo.ID, string(encoded)); err != nil {
-		slog.Error("storing the notification channel", "error", err)
-		writeError(w, http.StatusInternalServerError, "error.internal")
-		return
-	}
-
-	// The token is not echoed back, for the same reason the forge token is not:
-	// an endpoint that returns what it stored is a way to read a credential.
-	writeJSON(w, http.StatusOK, map[string]any{"kind": in.Kind, "active": cfg.Active()})
-}
-
-// handleTestNotifyChannel sends one message down the channel as the form has it,
-// before anything is saved, so a mistake shows up now and not at the first
-// report. A token left empty is the stored one, which the form cannot show.
-func (s *Server) handleTestNotifyChannel(w http.ResponseWriter, r *http.Request) {
-	repo, organisation, ok := s.lookupRepository(w, r)
-	if !ok {
-		return
-	}
-	if !s.may(w, r, authz.ManageOrganization, authz.Organization(organisation.ID)) {
-		return
-	}
-
-	r.Body = http.MaxBytesReader(w, r.Body, panelBodyLimit)
-	var in notifyChannel
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "error.bad_request")
-		return
-	}
-	cfg, failure := in.build(notify.Parse(repo.NotifyConfig), true)
-	if failure != "" || cfg.Kind == notify.None {
-		if failure == "" {
-			failure = "error.channel_incomplete"
-		}
-		writeError(w, http.StatusBadRequest, failure)
-		return
-	}
-	if cfg.Kind == notify.Server {
-		cfg = s.serverChannel()
-		if !cfg.Active() {
-			writeError(w, http.StatusUnprocessableEntity, "error.channel_server_unset")
-			return
-		}
-	}
-	s.finishChannelTest(w, r, cfg, repo.Name)
-}
-
 // finishChannelTest sends the test message and answers with the reason it did not
-// arrive, in a form a person can act on.
-func (s *Server) finishChannelTest(w http.ResponseWriter, r *http.Request, cfg notify.Config, name string) {
+// arrive, in a form a person can act on. Through several channels, the first
+// that fails is the answer.
+func (s *Server) finishChannelTest(w http.ResponseWriter, r *http.Request, through []channel.Channel, name string) {
 	link := ""
 	if base := strings.TrimSuffix(s.cfg.PublicURL, "/"); base != "" {
 		link = base
@@ -540,21 +444,29 @@ func (s *Server) finishChannelTest(w http.ResponseWriter, r *http.Request, cfg n
 	actor, _ := middleware.ActorFrom(r)
 	// In the language of whoever pressed the button, who is the one reading it.
 	lang := s.languageOf(actor.UserID)
-	err := s.notifier().Send(ctx, cfg, notify.Message{
+	msg := notify.Message{
 		Title: "LastHelp: " + s.say(lang, "notify.test", nil),
 		Body:  s.say(lang, "notify.testBody", map[string]string{"name": name}),
 		URL:   link,
 		User:  actor.UserID,
-	})
-	if err == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
-		return
 	}
-	key := channelFailure(err, cfg.Kind)
-	// The reason class only, never the error text: it carries the address, and an
-	// address is half of a credential for a service that is addressed by a topic.
-	slog.Warn("a notification channel test failed", "kind", string(cfg.Kind), "reason", key)
-	writeError(w, http.StatusUnprocessableEntity, key)
+	for _, c := range through {
+		var err error
+		if c.ID != 0 {
+			err = s.sendTo(ctx, c, msg)
+		} else {
+			err = s.notifier().Send(ctx, c.Config, msg)
+		}
+		if err != nil {
+			key := channelFailure(err, c.Config.Kind)
+			// The reason class only, never the error text: it carries the address, and an
+			// address is half of a credential for a service that is addressed by a topic.
+			slog.Warn("a notification channel test failed", "kind", string(c.Config.Kind), "reason", key)
+			writeError(w, http.StatusUnprocessableEntity, key)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 // channelFailure names why a message did not go, as a key a person can read.

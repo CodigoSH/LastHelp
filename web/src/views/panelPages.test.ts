@@ -21,7 +21,7 @@ const repo = (manage: boolean): RepositoryPanel => ({
   forge_repo: "",
   accepts_bugs: true,
   accepts_ideas: true,
-  channel: "",
+  channels: [],
   pending: 2,
   organization: { slug: "acme", name: "Acme", forge: "none" },
   can_manage: manage,
