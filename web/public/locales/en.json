@@ -1280,6 +1280,8 @@
   "update.doneTitle": "You now have {version}",
   "update.stillOn": "Still on {version}, and running",
   "error.update_running": "An update is already being installed.",
+  "error.disk_full": "Not enough disk space. Free some space and try again.",
+  "error.copy_busy": "Another copy or restore is being written. Try again when it is done.",
   "error.update_disk_full": "Not enough disk space to update. Free some space and try again.",
   "error.update_download": "The download did not finish. Nothing was changed; try again.",
   "auth.remember": "Remember me",

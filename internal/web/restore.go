@@ -39,11 +39,20 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, maxBackupSize)
-	if err := r.ParseMultipartForm(8 << 20); err != nil {
-		writeError(w, http.StatusBadRequest, "error.bad_request")
+	if !s.copies.TryLock() {
+		writeError(w, http.StatusConflict, "error.copy_busy")
 		return
 	}
+	defer s.copies.Unlock()
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxBackupSize)
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
+		writeUploadError(w, err)
+		return
+	}
+	// The server removes these itself only from the request it made, and this
+	// one is a copy the wrappers made of it.
+	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	upload, _, err := r.FormFile("backup")
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "error.bad_request")
@@ -55,7 +64,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	candidate := filepath.Join(dir, fmt.Sprintf(".restore-%d.db", s.now().UnixNano()))
 	out, err := os.OpenFile(candidate, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "error.internal")
+		writeCopyError(w, err)
 		return
 	}
 	written := false
@@ -67,11 +76,11 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	if _, err := io.Copy(out, upload); err != nil {
-		writeError(w, http.StatusBadRequest, "error.bad_request")
+		writeUploadError(w, err)
 		return
 	}
 	if err := out.Close(); err != nil {
-		writeError(w, http.StatusInternalServerError, "error.internal")
+		writeCopyError(w, err)
 		return
 	}
 
@@ -83,7 +92,7 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	kept, err := database.StageRestore(s.cfg.DBFile, candidate, s.now())
 	if err != nil {
 		slog.Error("could not stage the restore", "error", err)
-		writeError(w, http.StatusInternalServerError, "error.internal")
+		writeCopyError(w, err)
 		return
 	}
 	written = true

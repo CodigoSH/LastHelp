@@ -1280,6 +1280,8 @@
   "update.doneTitle": "Kini Anda memakai {version}",
   "update.stillOn": "Masih di {version}, tetap berjalan",
   "error.update_running": "Pembaruan sedang dipasang.",
+  "error.disk_full": "Ruang disk tidak cukup. Kosongkan sebagian ruang lalu coba lagi.",
+  "error.copy_busy": "Pencadangan atau pemulihan lain sedang ditulis. Coba lagi setelah selesai.",
   "error.update_disk_full": "Ruang disk tidak cukup untuk memperbarui. Kosongkan ruang lalu coba lagi.",
   "error.update_download": "Unduhan tidak selesai. Tidak ada yang berubah; coba lagi.",
   "auth.remember": "Ingat saya",

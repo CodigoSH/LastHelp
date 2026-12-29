@@ -2,9 +2,11 @@ package web
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/authz"
@@ -25,13 +27,24 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.copies.TryLock() {
+		writeError(w, http.StatusConflict, "error.copy_busy")
+		return
+	}
+	// Held while the copy is written, not while it is sent: a slow line would
+	// keep everybody else waiting for bytes that are already on the disk.
+	written := sync.OnceFunc(s.copies.Unlock)
+	defer written()
+
 	snapshot := filepath.Join(filepath.Dir(s.cfg.DBFile), fmt.Sprintf(".backup-%d.db", s.now().UnixNano()))
 	defer func() { _ = os.Remove(snapshot) }()
 
 	if _, err := s.db.Exec(`VACUUM INTO ?`, snapshot); err != nil {
-		writeError(w, http.StatusInternalServerError, "error.internal")
+		slog.Error("could not copy the database", "error", err)
+		writeCopyError(w, err)
 		return
 	}
+	written()
 	if err := os.Chmod(snapshot, 0o600); err != nil {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return

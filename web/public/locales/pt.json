@@ -1280,6 +1280,8 @@
   "update.doneTitle": "Agora você tem a {version}",
   "update.stillOn": "Continua na {version}, funcionando",
   "error.update_running": "Já está sendo instalada uma atualização.",
+  "error.disk_full": "Não há espaço suficiente no disco. Liberte espaço e tente novamente.",
+  "error.copy_busy": "Está a ser escrita outra cópia ou restauro. Tente novamente quando terminar.",
   "error.update_disk_full": "Não há espaço em disco para atualizar. Libere espaço e tente novamente.",
   "error.update_download": "O download não terminou. Nada foi alterado; tente novamente.",
   "auth.remember": "Lembrar de mim",

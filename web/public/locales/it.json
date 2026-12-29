@@ -1280,6 +1280,8 @@
   "update.doneTitle": "Ora hai la {version}",
   "update.stillOn": "Ancora alla {version}, in funzione",
   "error.update_running": "Un aggiornamento è già in fase di installazione.",
+  "error.disk_full": "Spazio su disco insufficiente. Libera spazio e riprova.",
+  "error.copy_busy": "È in corso la scrittura di un’altra copia o di un altro ripristino. Riprova al termine.",
   "error.update_disk_full": "Spazio su disco insufficiente per l’aggiornamento. Libera spazio e riprova.",
   "error.update_download": "Il download non è terminato. Non è cambiato nulla; riprova.",
   "auth.remember": "Ricordami",

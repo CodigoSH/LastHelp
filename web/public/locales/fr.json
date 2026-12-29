@@ -1280,6 +1280,8 @@
   "update.doneTitle": "Vous avez maintenant {version}",
   "update.stillOn": "Toujours en {version}, en fonctionnement",
   "error.update_running": "Une mise à jour est déjà en cours d’installation.",
+  "error.disk_full": "Espace disque insuffisant. Libérez de l’espace et réessayez.",
+  "error.copy_busy": "Une autre sauvegarde ou restauration est en cours d’écriture. Réessayez une fois terminée.",
   "error.update_disk_full": "Espace disque insuffisant pour la mise à jour. Libérez de la place et réessayez.",
   "error.update_download": "Le téléchargement n’a pas abouti. Rien n’a été modifié ; réessayez.",
   "auth.remember": "Se souvenir de moi",

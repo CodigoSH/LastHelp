@@ -1280,6 +1280,8 @@
   "update.doneTitle": "Jetzt läuft {version}",
   "update.stillOn": "Weiterhin auf {version}, läuft normal",
   "error.update_running": "Ein Update wird bereits installiert.",
+  "error.disk_full": "Nicht genügend Speicherplatz. Geben Sie Platz frei und versuchen Sie es erneut.",
+  "error.copy_busy": "Eine andere Sicherung oder Wiederherstellung wird gerade geschrieben. Versuchen Sie es erneut, wenn sie fertig ist.",
   "error.update_disk_full": "Nicht genügend Speicherplatz für das Update. Schaffe Platz und versuche es erneut.",
   "error.update_download": "Der Download wurde nicht abgeschlossen. Nichts wurde geändert; versuche es erneut.",
   "auth.remember": "Angemeldet bleiben",

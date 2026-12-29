@@ -1280,6 +1280,8 @@
   "update.doneTitle": "Masz teraz wersję {version}",
   "update.stillOn": "Nadal działa wersja {version}",
   "error.update_running": "Aktualizacja jest już instalowana.",
+  "error.disk_full": "Za mało miejsca na dysku. Zwolnij trochę miejsca i spróbuj ponownie.",
+  "error.copy_busy": "Trwa zapisywanie innej kopii lub przywracanie. Spróbuj ponownie po zakończeniu.",
   "error.update_disk_full": "Za mało miejsca na dysku, aby zaktualizować. Zwolnij miejsce i spróbuj ponownie.",
   "error.update_download": "Pobieranie nie zostało ukończone. Nic nie zmieniono; spróbuj ponownie.",
   "auth.remember": "Zapamiętaj mnie",

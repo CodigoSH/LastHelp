@@ -1280,6 +1280,8 @@
   "update.doneTitle": "이제 {version}입니다",
   "update.stillOn": "여전히 {version}(으)로 실행 중",
   "error.update_running": "이미 업데이트를 설치하는 중입니다.",
+  "error.disk_full": "디스크 공간이 부족합니다. 공간을 확보한 후 다시 시도하세요.",
+  "error.copy_busy": "다른 백업 또는 복원을 쓰는 중입니다. 끝난 후 다시 시도하세요.",
   "error.update_disk_full": "업데이트할 디스크 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요.",
   "error.update_download": "다운로드가 끝나지 않았습니다. 변경된 것은 없습니다. 다시 시도하세요.",
   "auth.remember": "로그인 상태 유지",

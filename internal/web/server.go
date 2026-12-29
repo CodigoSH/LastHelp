@@ -94,6 +94,10 @@ type Server struct {
 	// point it at a forge of its own; in a real server it is ReleaseAPI.
 	releaseAPI string
 
+	// copies lets one copy of the database, made or brought back, be written at a
+	// time: each needs as much free space as the database itself.
+	copies sync.Mutex
+
 	// updating holds while a release is being installed.
 	updating atomic.Bool
 	// noticeMu lets one telling of the administrators about a version run at a time,
@@ -510,8 +514,8 @@ func (s *Server) wrap() http.Handler {
 	// and the queue are — this is the ceiling that stops one caller spending
 	// the whole server on itself.
 	h = middleware.RateLimit(s.perAddress, s.perBlock, s.addressOf)(h)
-	h = s.noticeForwarded(h)                     // and is a proxy in front that nobody declared
-	h = middleware.BodyLimit(GlobalBodyLimit)(h) // and is it a sane size
+	h = s.noticeForwarded(h) // and is a proxy in front that nobody declared
+	h = bodyLimit(h)         // and is it a sane size
 	h = compressResponses(h)
 	// Outside the rate limiter, so a refused request is answered with the same
 	// policy as a served one: a 429 that arrives without a CSP is a page the
@@ -519,6 +523,22 @@ func (s *Server) wrap() http.Handler {
 	h = middleware.SecurityHeaders(s.isSecure)(h)
 	h = middleware.Recover(h) // and if it explodes, say so
 	return h
+}
+
+// bodyLimit is the backstop for a handler that sets no limit of its own, with
+// the one upload that is larger than it named here: a limit set further in can
+// only tighten one set out here, so a database over the backstop could never be
+// restored.
+func bodyLimit(next http.Handler) http.Handler {
+	ordinary := middleware.BodyLimit(GlobalBodyLimit)(next)
+	restore := middleware.BodyLimit(maxBackupSize)(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/restore" {
+			restore.ServeHTTP(w, r)
+			return
+		}
+		ordinary.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
