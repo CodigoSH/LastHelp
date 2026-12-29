@@ -143,7 +143,7 @@ func TestTheInstallerKeepsTheThreeNewestCopiesOfTheDatabase(t *testing.T) {
 		}
 	}
 
-	out, err := exec.Command("sh", "-c", "set -eu; DATA="+dir+"; NAME=lasthelp; "+prune).CombinedOutput()
+	out, err := exec.Command("sh", "-c", `set -eu; as_service() { "$@"; }; `+"DATA="+dir+"; NAME=lasthelp; "+prune).CombinedOutput()
 	if err != nil {
 		t.Fatalf("the line failed: %v\n%s", err, out)
 	}

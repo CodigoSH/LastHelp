@@ -128,13 +128,20 @@ ART
     printf '%s\n' "$OFF"
 }
 
+# The service owns its program and its data, so what is there is run and copied
+# with its rights and not with root's: a link left in place of a file then
+# reaches nothing the service could not reach already.
+as_service() {
+    runuser -u "$USER_NAME" -- "$@"
+}
+
 # The database and, when the service did not close cleanly, its journal: the
 # latest writes are only there. SQLite reads a journal named after the file
 # beside it, so the pair is a whole copy.
 copy_database() {
-    rm -f "$2-wal" "$2-shm"
-    cp "$1" "$2"
-    if [ -s "$1-wal" ]; then cp "$1-wal" "$2-wal"; fi
+    as_service rm -f "$2-wal" "$2-shm"
+    as_service cp "$1" "$2"
+    if [ -s "$1-wal" ]; then as_service cp "$1-wal" "$2-wal"; fi
 }
 
 # The schema number SQLite keeps at byte 60 of the file.
@@ -231,7 +238,7 @@ fi
 # ============================================================ what we need
 command -v systemctl >/dev/null 2>&1 \
     || die "this installer needs systemd; see the documentation for other init systems"
-for TOOL in curl sha256sum; do
+for TOOL in curl sha256sum runuser; do
     command -v "$TOOL" >/dev/null 2>&1 || die "$TOOL is needed and is not installed"
 done
 
@@ -292,7 +299,7 @@ if [ -f "$UNIT" ]; then
         [1-9]) HOPS="$OLD_HOPS" ;;
     esac
 
-    INSTALLED=$("$PREFIX/bin/$NAME" version 2>/dev/null \
+    INSTALLED=$(as_service "$PREFIX/bin/$NAME" version 2>/dev/null \
         | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' | head -1)
     if [ -n "$INSTALLED" ]; then
         step "Existing installation found (${BOLD}${INSTALLED}${OFF}) on port ${BOLD}${PORT}${OFF}."
@@ -638,12 +645,10 @@ if [ "$UPGRADE" = yes ] && [ -f "$DATA/$NAME.db" ]; then
     BACKUP="$DATA/$NAME.db.before-$VERSION"
     step "Backing up the database to $(basename "$BACKUP")..."
     copy_database "$DATA/$NAME.db" "$BACKUP"
-    chown "$USER_NAME:$USER_NAME" "$BACKUP"
-    [ ! -f "$BACKUP-wal" ] || chown "$USER_NAME:$USER_NAME" "$BACKUP-wal"
     # Keep the three newest copies and drop the rest: an upgrade every few weeks
     # would otherwise leave a whole copy of the database for ever. The unfinished
     # ones the panel's updater may leave (.partial) are not copies.
-    ls -1t "$DATA/$NAME.db.before-"* 2>/dev/null | grep -v -e '[.]partial' -e "-wal\$" -e "-shm\$" | tail -n +4 | while read -r OLD; do rm -f "$OLD" "$OLD-wal" "$OLD-shm"; done
+    ls -1t "$DATA/$NAME.db.before-"* 2>/dev/null | grep -v -e '[.]partial' -e "-wal\$" -e "-shm\$" | tail -n +4 | while read -r OLD; do as_service rm -f "$OLD" "$OLD-wal" "$OLD-shm"; done
 fi
 
 step "Installing the binary..."

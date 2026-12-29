@@ -100,7 +100,7 @@ func TestTheCopyBeforeAnUpdateTakesTheJournal(t *testing.T) {
 		}
 	}
 	run := func() {
-		out, err := exec.Command("sh", "-c", "set -eu;"+shellFunction(t, "copy_database")+
+		out, err := exec.Command("sh", "-c", `set -eu; as_service() { "$@"; };`+"\n"+shellFunction(t, "copy_database")+
 			`copy_database "$1" "$2"`, "sh", db, target).CombinedOutput()
 		if err != nil {
 			t.Fatalf("%v\n%s", err, out)
@@ -168,5 +168,46 @@ func TestTheInstallerReadsTheSchemaOfADatabase(t *testing.T) {
 	}
 	if got := strings.TrimSpace(string(out)); got != strconv.Itoa(database.LatestSchema()) {
 		t.Errorf("schema_of said %q, the database is at %d", got, database.LatestSchema())
+	}
+}
+
+// The service owns its program and its data. Whoever got to run code as the
+// service could leave anything under those names, a link to a system file among
+// them, so root never runs, copies or gives away what is there.
+func TestRootDoesNotActOnWhatTheServiceCanWrite(t *testing.T) {
+	script := installerText(t)
+	for _, line := range strings.Split(script, "\n") {
+		code := strings.TrimSpace(line)
+		if strings.HasPrefix(code, "#") {
+			continue
+		}
+		if strings.Contains(code, `"$PREFIX/bin/$NAME" version`) && !strings.Contains(code, `as_service "$PREFIX/bin/$NAME" version`) {
+			t.Errorf("root runs the service's program: %s", code)
+		}
+		if strings.HasPrefix(code, "chown") || strings.Contains(code, "|| chown") {
+			if strings.Contains(code, "$BACKUP") || strings.Contains(code, "$DATA") {
+				t.Errorf("root hands over a file in the service's folder: %s", code)
+			}
+		}
+	}
+
+	dir := t.TempDir()
+	db := filepath.Join(dir, "db")
+	if err := os.WriteFile(db, []byte("database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	log := filepath.Join(dir, "log")
+	out, err := exec.Command("sh", "-c", `set -eu; LOG=$3; as_service() { echo "$1" >> "$LOG"; "$@"; }`+"\n"+
+		shellFunction(t, "copy_database")+`copy_database "$1" "$2"`,
+		"sh", db, filepath.Join(dir, "copy"), log).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	called, _ := os.ReadFile(log)
+	if !strings.Contains(string(called), "rm\n") || !strings.Contains(string(called), "cp\n") {
+		t.Errorf("the copy is not made with the service's rights: %q", called)
+	}
+	if !strings.Contains(shellFunction(t, "as_service"), `runuser -u "$USER_NAME" --`) {
+		t.Error("as_service does not drop to the service user")
 	}
 }
