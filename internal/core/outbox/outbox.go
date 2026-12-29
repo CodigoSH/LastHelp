@@ -8,9 +8,12 @@
 package outbox
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"time"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/database"
@@ -91,7 +94,7 @@ func (s Store) Retry(id int64, attempts int, cause error, now time.Time) error {
 
 	_, err := s.DB.Exec(`UPDATE outbox
 		SET attempts = attempts + 1, last_error = ?, next_attempt_at = ?
-		WHERE id = ?`, truncate(cause.Error()), now.Add(wait).Unix(), id)
+		WHERE id = ?`, truncate(Redact(cause.Error())), now.Add(wait).Unix(), id)
 	return err
 }
 
@@ -104,7 +107,7 @@ func (s Store) Retry(id int64, attempts int, cause error, now time.Time) error {
 func (s Store) Abandon(id int64, cause error, now time.Time) error {
 	_, err := s.DB.Exec(`UPDATE outbox
 		SET attempts = ?, last_error = ?, next_attempt_at = ?
-		WHERE id = ?`, MaxAttempts, "gave up: "+truncate(cause.Error()),
+		WHERE id = ?`, MaxAttempts, "gave up: "+truncate(Redact(cause.Error())),
 		now.Add(100*365*24*time.Hour).Unix(), id)
 	return err
 }
@@ -124,9 +127,51 @@ func (s Store) Abandoned() ([]Job, error) {
 		if err := rows.Scan(&j.ID, &j.Kind, &j.Payload, &j.Attempts, &j.LastErr); err != nil {
 			return nil, err
 		}
+		// Stored before errors were redacted on the way in.
+		j.LastErr = Redact(j.LastErr)
 		out = append(out, j)
 	}
 	return out, rows.Err()
+}
+
+// ErrNoSuchJob says the job asked for is not one that was given up on.
+var ErrNoSuchJob = errors.New("no such failed job")
+
+// Revive puts an abandoned job back at the front, with all its attempts.
+func (s Store) Revive(id int64, now time.Time) error {
+	return s.abandonedOne(s.DB.Exec(`UPDATE outbox SET attempts = 0, last_error = '', next_attempt_at = ?
+		WHERE id = ? AND attempts >= ?`, now.Unix(), id, MaxAttempts))
+}
+
+// Discard forgets an abandoned job.
+func (s Store) Discard(id int64) error {
+	return s.abandonedOne(s.DB.Exec(`DELETE FROM outbox WHERE id = ? AND attempts >= ?`, id, MaxAttempts))
+}
+
+func (s Store) abandonedOne(result sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNoSuchJob)
+	}
+	return nil
+}
+
+var address = regexp.MustCompile(`([a-z][a-z0-9+.-]*://)(?:[^/\s"'@]*@)?([^/\s"'?#]+)[^\s"']*`)
+
+// Redact keeps only the host of every address in an error. The rest of one can
+// be the secret itself: the topic of a channel, the token in a webhook's path,
+// a password before the host.
+func Redact(message string) string {
+	return address.ReplaceAllStringFunc(message, func(found string) string {
+		parts := address.FindStringSubmatch(found)
+		short := parts[1] + parts[2]
+		if short == found {
+			return found
+		}
+		return short + "/…"
+	})
 }
 
 func truncate(message string) string {

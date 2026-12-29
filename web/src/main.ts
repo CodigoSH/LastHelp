@@ -5142,6 +5142,28 @@ async function showAntiabuse(keep = false, page = ""): Promise<void> {
 }
 
 /** The channel every repository may choose, set once by whoever runs the server. */
+function wireFailedJobs(again: () => Promise<void>): void {
+  const act = (selector: string, run: (button: HTMLElement) => Promise<boolean>) =>
+    root?.querySelectorAll<HTMLButtonElement>(selector).forEach((button) =>
+      button.addEventListener("click", async () => {
+        try {
+          if (await run(button)) await again();
+        } catch (err) {
+          report(err);
+        }
+      }),
+    );
+  act("[data-job-retry]", async (b) => {
+    await api.post(`/api/jobs/${b.dataset.jobRetry}/retry`, {});
+    return true;
+  });
+  act("[data-job-discard]", async (b) => {
+    if (!(await askConfirm(i18n.t("action.delete"), i18n.t("jobs.discardConfirm")))) return false;
+    await api.del(`/api/jobs/${b.dataset.jobDiscard}`);
+    return true;
+  });
+}
+
 async function showNotifications(page = ""): Promise<void> {
   if (!(await requirePanel())) return;
   // Being told is for whoever is on a team: an account with no role has nothing that could reach it.
@@ -5159,9 +5181,17 @@ async function showNotifications(page = ""): Promise<void> {
     : null;
 
   if (page && (page !== "channel" || !channel)) return go("/panel/notifications");
-  await showInShell(views.notificationsScreen(channel, push, text, page), "/panel/notifications");
+  // What the server gave up on sending, which is the administrator's to try again.
+  const failed =
+    !page && isAdministrator()
+      ? ((await api.get<{ jobs: views.FailedJob[] }>("/api/jobs/failed").catch(() => null))?.jobs ?? [])
+      : [];
+  await showInShell(views.notificationsScreen(channel, push, text, page, failed), "/panel/notifications");
   const again = () => showNotifications(page);
-  if (!page) wirePush(push, again);
+  if (!page) {
+    wirePush(push, again);
+    wireFailedJobs(again);
+  }
   if (page) {
     wireChannel(
       {

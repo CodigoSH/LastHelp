@@ -4119,11 +4119,43 @@ export function antiabuseScreen(data: AntiabuseData, text: Text, page = ""): str
  * channel every repository can choose. A person who is not the administrator has no channel to set, so
  * the second card is not drawn for them rather than drawn empty.
  */
+/** One delivery the server gave up on: what it was, about which report, and what the other side answered. */
+export interface FailedJob {
+  id: number;
+  kind: string;
+  title: string;
+  public_id: string;
+  error: string;
+}
+
+/** The deliveries that failed, each to be tried again or forgotten. Nothing when there are none. */
+function failedJobs(jobs: FailedJob[], text: Text): string {
+  if (!jobs.length) return "";
+  const known = ["create_issue", "tell_reporter", "announce", "tell_assignee"];
+  return boxHtml(
+    text.t("jobs.title"),
+    jobs
+      .map((job) => {
+        const what = known.includes(job.kind) ? text.t(`jobs.${job.kind}`) : job.kind;
+        const about = job.title ? `<a href="/i/${escapeAttr(job.public_id)}">${escapeHTML(job.title)}</a>` : "";
+        return `<div class="set-row set-row--ctl">
+          <span class="set-row__text"><b>${escapeHTML(what)}</b>${about}<span class="is-warn" dir="auto">${escapeHTML(job.error)}</span></span>
+          <span class="set-row__ctl">
+            <button type="button" class="button" data-job-retry="${job.id}">${escapeHTML(text.t("update.retry"))}</button>
+            <button type="button" class="button danger" data-job-discard="${job.id}">${escapeHTML(text.t("action.delete"))}</button>
+          </span>
+        </div>`;
+      })
+      .join(""),
+  );
+}
+
 export function notificationsScreen(
   channel: { kind: string; channel_url: string; channel_to: string; channel_has_token: boolean; updates?: boolean } | null,
   push: PushView | null,
   text: Text,
   page = "",
+  failed: FailedJob[] = [],
 ): string {
   const root = "/panel/notifications";
   const kinds: Record<string, string> = { ntfy: "ntfy", gotify: "Gotify", webhook: "Webhook", smtp: "Email" };
@@ -4160,7 +4192,7 @@ export function notificationsScreen(
             }),
           )
         : ""
-    }`,
+    }${failedJobs(failed, text)}`,
   );
 }
 

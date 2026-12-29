@@ -403,6 +403,9 @@ func (s *Server) routes() {
 	private("GET /api/antiabuse", s.handleGetAntiabuse)
 	private("PUT /api/antiabuse/words", s.handleSetWords)
 	private("GET /api/notifications", s.handleGetServerChannel)
+	private("GET /api/jobs/failed", s.handleFailedJobs)
+	private("POST /api/jobs/{id}/retry", s.handleRetryJob)
+	private("DELETE /api/jobs/{id}", s.handleDiscardJob)
 	private("PUT /api/notifications", s.handleSetServerChannel)
 	private("POST /api/notifications/test", s.handleTestServerChannel)
 
