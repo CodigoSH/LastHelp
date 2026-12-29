@@ -11,6 +11,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"testing"
+	"time"
 )
 
 // The one-pixel lossless WebP that feature detection has used for a decade: a
@@ -176,5 +177,39 @@ func TestAWebPIsRead(t *testing.T) {
 	}
 	if _, err := Redraw(data, 1600, 320); err != nil {
 		t.Errorf("a real WebP did not redraw: %v", err)
+	}
+}
+
+// Opening a picture costs hundreds of megabytes at the largest size accepted,
+// so only one is open at a time in the whole server: the next one waits for it,
+// and gives up rather than wait for ever.
+func TestOnlyOnePictureIsOpenAtATime(t *testing.T) {
+	before := patience
+	patience = 50 * time.Millisecond
+	t.Cleanup(func() { patience = before })
+
+	var data bytes.Buffer
+	if err := png.Encode(&data, solid(4, 4, color.White)); err != nil {
+		t.Fatal(err)
+	}
+
+	opening <- struct{}{} // somebody else's picture is open
+	_, err := Redraw(data.Bytes(), 100, 10)
+	<-opening
+	if !errors.Is(err, ErrBusy) {
+		t.Fatalf("got %v while another picture was open, want ErrBusy", err)
+	}
+
+	patience = 5 * time.Second
+	opening <- struct{}{}
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		<-opening
+	}()
+	if _, err := Redraw(data.Bytes(), 100, 10); err != nil {
+		t.Fatalf("a picture that waited its turn was refused: %v", err)
+	}
+	if len(opening) != 0 {
+		t.Fatal("the turn was not given back")
 	}
 }

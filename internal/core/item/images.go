@@ -103,6 +103,21 @@ func (s Store) AddImage(itemID, commentID int64, author Author, data []byte, now
 		}
 	}
 
+	limit := MaxImagesPerReport
+	if commentID != 0 {
+		limit = MaxImagesPerComment
+	}
+	// Room is looked for before the picture is opened, so one there is no room
+	// for costs nothing. The statement that writes still decides.
+	var onIt, onThread int
+	if err := s.DB.QueryRow(`SELECT count(*) FILTER (WHERE COALESCE(comment_id, 0) = ?), count(*)
+		FROM item_image WHERE item_id = ?`, commentID, itemID).Scan(&onIt, &onThread); err != nil {
+		return Image{}, fmt.Errorf("counting pictures: %w", err)
+	}
+	if onIt >= limit || onThread >= MaxImagesPerThread {
+		return Image{}, ErrTooManyImages
+	}
+
 	// Drawn before anything is written: it is the slow part, and a picture
 	// that does not decode is refused without touching the table.
 	drawn, err := picture.Redraw(data, imageSide, thumbSide)
@@ -111,10 +126,6 @@ func (s Store) AddImage(itemID, commentID int64, author Author, data []byte, now
 	}
 	stored := len(drawn.Full.Bytes) + len(drawn.Thumb.Bytes)
 
-	limit := MaxImagesPerReport
-	if commentID != 0 {
-		limit = MaxImagesPerComment
-	}
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return Image{}, fmt.Errorf("naming the picture: %w", err)

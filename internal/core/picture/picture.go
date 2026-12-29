@@ -20,6 +20,7 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"time"
 
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
@@ -39,7 +40,18 @@ var (
 	ErrNotAPicture = errors.New("that is not a WebP, JPEG or PNG image")
 	// ErrTooManyPixels is an image whose header asks for more than MaxPixels.
 	ErrTooManyPixels = errors.New("that image is larger than this server opens")
+	// ErrBusy is a picture that waited for its turn to be opened and did not
+	// get one.
+	ErrBusy = errors.New("the server is busy with other pictures")
 )
+
+// opening is the turn to hold a decoded picture. One, for the whole server:
+// at MaxPixels it is hundreds of megabytes, and a stranger can send as many at
+// once as there are connections.
+var opening = make(chan struct{}, 1)
+
+// patience is how long a picture waits for its turn.
+var patience = 20 * time.Second
 
 // Format is a kind of file this package recognises.
 type Format string
@@ -142,6 +154,12 @@ func Redraw(data []byte, side, thumbSide int) (Redrawn, error) {
 	if err != nil {
 		return Redrawn{}, err
 	}
+	select {
+	case opening <- struct{}{}:
+	case <-time.After(patience):
+		return Redrawn{}, ErrBusy
+	}
+	defer func() { <-opening }()
 	src, err := decode(info.Format, data)
 	if err != nil {
 		return Redrawn{}, fmt.Errorf("%w: %v", ErrNotAPicture, err)
@@ -186,6 +204,13 @@ func scaled(src image.Image, side int) image.Image {
 	if longest := max(w, h); longest > side {
 		w = max(1, w*side/longest)
 		h = max(1, h*side/longest)
+	}
+	// CatmullRom holds a working copy as tall as what it reads, so a very large
+	// picture is brought down to twice the size first, by the cheap method.
+	if b.Dx() > 2*w && b.Dy() > 2*h {
+		mid := image.NewNRGBA(image.Rect(0, 0, 2*w, 2*h))
+		draw.ApproxBiLinear.Scale(mid, mid.Bounds(), src, b, draw.Src, nil)
+		src, b = mid, mid.Bounds()
 	}
 	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), src, b, draw.Src, nil)

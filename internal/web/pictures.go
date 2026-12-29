@@ -151,6 +151,9 @@ func writePictureError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusRequestEntityTooLarge, "error.image_too_large")
 	case errors.Is(err, picture.ErrNotAPicture), errors.Is(err, picture.ErrTooManyPixels):
 		writeError(w, http.StatusBadRequest, "error.not_an_image")
+	case errors.Is(err, picture.ErrBusy):
+		w.Header().Set("Retry-After", "5")
+		writeError(w, http.StatusServiceUnavailable, "error.too_many")
 	case errors.Is(err, item.ErrTooManyImages):
 		writeError(w, http.StatusConflict, "error.too_many_images")
 	case errors.Is(err, item.ErrImagesOff):

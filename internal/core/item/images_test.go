@@ -293,3 +293,22 @@ func TestAFullInstallationRefusesWithAReason(t *testing.T) {
 		t.Errorf("a picture past the installation's space gave %v, want ErrImageQuota", err)
 	}
 }
+
+// A full report refuses the next picture without opening it. Opening is the
+// expensive part, so a picture there is no room for must cost nothing: a body
+// with a good header and no pixels after it is refused for the ceiling, not
+// for failing to decode.
+func TestAFullReportRefusesAPictureWithoutOpeningIt(t *testing.T) {
+	s := store(t)
+	it, _ := report(t, s, Bug, "crash", "")
+	for range MaxImagesPerReport {
+		if _, err := s.AddImage(it.ID, 0, AuthorReporter, photo(t), epoch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	whole := photo(t)
+	headerOnly := whole[:len(whole)/2]
+	if _, err := s.AddImage(it.ID, 0, AuthorReporter, headerOnly, epoch); !errors.Is(err, ErrTooManyImages) {
+		t.Fatalf("got %v, want the ceiling before any decoding", err)
+	}
+}
