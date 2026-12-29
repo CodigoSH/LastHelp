@@ -32,7 +32,15 @@ It tells you which version you have and which it is about to install
 (`Updating v1.2.5 → v1.2.6`). If you already have the latest it says so and
 stops, touching nothing: no download, no backup, no restart. To install it again
 anyway — to repair a damaged binary, or to answer the questions differently —
-add `--reinstall`:
+add `--reinstall`.
+
+Before installing a version older than the one you have — choosing the stable channel while
+on a beta is the usual way — it says so and asks. An older version that could not open your
+database is not installed at all; going back to one is described in
+[Updating](../administration/updating.md#if-an-update-goes-wrong). Somebody on a beta who presses
+Enter at the channel question stays on the beta channel.
+
+To reinstall:
 
 ```sh
 curl -fsSL https://git.codigosh.com/CodigoSH/LastHelp/raw/branch/main/install.sh | sudo sh -s -- --reinstall

@@ -126,9 +126,12 @@ func TestTheInstallerKeepsTheThreeNewestCopiesOfTheDatabase(t *testing.T) {
 		"lasthelp.db.before-v1.0.3":         -40 * 24 * time.Hour,
 		"lasthelp.db.before-v1.0.4":         -30 * 24 * time.Hour,
 		"lasthelp.db.before-v1.1.0.partial": 0,
-		"lasthelp.db":                       -60 * 24 * time.Hour,
-		"lasthelp.db.notes":                 -60 * 24 * time.Hour,
-		"other.db.before-v1.0.0":            -60 * 24 * time.Hour,
+		// A journal goes with its copy: it is not counted as one, and leaves with it.
+		"lasthelp.db.before-v1.0.1-wal": -50 * 24 * time.Hour,
+		"lasthelp.db.before-v1.0.4-wal": -30 * 24 * time.Hour,
+		"lasthelp.db":                   -60 * 24 * time.Hour,
+		"lasthelp.db.notes":             -60 * 24 * time.Hour,
+		"other.db.before-v1.0.0":        -60 * 24 * time.Hour,
 	}
 	for name, d := range age {
 		path := filepath.Join(dir, name)
@@ -145,12 +148,12 @@ func TestTheInstallerKeepsTheThreeNewestCopiesOfTheDatabase(t *testing.T) {
 		t.Fatalf("the line failed: %v\n%s", err, out)
 	}
 
-	for _, gone := range []string{"lasthelp.db.before-v1.0.1", "lasthelp.db.before-v1.0.3"} {
+	for _, gone := range []string{"lasthelp.db.before-v1.0.1", "lasthelp.db.before-v1.0.1-wal", "lasthelp.db.before-v1.0.3"} {
 		if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
 			t.Errorf("%s was kept", gone)
 		}
 	}
-	for _, kept := range []string{"lasthelp.db.before-v1.0.0", "lasthelp.db.before-v1.0.2", "lasthelp.db.before-v1.0.4",
+	for _, kept := range []string{"lasthelp.db.before-v1.0.0", "lasthelp.db.before-v1.0.2", "lasthelp.db.before-v1.0.4", "lasthelp.db.before-v1.0.4-wal",
 		"lasthelp.db.before-v1.1.0.partial", "lasthelp.db", "lasthelp.db.notes", "other.db.before-v1.0.0"} {
 		if _, err := os.Stat(filepath.Join(dir, kept)); err != nil {
 			t.Errorf("%s was removed: %v", kept, err)

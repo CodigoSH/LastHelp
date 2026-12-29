@@ -103,6 +103,70 @@ PROXIED=no
 # only when there is one; most setups have exactly one.
 HOPS=1
 
+# ============================================================ helpers
+safe_to_remove() {
+    case "$1" in
+        /|/usr|/etc|/var|/opt|/home|/root|/boot) die "refusing to remove $1" ;;
+        /*) [ ${#1} -gt 4 ] || die "refusing to remove $1" ;;
+        *) die "refusing to remove a path that is not absolute: '$1'" ;;
+    esac
+}
+
+banner() {
+    [ -t 1 ] || return 0
+    # Without TERM there is nothing to clear, and `clear` says so by failing.
+    clear 2>/dev/null || true
+    printf '%s' "$BLUE"
+    cat <<'ART'
+ _              _   _   _      _
+| |    __ _ ___| |_| | | | ___| |_ __
+| |   / _` / __| __| |_| |/ _ \ | '_ \
+| |__| (_| \__ \ |_|  _  |  __/ | |_) |
+|_____\__,_|___/\__|_| |_|\___|_| .__/
+                                |_|
+ART
+    printf '%s\n' "$OFF"
+}
+
+# The database and, when the service did not close cleanly, its journal: the
+# latest writes are only there. SQLite reads a journal named after the file
+# beside it, so the pair is a whole copy.
+copy_database() {
+    rm -f "$2-wal" "$2-shm"
+    cp "$1" "$2"
+    if [ -s "$1-wal" ]; then cp "$1-wal" "$2-wal"; fi
+}
+
+# The schema number SQLite keeps at byte 60 of the file.
+schema_of() {
+    od -An -tu1 -j60 -N4 "$1" 2>/dev/null \
+        | awk 'NF == 4 { print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 }'
+}
+
+# True when version $1 comes before version $2: v1.4.8, then v1.5.0-Beta.01,
+# Beta.02 and so on, then v1.5.0.
+older_than() {
+    awk -v a="${1#v}" -v b="${2#v}" 'BEGIN {
+        i = index(a, "-"); j = index(b, "-")
+        ac = i ? substr(a, 1, i - 1) : a; ap = i ? tolower(substr(a, i + 1)) : ""
+        bc = j ? substr(b, 1, j - 1) : b; bp = j ? tolower(substr(b, j + 1)) : ""
+        split(ac, x, "."); split(bc, y, ".")
+        for (n = 1; n <= 3; n++) if (x[n] + 0 != y[n] + 0) exit !(x[n] + 0 < y[n] + 0)
+        if (ap == "" || bp == "") exit !(ap != "" && bp == "")
+        split(ap, x, "."); split(bp, y, ".")
+        if (x[1] != y[1]) exit !(x[1] < y[1])
+        exit !(x[2] + 0 < y[2] + 0)
+    }'
+}
+
+# ============================================================ the work
+#
+# Everything that touches the machine is inside main, called on the last line.
+# The command above runs this file as it arrives: a connection that drops half
+# way leaves a function that never closes, which is a syntax error and does
+# nothing, instead of the first half of an installation.
+main() {
+
 UNINSTALL=no
 PURGE=no
 REINSTALL=no
@@ -124,13 +188,6 @@ done
 # them can be pointed somewhere else by an environment variable, and an empty or
 # relative one turns a tidy-up into whatever happens to be in the working
 # directory.
-safe_to_remove() {
-    case "$1" in
-        /|/usr|/etc|/var|/opt|/home|/root|/boot) die "refusing to remove $1" ;;
-        /*) [ ${#1} -gt 4 ] || die "refusing to remove $1" ;;
-        *) die "refusing to remove a path that is not absolute: '$1'" ;;
-    esac
-}
 
 if [ "$UNINSTALL" = yes ]; then
     safe_to_remove "$PREFIX"
@@ -190,20 +247,6 @@ case "$(uname -m)" in
 esac
 ARTEFACT=$(artefact_for "$ARCH")
 
-banner() {
-    [ -t 1 ] || return 0
-    clear
-    printf '%s' "$BLUE"
-    cat <<'ART'
- _              _   _   _      _
-| |    __ _ ___| |_| | | | ___| |_ __
-| |   / _` / __| __| |_| |/ _ \ | '_ \
-| |__| (_| \__ \ |_|  _  |  __/ | |_) |
-|_____\__,_|___/\__|_| |_|\___|_| .__/
-                                |_|
-ART
-    printf '%s\n' "$OFF"
-}
 
 banner
 say "  Welcome to $PROJECT. Let's get you started."
@@ -380,6 +423,19 @@ if [ "$UPGRADE" = yes ] && [ -n "$INSTALLED" ] && [ "$INSTALLED" = "$VERSION" ] 
 fi
 
 step "Downloading latest version..."
+
+# Going back is allowed, but not by accident: it can happen by choosing the
+# stable channel while running a beta.
+if [ "$UPGRADE" = yes ] && [ -n "$INSTALLED" ] && older_than "$VERSION" "$INSTALLED"; then
+    step "$VERSION is older than the $INSTALLED installed here."
+    if (exec 3< /dev/tty) 2>/dev/null; then
+        IN=$(ask '  Go back to it? (yes/no) [no]: ')
+        case "$IN" in
+            y|Y|yes|Yes) ;;
+            *) say ""; done_ "Nothing has been changed."; say ""; exit 0 ;;
+        esac
+    fi
+fi
 
 # ============================================================ download
 WORK=$(mktemp -d)
@@ -563,17 +619,31 @@ if [ "$UPGRADE" = yes ]; then
     systemctl stop "$NAME" >/dev/null 2>&1 || true
 fi
 
+# A version older than the one that wrote the database cannot open it, and
+# installing it would leave a service that does not start.
+if [ "$UPGRADE" = yes ] && [ -f "$DATA/$NAME.db" ]; then
+    DB_SCHEMA=$(schema_of "$DATA/$NAME.db")
+    NEW_SCHEMA=$("$WORK/$ARTEFACT" version 2>/dev/null | sed -n 's/.*"schema":\([0-9]*\).*/\1/p')
+    if [ -n "$DB_SCHEMA" ] && [ -n "$NEW_SCHEMA" ] && [ "$DB_SCHEMA" -gt "$NEW_SCHEMA" ]; then
+        systemctl start "$NAME" >/dev/null 2>&1 || true
+        die "$VERSION cannot open this database: a newer version wrote it. To go back, first put
+    a copy from before that update in its place (see \"If an update goes wrong\" in the
+    documentation), then run this again. The program has not been replaced."
+    fi
+fi
+
 if [ "$UPGRADE" = yes ] && [ -f "$DATA/$NAME.db" ]; then
     # Before replacing anything. An update that goes wrong with no backup is an
     # update nobody can undo.
     BACKUP="$DATA/$NAME.db.before-$VERSION"
     step "Backing up the database to $(basename "$BACKUP")..."
-    cp "$DATA/$NAME.db" "$BACKUP"
+    copy_database "$DATA/$NAME.db" "$BACKUP"
     chown "$USER_NAME:$USER_NAME" "$BACKUP"
+    [ ! -f "$BACKUP-wal" ] || chown "$USER_NAME:$USER_NAME" "$BACKUP-wal"
     # Keep the three newest copies and drop the rest: an upgrade every few weeks
     # would otherwise leave a whole copy of the database for ever. The unfinished
     # ones the panel's updater may leave (.partial) are not copies.
-    ls -1t "$DATA/$NAME.db.before-"* 2>/dev/null | grep -v '[.]partial' | tail -n +4 | while read -r OLD; do rm -f "$OLD"; done
+    ls -1t "$DATA/$NAME.db.before-"* 2>/dev/null | grep -v -e '[.]partial' -e "-wal\$" -e "-shm\$" | tail -n +4 | while read -r OLD; do rm -f "$OLD" "$OLD-wal" "$OLD-shm"; done
 fi
 
 step "Installing the binary..."
@@ -627,3 +697,6 @@ done_ "Installation complete!"
 say ""
 say "  💬 Open $PROJECT at: ${BLUE}${BOLD}http://$IP:$PORT${OFF}"
 say ""
+}
+
+{ main "$@"; }

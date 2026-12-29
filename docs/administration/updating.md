@@ -154,6 +154,16 @@ three newest are kept. To go back: stop the service, put the copy in place of
 another one's journal is a damaged one — put `lasthelp.old` back as the binary
 (or install the previous release), and start again.
 
+The installer's copy can come with a second file, `lasthelp.db.before-<tag>-wal`,
+when the service had not closed cleanly: it holds the latest writes, so put it in
+place too, as `lasthelp.db-wal`, after deleting the old one.
+
+To install the previous release with the installer, name it once the copy is in place:
+
+```sh
+curl -fsSL https://git.codigosh.com/CodigoSH/LastHelp/raw/branch/main/install.sh | sudo LASTHELP_VERSION=v1.4.8 sh
+```
+
 The binary refuses to run against a database newer than it understands, so
 downgrading without restoring the backup stops at startup with a message rather
 than by corrupting anything.
