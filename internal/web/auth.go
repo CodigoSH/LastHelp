@@ -104,11 +104,13 @@ func (s *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	// Checked before the password is, and refusing the right one too: a lock that
 	// opens for the correct guess only tells the guesser when to stop.
 	name := strings.ToLower(strings.TrimSpace(in.Username))
-	if left, locked := s.signIn.Locked(name); locked {
+	left, free := s.signIn.Begin(name)
+	if !free {
 		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
 		writeError(w, http.StatusTooManyRequests, "error.too_many")
 		return
 	}
+	defer s.signIn.Release(name)
 
 	user, err := s.accounts().Authenticate(in.Username, in.Password)
 	if err != nil {

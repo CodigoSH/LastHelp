@@ -283,11 +283,13 @@ func (s *Server) handlePasskeySignInBegin(w http.ResponseWriter, r *http.Request
 // handlePasskeySignInFinish checks the passkey's signature and signs its account in.
 func (s *Server) handlePasskeySignInFinish(w http.ResponseWriter, r *http.Request) {
 	address, _ := s.addressOf(r)
-	if left, locked := s.passkeyIn.Locked(address); locked {
+	left, free := s.passkeyIn.Begin(address)
+	if !free {
 		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
 		writeError(w, http.StatusTooManyRequests, "error.too_many")
 		return
 	}
+	defer s.passkeyIn.Release(address)
 	rpID, origin, err := s.relyingParty(r)
 	if err != nil {
 		writeError(w, http.StatusConflict, "error.passkey_unavailable")

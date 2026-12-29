@@ -62,11 +62,13 @@ func (s *Server) handleSecondStep(w http.ResponseWriter, r *http.Request) {
 	}
 
 	key := secondStepKey(userID)
-	if left, locked := s.secondStep.Locked(key); locked {
+	left, free := s.secondStep.Begin(key)
+	if !free {
 		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
 		writeError(w, http.StatusTooManyRequests, "error.too_many")
 		return
 	}
+	defer s.secondStep.Release(key)
 
 	switch err := store.Accept(userID, in.Code, s.now()); {
 	case errors.Is(err, twostep.ErrRejected):
@@ -228,11 +230,13 @@ func (s *Server) confirmOwnPassword(w http.ResponseWriter, r *http.Request, user
 		return false
 	}
 	name := strings.ToLower(user.Username)
-	if left, locked := s.signIn.Locked(name); locked {
+	left, free := s.signIn.Begin(name)
+	if !free {
 		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
 		writeError(w, http.StatusTooManyRequests, "error.too_many")
 		return false
 	}
+	defer s.signIn.Release(name)
 	switch err := s.accounts().CheckPassword(userID, in.Current); {
 	case errors.Is(err, account.ErrNotFound):
 		s.signIn.Fail(name)

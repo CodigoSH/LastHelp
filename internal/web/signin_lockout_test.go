@@ -53,3 +53,35 @@ func TestANameThatDoesNotExistIsLockedTheSameWay(t *testing.T) {
 		t.Errorf("a name with no account answered %d after five tries, so the lock says which names exist", got)
 	}
 }
+
+// Guesses sent together are not more guesses: the lock counts an attempt when
+// it starts, not when its password has been checked.
+func TestGuessesSentAtOnceDoNotGetPastTheLock(t *testing.T) {
+	team := newInstance(t)
+	team.claim()
+
+	const burst = 20
+	clients := make([]*instance, burst)
+	for i := range clients {
+		clients[i] = team.anonymous()
+	}
+	answers := make(chan int, burst)
+	for _, c := range clients {
+		go func() {
+			res := c.do(http.MethodPost, "/api/session", map[string]string{
+				"username": "owner", "password": "not the passphrase",
+			})
+			defer func() { _ = res.Body.Close() }()
+			answers <- res.StatusCode
+		}()
+	}
+	checked := 0
+	for range burst {
+		if <-answers == http.StatusUnauthorized {
+			checked++
+		}
+	}
+	if checked > 5 {
+		t.Errorf("%d passwords were checked of %d sent at once, the lock allows 5", checked, burst)
+	}
+}
