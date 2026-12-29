@@ -73,11 +73,18 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	// think somebody else has it, and leaving their session alive, is the one
 	// thing this must not do.
 	s.signIn.Succeed(name)
+	// Read before the sessions end: the new one is the same kind.
+	remember := false
+	if cookie, err := r.Cookie(middleware.SessionCookie); err == nil {
+		if remember, err = s.sessions().Remembered(cookie.Value); err != nil {
+			slog.Error("reading the session", "error", err)
+		}
+	}
 	if _, err := endSignIns(s.db, actor.UserID, ""); err != nil {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
-	s.startSession(w, r, actor.UserID)
+	s.startSession(w, r, actor.UserID, remember)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

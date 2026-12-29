@@ -32,6 +32,8 @@ const minUsernameLength = 2
 type credentials struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+	// Remember keeps the session after the browser is closed.
+	Remember bool `json:"remember"`
 }
 
 // handleStatus tells the page whether this instance has been claimed yet. It is
@@ -43,14 +45,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"needs_setup": count == 0})
+	passkeys, err := s.passkeys().Any()
+	if err != nil {
+		slog.Error("looking for passkeys", "error", err)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"needs_setup": count == 0, "passkeys": passkeys})
 }
 
 // handleSetup claims an unclaimed instance, creating the administrator.
 //
-// The guard is the account count, checked inside the same request that inserts.
-// It is not a race worth locking against: SQLite serialises the write, and the
-// second caller's insert fails on the unique index even if both read zero.
+// The count refuses early; what decides is the insert, which only happens while
+// there is no account at all.
 func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	count, err := s.accounts().Count()
 	if err != nil {
@@ -70,8 +75,12 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := s.accounts().Create(in.Username, in.Password, true, s.now())
+	user, err := s.accounts().CreateFirst(in.Username, in.Password, s.now())
 	if err != nil {
+		if errors.Is(err, account.ErrClaimed) {
+			writeError(w, http.StatusForbidden, "error.already_set_up")
+			return
+		}
 		if errors.Is(err, account.ErrNameTaken) {
 			// The field is a username and has been since the rename. This said
 			// "email_taken", a key nothing translated and nobody could see was
@@ -90,7 +99,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	slog.Info("instance claimed", "user", user.ID)
-	s.startSession(w, r, user.ID)
+	s.startSession(w, r, user.ID, true)
 	writeJSON(w, http.StatusCreated, map[string]any{"id": user.ID, "username": user.Username})
 }
 
@@ -147,7 +156,7 @@ func (s *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.startSession(w, r, user.ID)
+	s.startSession(w, r, user.ID, in.Remember)
 	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "username": user.Username})
 }
 
@@ -268,22 +277,31 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, body)
 }
 
-func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int64) {
-	token, err := s.sessions().Create(userID, s.now(), session.DefaultTTL, s.deviceOf(r))
+// startSession signs the browser in. remember keeps it signed in after the
+// browser is closed.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int64, remember bool) {
+	ttl := session.BrowserTTL
+	if remember {
+		ttl = session.DefaultTTL
+	}
+	token, err := s.sessions().Create(userID, s.now(), ttl, s.deviceOf(r))
 	if err != nil {
 		slog.Error("creating the session", "error", err)
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
+	cookie := &http.Cookie{
 		Name:     middleware.SessionCookie,
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   s.isSecure(r),
 		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(session.DefaultTTL.Seconds()),
-	})
+	}
+	if remember {
+		cookie.MaxAge = int(ttl.Seconds())
+	}
+	http.SetCookie(w, cookie)
 }
 
 func readCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {

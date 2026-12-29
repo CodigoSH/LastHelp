@@ -42,6 +42,7 @@ func (s *Server) handleSecondStep(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Challenge string `json:"challenge"`
 		Code      string `json:"code"`
+		Remember  bool   `json:"remember"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Challenge == "" {
 		writeError(w, http.StatusBadRequest, "error.bad_request")
@@ -98,7 +99,7 @@ func (s *Server) handleSecondStep(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "error.bad_credentials")
 		return
 	}
-	s.startSession(w, r, user.ID)
+	s.startSession(w, r, user.ID, in.Remember)
 	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "username": user.Username})
 }
 

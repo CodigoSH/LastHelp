@@ -191,6 +191,15 @@ func CleanName(name string) string {
 	return name
 }
 
+// Any says whether any account has a passkey.
+func (s Store) Any() (bool, error) {
+	var any bool
+	if err := s.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM passkey)`).Scan(&any); err != nil {
+		return false, fmt.Errorf("looking for passkeys: %w", err)
+	}
+	return any, nil
+}
+
 // Add keeps a passkey for an account and returns its id.
 func (s Store) Add(userID int64, p New, now time.Time) (int64, error) {
 	res, err := s.DB.Exec(`INSERT INTO passkey (user_id, credential_id, public_key, alg, sign_count, name, created_at)

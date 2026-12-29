@@ -55,6 +55,19 @@ type User struct {
 // the wall clock, which is what lets a test place an account in the past
 // without sleeping.
 func (s Store) Create(username, plainPassword string, administrator bool, now time.Time) (User, error) {
+	return s.create(username, plainPassword, administrator, now, `VALUES (?, ?, ?, ?)`)
+}
+
+// ErrClaimed is returned when the first account is asked for and there is one.
+var ErrClaimed = errors.New("the instance already has an account")
+
+// CreateFirst makes the administrator of an instance that has no account. One
+// statement, so two asking at the same time cannot both get one.
+func (s Store) CreateFirst(username, plainPassword string, now time.Time) (User, error) {
+	return s.create(username, plainPassword, true, now, `SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM app_user)`)
+}
+
+func (s Store) create(username, plainPassword string, administrator bool, now time.Time, values string) (User, error) {
 	username = normaliseUsername(username)
 	if username == "" {
 		return User{}, errors.New("an account needs a username")
@@ -70,13 +83,19 @@ func (s Store) Create(username, plainPassword string, administrator bool, now ti
 
 	res, err := s.DB.Exec(`INSERT INTO app_user
 		(username, password_hash, is_administrator, created_at)
-		VALUES (?, ?, ?, ?)`,
+		`+values,
 		username, hash, administrator, now.Unix())
 	if err != nil {
 		if isUniqueViolation(err) {
 			return User{}, ErrNameTaken
 		}
 		return User{}, fmt.Errorf("creating the account: %w", err)
+	}
+
+	if n, err := res.RowsAffected(); err != nil {
+		return User{}, fmt.Errorf("creating the account: %w", err)
+	} else if n == 0 {
+		return User{}, ErrClaimed
 	}
 
 	id, err := res.LastInsertId()

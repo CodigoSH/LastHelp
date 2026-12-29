@@ -302,6 +302,7 @@ func (s *Server) handlePasskeySignInFinish(w http.ResponseWriter, r *http.Reques
 		AuthenticatorData string `json:"authenticatorData"`
 		Signature         string `json:"signature"`
 		UserHandle        string `json:"userHandle"`
+		Remember          bool   `json:"remember"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "error.bad_request")
@@ -382,6 +383,6 @@ func (s *Server) handlePasskeySignInFinish(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	s.passkeyIn.Succeed(address)
-	s.startSession(w, r, user.ID)
+	s.startSession(w, r, user.ID, in.Remember)
 	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "username": user.Username})
 }

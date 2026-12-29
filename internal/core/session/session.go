@@ -27,6 +27,10 @@ var ErrInvalid = errors.New("invalid session")
 // DefaultTTL is how long a session lasts without being seen.
 const DefaultTTL = 30 * 24 * time.Hour
 
+// BrowserTTL is how long a session that was not asked to be remembered lasts
+// without being seen. Its cookie also goes when the browser is closed.
+const BrowserTTL = 24 * time.Hour
+
 // ErrNotFound is returned when a session to close is not one of the account's:
 // another account's session and one that does not exist answer the same.
 var ErrNotFound = errors.New("session not found")
@@ -152,12 +156,32 @@ func (s Store) Resolve(token string, now time.Time, ttl time.Duration, from Devi
 		return Found{}, ErrInvalid
 	}
 
+	// A session opened for less than that keeps its own length: the two times
+	// are written together, so their distance is what it was given.
+	if span := time.Duration(expiresAt-lastSeen) * time.Second; span > 0 && span < ttl {
+		ttl = span
+	}
+
 	if now.Unix()-lastSeen > int64(touchEvery.Seconds()) || (agent == "" && from.UserAgent != "") {
 		from = from.clean()
 		_, _ = s.DB.Exec(`UPDATE session SET last_seen = ?, expires_at = ?, user_agent = ?, ip = ? WHERE token_hash = ?`,
 			now.Unix(), now.Add(ttl).Unix(), from.UserAgent, from.IP, hash)
 	}
 	return Found{UserID: userID, ID: idOf(hash)}, nil
+}
+
+// Remembered says whether the session of this token was asked to outlive the
+// browser.
+func (s Store) Remembered(token string) (bool, error) {
+	var span int64
+	err := s.DB.QueryRow(`SELECT expires_at - last_seen FROM session WHERE token_hash = ?`, hashToken(token)).Scan(&span)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reading the session: %w", err)
+	}
+	return time.Duration(span)*time.Second > BrowserTTL, nil
 }
 
 // List returns the sessions of one account that have not expired, the most
