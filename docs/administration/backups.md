@@ -11,6 +11,9 @@ As the administrator, open **Backups**, under **This server**, and press **Downl
 backup**, which asks for your password. LastHelp takes a consistent snapshot of the running database and offers it
 as `lasthelp-<date>-<time>.db`, with the time in UTC. There is nothing to stop first.
 
+Backups and restores run one at a time: a second one asked for meanwhile is told to wait.
+With the disk full, either says so and leaves nothing half written behind.
+
 The [updater](updating.md) also takes one on its own before it replaces the program,
 and keeps the three newest beside the database.
 
