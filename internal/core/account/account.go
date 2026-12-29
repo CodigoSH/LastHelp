@@ -434,10 +434,25 @@ func (s Store) SetDisabled(userID int64, disabled bool) error {
 // to. Changing your own still goes through SetPassword, which proves the old
 // one first — the two look similar and mean opposite things.
 func (s Store) ResetPassword(userID int64, newPassword string) error {
-	hash, err := password.Hash(newPassword)
+	hash, err := HashPassword(newPassword)
 	if err != nil {
-		return fmt.Errorf("hashing the password: %w", err)
+		return err
 	}
+	return s.StorePasswordHash(userID, hash)
+}
+
+// HashPassword is the slow half of setting a password, for a caller that must
+// not do it while it holds a transaction.
+func HashPassword(plain string) (string, error) {
+	hash, err := password.Hash(plain)
+	if err != nil {
+		return "", fmt.Errorf("hashing the password: %w", err)
+	}
+	return hash, nil
+}
+
+// StorePasswordHash is the other half.
+func (s Store) StorePasswordHash(userID int64, hash string) error {
 	if _, err := s.DB.Exec(`UPDATE app_user SET password_hash = ? WHERE id = ?`, hash, userID); err != nil {
 		return fmt.Errorf("storing the password: %w", err)
 	}

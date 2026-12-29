@@ -43,8 +43,25 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Held to the same lock as signing in: a session left open must not be a
+	// place to guess the password from.
+	user, err := s.accounts().ByID(actor.UserID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	name := strings.ToLower(user.Username)
+	left, free := s.signIn.Begin(name)
+	if !free {
+		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
+		writeError(w, http.StatusTooManyRequests, "error.too_many")
+		return
+	}
+	defer s.signIn.Release(name)
+
 	switch err := s.accounts().SetPassword(actor.UserID, in.Current, in.New); {
 	case errors.Is(err, account.ErrNotFound):
+		s.signIn.Fail(name)
 		writeError(w, http.StatusForbidden, "error.password_wrong")
 		return
 	case err != nil:
@@ -55,7 +72,8 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	// Every other session of this account ends. Changing a password because you
 	// think somebody else has it, and leaving their session alive, is the one
 	// thing this must not do.
-	if err := s.sessions().DeleteAllFor(actor.UserID); err != nil {
+	s.signIn.Succeed(name)
+	if _, err := endSignIns(s.db, actor.UserID, ""); err != nil {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
@@ -82,7 +100,7 @@ func (s *Server) handleChangeProfile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "error.bad_request")
 		return
 	}
-	username, ok := s.rename(w, actor.UserID, in.Username)
+	username, ok := rename(w, s.accounts(), actor.UserID, in.Username)
 	if !ok {
 		return
 	}
@@ -127,13 +145,13 @@ const maxUsernameLength = 60
 // rename is the one way a username changes, for the account itself and for an
 // administrator changing somebody else's: the same bounds and the same answer
 // when the name is already somebody's.
-func (s *Server) rename(w http.ResponseWriter, userID int64, username string) (string, bool) {
+func rename(w http.ResponseWriter, accounts account.Store, userID int64, username string) (string, bool) {
 	username = strings.ToLower(strings.TrimSpace(username))
 	if n := len([]rune(username)); n < minUsernameLength || n > maxUsernameLength {
 		writeError(w, http.StatusBadRequest, "error.username_required")
 		return "", false
 	}
-	switch err := s.accounts().Rename(userID, username); {
+	switch err := accounts.Rename(userID, username); {
 	case errors.Is(err, account.ErrNameTaken):
 		writeError(w, http.StatusConflict, "error.username_taken")
 		return "", false

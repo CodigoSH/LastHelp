@@ -66,7 +66,12 @@ func (s *Server) handleCloseSession(w http.ResponseWriter, r *http.Request) {
 // handleCloseOtherSessions signs the account out everywhere but here.
 func (s *Server) handleCloseOtherSessions(w http.ResponseWriter, r *http.Request) {
 	actor, _ := middleware.ActorFrom(r)
-	closed, err := s.sessions().CloseOthers(actor.UserID, middleware.SessionFrom(r))
+	keep := middleware.SessionFrom(r)
+	if keep == "" { // nothing to keep would close this one too
+		writeError(w, http.StatusBadRequest, "error.bad_request")
+		return
+	}
+	closed, err := endSignIns(s.db, actor.UserID, keep)
 	switch {
 	case errors.Is(err, session.ErrNotFound):
 		writeError(w, http.StatusBadRequest, "error.bad_request")

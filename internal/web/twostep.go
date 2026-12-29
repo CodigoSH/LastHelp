@@ -183,6 +183,16 @@ func (s *Server) handleTwoStepEnable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The same tries as a code at sign-in, counted together.
+	key := secondStepKey(actor.UserID)
+	left, free := s.secondStep.Begin(key)
+	if !free {
+		w.Header().Set("Retry-After", strconv.Itoa(int(left.Seconds())+1))
+		writeError(w, http.StatusTooManyRequests, "error.too_many")
+		return
+	}
+	defer s.secondStep.Release(key)
+
 	tx, err := s.db.Begin()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "error.internal")
@@ -192,6 +202,7 @@ func (s *Server) handleTwoStepEnable(w http.ResponseWriter, r *http.Request) {
 	codes, err := twostep.Store{DB: tx}.Enable(actor.UserID, in.Code, s.now())
 	switch {
 	case errors.Is(err, twostep.ErrRejected):
+		s.secondStep.Fail(key)
 		writeError(w, http.StatusBadRequest, "error.code_wrong")
 		return
 	case errors.Is(err, twostep.ErrAlreadyOn):
@@ -205,11 +216,21 @@ func (s *Server) handleTwoStepEnable(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
+	// The other sessions were opened without a code, so they end here.
+	var closed int64
+	if keep := middleware.SessionFrom(r); keep != "" {
+		if closed, err = endSignIns(tx, actor.UserID, keep); err != nil {
+			slog.Error("closing the other sessions", "error", err)
+			writeError(w, http.StatusInternalServerError, "error.internal")
+			return
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		writeError(w, http.StatusInternalServerError, "error.internal")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
+	s.secondStep.Succeed(key)
+	writeJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes, "closed": closed})
 }
 
 // confirmOwnPassword proves the password of the account signed in, held to the

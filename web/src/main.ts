@@ -1443,9 +1443,10 @@ function wireTwoStep(initial: views.TwoStepView): void {
         const code = normalizeCode(input?.value ?? "");
         if (!code) return input?.focus();
         try {
-          const r = await api.post<{ recovery_codes: string[] }>("/api/me/two-step/enable", { code });
+          const r = await api.post<{ recovery_codes: string[]; closed: number }>("/api/me/two-step/enable", { code });
           view = { enabled: true, recoveryLeft: r.recovery_codes.length, step: "codes", codes: r.recovery_codes, secret: "", qr: "" };
           draw();
+          if (r.closed > 0) toast(i18n.t("sessions.closedOthers"));
         } catch (err) {
           fail(err);
           input?.focus();

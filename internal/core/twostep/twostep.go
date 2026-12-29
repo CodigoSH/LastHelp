@@ -65,6 +65,9 @@ func (s Store) Enabled(userID int64) (bool, error) {
 	return enabled == 1, nil
 }
 
+// DraftLifetime is how long a secret drawn and not yet confirmed can be.
+const DraftLifetime = 15 * time.Minute
+
 // Status says whether the account has a second step and how many recovery
 // codes it has left.
 func (s Store) Status(userID int64) (Status, error) {
@@ -112,8 +115,10 @@ func (s Store) Enable(userID int64, code string, now time.Time) ([]string, error
 	var (
 		encoded string
 		enabled int
+		drawn   int64
 	)
-	err := s.DB.QueryRow(`SELECT secret, enabled FROM two_step WHERE user_id = ?`, userID).Scan(&encoded, &enabled)
+	err := s.DB.QueryRow(`SELECT secret, enabled, created_at FROM two_step WHERE user_id = ?`, userID).
+		Scan(&encoded, &enabled, &drawn)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, ErrNotSetUp
@@ -121,6 +126,9 @@ func (s Store) Enable(userID int64, code string, now time.Time) ([]string, error
 		return nil, fmt.Errorf("reading the secret: %w", err)
 	case enabled == 1:
 		return nil, ErrAlreadyOn
+	case now.Sub(time.Unix(drawn, 0)) > DraftLifetime:
+		// A secret left on a screen is drawn again, not confirmed days later.
+		return nil, ErrNotSetUp
 	}
 	secret, err := totp.DecodeSecret(encoded)
 	if err != nil {
@@ -294,6 +302,14 @@ func (s Store) SpendChallenge(token string) error {
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		return ErrChallengeGone
+	}
+	return nil
+}
+
+// DropChallenges ends the account's sign-ins that are waiting for a code.
+func (s Store) DropChallenges(userID int64) error {
+	if _, err := s.DB.Exec(`DELETE FROM sign_in_challenge WHERE user_id = ?`, userID); err != nil {
+		return fmt.Errorf("ending the sign-ins under way: %w", err)
 	}
 	return nil
 }

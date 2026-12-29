@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -244,18 +245,34 @@ func (s *Server) handleUpdatePerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accounts := s.accounts()
-	if in.Username != "" {
-		if _, ok := s.rename(w, userID, in.Username); !ok {
+	if in.Password != "" && len(in.Password) < minPasswordLength {
+		writeError(w, http.StatusBadRequest, "error.password_too_short")
+		return
+	}
+	var hash string
+	if in.Password != "" {
+		var err error
+		if hash, err = account.HashPassword(in.Password); err != nil {
+			writeError(w, http.StatusInternalServerError, "error.internal")
 			return
 		}
 	}
-	if in.Password != "" {
-		if len(in.Password) < minPasswordLength {
-			writeError(w, http.StatusBadRequest, "error.password_too_short")
+
+	// All of it or none of it: a refusal half way must not leave the half done.
+	tx, err := s.db.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+	accounts := account.Store{DB: tx}
+	if in.Username != "" {
+		if _, ok := rename(w, accounts, userID, in.Username); !ok {
 			return
 		}
-		if err := accounts.ResetPassword(userID, in.Password); err != nil {
+	}
+	if hash != "" {
+		if err := accounts.StorePasswordHash(userID, hash); err != nil {
 			writeError(w, http.StatusInternalServerError, "error.internal")
 			return
 		}
@@ -265,6 +282,24 @@ func (s *Server) handleUpdatePerson(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "error.internal")
 			return
 		}
+	}
+	disabling := in.Disabled != nil && *in.Disabled
+	if hash != "" || disabling {
+		// An administrator changing their own password keeps the session they
+		// are doing it from.
+		keep := ""
+		if actor, ok := middleware.ActorFrom(r); ok && actor.UserID == userID && !disabling {
+			keep = middleware.SessionFrom(r)
+		}
+		if _, err := endSignIns(tx, userID, keep); err != nil {
+			slog.Error("closing the person's sessions", "error", err)
+			writeError(w, http.StatusInternalServerError, "error.internal")
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, "error.internal")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
