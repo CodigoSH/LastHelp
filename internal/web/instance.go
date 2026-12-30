@@ -449,7 +449,7 @@ const reportsShownByDefault = 5
 //   - most voted: ideas only, because only an idea can be voted for;
 //   - recently resolved: both vocabularies that mean finished — an idea done, a
 //     bug closed — and neither that means refused, newest first;
-//   - latest: what was published most recently;
+//   - latest: what was reported or changed state last;
 //   - planned: what the team has said it will do.
 //
 // Published only in every case, the default the item store keeps: the front
@@ -482,9 +482,10 @@ func listAsked(m landing.Module) item.Filter {
 			SortByClosed: true,
 		}
 	case landing.ShowLatest:
-		ask = item.Filter{}
+		// By what moved last, as the page the list opens onto orders it.
+		ask = item.Filter{SortByActivity: true}
 	case landing.ShowPlanned:
-		ask = item.Filter{Statuses: []item.Status{item.StatusPlanned}}
+		ask = item.Filter{Statuses: []item.Status{item.StatusPlanned}, SortByActivity: true}
 	default:
 		ask = item.Filter{Kind: item.Idea, SortByVote: true}
 	}

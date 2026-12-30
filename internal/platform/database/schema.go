@@ -830,11 +830,43 @@ var migrations = []migration{
 			return nil
 		},
 	},
+	{
+		// A list of reports saved without a number of rows showed eight up to
+		// 1.4.8, and five is what an unset one means now. Those keep their
+		// eight, once; a list made from here on follows the new number.
+		version: 30,
+		name:    "a list of reports saved without a number of rows keeps eight",
+		fn:      keepEightRows,
+	},
 }
 
-// showWayToWholeLists clears hide_more from the modules the themes "doors" and "deck" made with it. A page that cannot
-// be read is left as it is, which is what the front page itself does with one.
+// keepEightRows writes the old number on the lists of reports that have none.
+func keepEightRows(tx *sql.Tx) error {
+	return editPage(tx, func(module map[string]any) bool {
+		if module["kind"] != "reports" || module["rows"] != nil {
+			return false
+		}
+		module["rows"] = 8
+		return true
+	})
+}
+
+// showWayToWholeLists clears hide_more from the modules the themes "doors" and "deck" made with it.
 func showWayToWholeLists(tx *sql.Tx) error {
+	made := map[string]string{"door-bug": "door", "door-idea": "door", "most-voted": "deck", "recently-done": "cards"}
+	return editPage(tx, func(module map[string]any) bool {
+		id, _ := module["id"].(string)
+		if variant, ours := made[id]; ours && module["variant"] == variant && module["hide_more"] == true {
+			delete(module, "hide_more")
+			return true
+		}
+		return false
+	})
+}
+
+// editPage hands every module of the stored front page to edit, and saves the page when one says it
+// changed. A page that cannot be read is left as it is, which is what the front page itself does with one.
+func editPage(tx *sql.Tx, edit func(module map[string]any) bool) error {
 	var stored string
 	err := tx.QueryRow(`SELECT value FROM settings WHERE key = 'landing_layout'`).Scan(&stored)
 	if errors.Is(err, sql.ErrNoRows) || strings.TrimSpace(stored) == "" {
@@ -849,7 +881,6 @@ func showWayToWholeLists(tx *sql.Tx) error {
 	if read.Decode(&page) != nil {
 		return nil
 	}
-	made := map[string]string{"door-bug": "door", "door-idea": "door", "most-voted": "deck", "recently-done": "cards"}
 	changed := false
 	bands, _ := page["bands"].([]any)
 	for _, b := range bands {
@@ -858,10 +889,7 @@ func showWayToWholeLists(tx *sql.Tx) error {
 		for _, c := range cells {
 			modules, _ := c.([]any)
 			for _, m := range modules {
-				module, _ := m.(map[string]any)
-				id, _ := module["id"].(string)
-				if variant, ours := made[id]; ours && module["variant"] == variant && module["hide_more"] == true {
-					delete(module, "hide_more")
+				if module, ok := m.(map[string]any); ok && edit(module) {
 					changed = true
 				}
 			}
