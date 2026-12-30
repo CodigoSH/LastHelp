@@ -85,7 +85,7 @@ type Bridge struct {
 	// nothing here, and the job finishes doing nothing.
 	Announce Announcer
 	// Channels lists where a project's messages go.
-	Channels func(repoID int64) []int64
+	Channels func(repoID int64) ([]int64, error)
 
 	// Tell is optional in the same way. With no mail relay there is nothing to
 	// tell anybody with, which is why the form never offers the address field
@@ -454,18 +454,42 @@ func (b Bridge) announce(ctx context.Context, job announcePayload, now time.Time
 	// Several channels become a message each, so that one that fails is tried
 	// again on its own.
 	if job.Channel == 0 && b.Channels != nil {
-		if ids := b.Channels(it.RepoID); len(ids) > 1 {
-			for _, id := range ids {
-				one := job
-				one.Channel = id
-				if err := b.Queue.Enqueue(JobAnnounce, one, now); err != nil {
-					return err
-				}
-			}
-			return nil
+		ids, err := b.Channels(it.RepoID)
+		if err != nil {
+			return err
+		}
+		if len(ids) > 1 {
+			return b.split(job, ids, now)
 		}
 	}
 	return b.Announce(ctx, it.RepoID, job.Channel, it.Title, what, link)
+}
+
+// split queues one announcement per channel, all of them or none: the job it
+// comes from is tried again when this fails, and the ones already queued would
+// be sent twice.
+func (b Bridge) split(job announcePayload, ids []int64, now time.Time) error {
+	queue := b.Queue
+	var tx *sql.Tx
+	if db, ok := queue.DB.(interface{ Begin() (*sql.Tx, error) }); ok {
+		var err error
+		if tx, err = db.Begin(); err != nil {
+			return err
+		}
+		defer func() { _ = tx.Rollback() }()
+		queue.DB = tx
+	}
+	for _, id := range ids {
+		one := job
+		one.Channel = id
+		if err := queue.Enqueue(JobAnnounce, one, now); err != nil {
+			return err
+		}
+	}
+	if tx != nil {
+		return tx.Commit()
+	}
+	return nil
 }
 
 // tellAssignee tells an account a report is theirs, if it still is: given to

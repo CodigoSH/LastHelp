@@ -349,7 +349,12 @@ func (s *Server) pushBoards(repoIDs []int64) (int, error) {
 	}
 	n := 0
 	for _, id := range repoIDs {
-		if slices.ContainsFunc(s.targets(id), func(c channel.Channel) bool { return c.Config.Kind == notify.Push }) {
+		// A list that cannot be read counts as one without push.
+		targets, err := s.targets(id)
+		if err != nil {
+			slog.Error("reading the notification channels", "error", err)
+		}
+		if slices.ContainsFunc(targets, func(c channel.Channel) bool { return c.Config.Kind == notify.Push }) {
 			n++
 		}
 	}

@@ -6,6 +6,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/channel"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/notify"
 )
 
 func addChannel(t *testing.T, i *instance, list string, body map[string]any) int {
@@ -128,5 +131,34 @@ func TestAChannelThatFailsIsTriedAloneAndSaysWhy(t *testing.T) {
 	}
 	if after := channelsOn(t, admin, atlasList)[0]; after.Error != "" || after.LastAt != 0 {
 		t.Errorf("the new address kept the old one's news: %+v", after)
+	}
+}
+
+// TestAListThatCannotBeReadIsNotAnEmptyOne: whoever delivers is told, so the message stays queued.
+func TestAListThatCannotBeReadIsNotAnEmptyOne(t *testing.T) {
+	admin, srv := newPushInstance(t)
+	admin.claim()
+	if err := admin.db().Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.channelsOf(1); err == nil {
+		t.Error("an unreadable list was read as no channels")
+	}
+}
+
+// TestAFailedSendSaysNoAddress: the path of a channel's address is half its secret, and the error of a
+// send is written to the log.
+func TestAFailedSendSaysNoAddress(t *testing.T) {
+	admin, srv := newPushInstance(t)
+	admin.claim()
+	gone := newReceiver(t, http.StatusOK)
+	address := gone.srv.URL
+	gone.srv.Close()
+	err := srv.sendTo(context.Background(), channel.Channel{ID: 1, Config: notify.Config{Kind: notify.Webhook, URL: address + "/hooks/s3cret"}}, notify.Message{Title: "x"})
+	if err == nil {
+		t.Fatal("a closed server took the message")
+	}
+	if strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("the error carries the address: %v", err)
 	}
 }

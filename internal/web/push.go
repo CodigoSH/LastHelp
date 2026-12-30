@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/authz"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/outbox"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/notify"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/webpush"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/web/middleware"
@@ -397,7 +398,7 @@ func (s *Server) sendPushOne(ctx context.Context, sub pushSub, payload []byte, p
 
 	resp, err := s.out.Do(req)
 	if err != nil {
-		slog.Warn("push: a push service could not be reached", "subscription", sub.ID, "error", err)
+		slog.Warn("push: a push service could not be reached", "subscription", sub.ID, "error", outbox.Redact(err.Error()))
 		return pushFailed
 	}
 	defer func() { _ = resp.Body.Close() }()

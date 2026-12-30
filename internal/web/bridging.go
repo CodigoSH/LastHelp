@@ -316,7 +316,11 @@ func (s *Server) announce(ctx context.Context, repoID, channelID int64, title, k
 	if kind == bridge.CommentWaiting {
 		code = "comment"
 	}
-	for _, c := range s.targets(repoID) {
+	targets, err := s.targets(repoID)
+	if err != nil {
+		return err
+	}
+	for _, c := range targets {
 		if channelID != 0 && c.ID != channelID {
 			continue
 		}
@@ -333,12 +337,16 @@ func (s *Server) announce(ctx context.Context, repoID, channelID int64, title, k
 }
 
 // channelsOf lists the ids of the channels a project's messages go to.
-func (s *Server) channelsOf(repoID int64) []int64 {
+func (s *Server) channelsOf(repoID int64) ([]int64, error) {
+	targets, err := s.targets(repoID)
+	if err != nil {
+		return nil, err
+	}
 	ids := []int64{}
-	for _, c := range s.targets(repoID) {
+	for _, c := range targets {
 		ids = append(ids, c.ID)
 	}
-	return ids
+	return ids, nil
 }
 
 // tellAssignee puts "this one is yours" on the devices of whoever a report was

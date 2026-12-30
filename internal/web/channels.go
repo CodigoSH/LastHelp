@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/authz"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/channel"
+	"git.codigosh.com/CodigoSH/LastHelp/internal/core/outbox"
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/notify"
 )
 
@@ -28,8 +30,9 @@ func (s *Server) channelList(repo int64) []channel.Channel {
 
 // targets is where a message about a project really goes: its own channels,
 // with "the server's" opened into the server's list. Push is kept once however
-// many times it is reached.
-func (s *Server) targets(repo int64) []channel.Channel {
+// many times it is reached. A list that cannot be read is an error here: a
+// message told to nobody would leave the queue as delivered.
+func (s *Server) targets(repo int64) ([]channel.Channel, error) {
 	out := []channel.Channel{}
 	pushed := false
 	add := func(c channel.Channel) {
@@ -44,17 +47,33 @@ func (s *Server) targets(repo int64) []channel.Channel {
 		}
 		out = append(out, c)
 	}
-	for _, c := range s.channelList(repo) {
+	own, err := s.channels().List(repo)
+	if err != nil {
+		return nil, fmt.Errorf("reading the notification channels: %w", err)
+	}
+	for _, c := range own {
 		if c.Config.Kind != notify.Server {
 			add(c)
 			continue
 		}
-		for _, shared := range s.channelList(channel.Server) {
+		server, err := s.channels().List(channel.Server)
+		if err != nil {
+			return nil, fmt.Errorf("reading the notification channels: %w", err)
+		}
+		for _, shared := range server {
 			add(shared)
 		}
 	}
-	return out
+	return out, nil
 }
+
+// addressless is an error whose words keep only the host of every address in
+// it: the rest of a channel's address can be the secret itself, and errors end
+// up in the log. What it wraps is still there for errors.Is and errors.As.
+type addressless struct{ err error }
+
+func (e addressless) Error() string { return outbox.Redact(e.err.Error()) }
+func (e addressless) Unwrap() error { return e.err }
 
 // sendTo sends a message down one saved channel and notes how it went.
 func (s *Server) sendTo(ctx context.Context, c channel.Channel, msg notify.Message) error {
@@ -63,6 +82,7 @@ func (s *Server) sendTo(ctx context.Context, c channel.Channel, msg notify.Messa
 	if err != nil {
 		// The reason class only, never the error's text: it carries the address.
 		failure = channelFailure(err, c.Config.Kind)
+		err = addressless{err}
 	}
 	if noted := s.channels().Sent(c.ID, failure, s.now()); noted != nil {
 		slog.Error("noting how a notification went", "error", noted)

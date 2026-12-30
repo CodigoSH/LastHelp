@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -389,5 +390,48 @@ func TestACommentWaitingIsAnnouncedToTheTeam(t *testing.T) {
 
 	if len(kinds) != 2 || kinds[0] != CommentWaiting || kinds[1] != string(it.Kind) {
 		t.Errorf("announced %q, want the comment label and then the report's kind", kinds)
+	}
+}
+
+// TestAnAnnouncementIsSplitWholeOrNotAtAll: a split that fails halfway leaves nothing behind, so the
+// retry does not tell the first channels twice.
+func TestAnAnnouncementIsSplitWholeOrNotAtAll(t *testing.T) {
+	b, _, it := setup(t, org.ForgeNone)
+	b.Announce = func(context.Context, int64, int64, string, string, string) error { return nil }
+	b.Channels = func(int64) ([]int64, error) { return []int64{1, 2}, nil }
+	if _, err := b.DB.Exec(`CREATE TRIGGER second_fails BEFORE INSERT ON outbox
+		WHEN NEW.payload LIKE '%"channel":2%' BEGIN SELECT RAISE(ABORT, 'no room'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.RequestAnnouncement(it.ID, epoch); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Run(context.Background(), epoch, 10); err != nil {
+		t.Fatal(err)
+	}
+	var waiting int
+	if err := b.DB.QueryRow(`SELECT count(*) FROM outbox`).Scan(&waiting); err != nil {
+		t.Fatal(err)
+	}
+	if waiting != 1 {
+		t.Errorf("%d jobs are waiting, want only the one that was not split", waiting)
+	}
+}
+
+// TestAnAnnouncementWaitsWhileTheChannelsCannotBeRead: not knowing who to tell is not having told them.
+func TestAnAnnouncementWaitsWhileTheChannelsCannotBeRead(t *testing.T) {
+	b, _, it := setup(t, org.ForgeNone)
+	told := 0
+	b.Announce = func(context.Context, int64, int64, string, string, string) error { told++; return nil }
+	b.Channels = func(int64) ([]int64, error) { return nil, errors.New("the database is busy") }
+	if err := b.RequestAnnouncement(it.ID, epoch); err != nil {
+		t.Fatal(err)
+	}
+	done, err := b.Run(context.Background(), epoch, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done != 0 || told != 0 {
+		t.Errorf("done %d, told %d, want the job kept for later", done, told)
 	}
 }
