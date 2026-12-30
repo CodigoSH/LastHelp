@@ -1238,12 +1238,8 @@ function hasRole(): boolean {
   return me?.admin === true || (me?.memberships ?? []).length > 0;
 }
 
-/** The pages inside the profile; any other address under it is the profile itself. */
-const PROFILE_PAGES = ["name", "password", "two-step", "passkeys", "sessions"];
-
-async function showProfile(page = ""): Promise<void> {
+async function showProfile(): Promise<void> {
   if (!(await requirePanel())) return;
-  if (page && !PROFILE_PAGES.includes(page)) return go("/panel/account");
   // Where this account is signed in: left out of the page, not an error on it, when it cannot be read.
   const sessions = await api
     .get<{ sessions: views.SessionRow[] }>("/api/sessions")
@@ -1262,12 +1258,11 @@ async function showProfile(page = ""): Promise<void> {
       sessions,
       twoStep,
       passkeys,
-      page,
     ),
     "/panel/account",
   );
-  wireSessions();
-  if (twoStep) wireTwoStep(twoStep);
+  const redrawSessions = wireSessions();
+  if (twoStep) wireTwoStep(twoStep, redrawSessions);
   if (passkeys) wirePasskeys();
 
   // The picture, which is read in the browser and sent as a data URL. A file
@@ -1342,7 +1337,7 @@ function wirePasskeys(): void {
   if (!host) return;
   const redraw = async () => {
     const view = await loadPasskeys();
-    if (view) redrawPage(host, views.passkeysPage(view, text));
+    if (view) redrawPage(host, views.passkeyRows(view, text));
   };
   host.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
@@ -1396,7 +1391,7 @@ function wirePasskeys(): void {
  * once, new ones and turning it off with the password. The card is drawn again in place for each step;
  * a failure says why on the card or in the password dialog and leaves the step where it was.
  */
-function wireTwoStep(initial: views.TwoStepView): void {
+function wireTwoStep(initial: views.TwoStepView, redrawSessions: () => Promise<void>): void {
   const host = root?.querySelector<HTMLElement>("[data-two-step-host]");
   const dialog = root?.querySelector<HTMLDialogElement>("#two-step-password");
   const passwordForm = dialog?.querySelector<HTMLFormElement>("form.two-step-password");
@@ -1405,7 +1400,7 @@ function wireTwoStep(initial: views.TwoStepView): void {
   let pending: "off" | "new-codes" = "off";
 
   const draw = () => {
-    redrawPage(host, views.twoStepPage(view, text));
+    redrawPage(host, views.twoStepRows(view, text));
   };
   const fail = (err: unknown) => {
     const line = host.querySelector<HTMLParagraphElement>(".form-error");
@@ -1497,7 +1492,10 @@ function wireTwoStep(initial: views.TwoStepView): void {
           const r = await api.post<{ recovery_codes: string[]; closed: number }>("/api/me/two-step/enable", { code });
           view = { enabled: true, recoveryLeft: r.recovery_codes.length, step: "codes", codes: r.recovery_codes, secret: "", qr: "" };
           draw();
-          if (r.closed > 0) toast(i18n.t("sessions.closedOthers"));
+          if (r.closed > 0) {
+            await redrawSessions().catch(() => undefined);
+            toast(i18n.t("sessions.closedOthers"));
+          }
         } catch (err) {
           fail(err);
           input?.focus();
@@ -1545,9 +1543,9 @@ function wireTwoStep(initial: views.TwoStepView): void {
  * dialog stays open and is drawn again from the server's answer, with the count on the card and on
  * the dialog's head, so what is left is what the list shows.
  */
-function wireSessions(): void {
+function wireSessions(): () => Promise<void> {
   const body = root?.querySelector<HTMLElement>("[data-sessions-host]");
-  if (!body) return;
+  if (!body) return async () => undefined;
   const fail = (err: unknown) => {
     const line = body.querySelector<HTMLParagraphElement>("[data-sessions-error]");
     if (!line) return;
@@ -1556,7 +1554,11 @@ function wireSessions(): void {
   };
   const redraw = async () => {
     const { sessions } = await api.get<{ sessions: views.SessionRow[] }>("/api/sessions");
-    redrawPage(body, views.sessionsPage(sessions, text));
+    redrawPage(body, views.sessionRows(sessions, text));
+    // The head counts them too.
+    const line = root?.querySelector<HTMLElement>(".set-head__text p span");
+    const count = i18n.t("sessions.count", { count: i18n.number(sessions.length) });
+    if (line) line.textContent = [views.accountRole(me, text), count].filter(Boolean).join(" · ");
   };
   // One listener on the dialog's body, so a list drawn again needs no wiring of its own.
   body.addEventListener("click", async (event) => {
@@ -1581,6 +1583,7 @@ function wireSessions(): void {
       fail(err);
     }
   });
+  return redraw;
 }
 
 async function showAppearance(): Promise<void> {
@@ -1632,16 +1635,12 @@ async function showPeople(personId?: number): Promise<void> {
 
   const people = body.people ?? [];
   if (personId !== undefined) return showPerson(people.find((p) => p.id === personId), places);
-  await showInShell(views.peopleScreen(people, text, me?.username ?? ""), "/panel/people");
-}
-
-/** A new account, on its own page. */
-async function showNewPerson(): Promise<void> {
-  if (!(await requireAdministrator())) return;
   await showInShell(
-    views.personNewScreen(
+    views.peopleScreen(
+      people,
       availableLocales.map((l) => [l.code, `${l.flag} ${l.name}`]),
       text,
+      me?.username ?? "",
     ),
     "/panel/people",
   );
@@ -1652,7 +1651,7 @@ async function showNewPerson(): Promise<void> {
       language: String(data.get("language") ?? ""),
     });
     toast(i18n.t("toast.personAdded"));
-    go("/panel/people");
+    await render();
   });
 }
 
@@ -1721,13 +1720,25 @@ async function showPerson(
   });
 }
 
-async function showBackups(page = ""): Promise<void> {
+/** What a protected copy starts with. */
+const SEALED = "LASTHELP-SEALED";
+
+async function showBackups(): Promise<void> {
   if (!(await requireAdministrator())) return;
-  if (page && page !== "save" && page !== "restore") return go("/panel/backups");
-  await showInShell(views.backupScreen(text, page), "/panel/backups");
-  const takeBackup = async () => {
+  const facts = await api.get<views.ServerFacts>("/api/server").catch(() => ({}) as views.ServerFacts);
+  await showInShell(views.backupScreen(text, facts), "/panel/backups");
+
+  const create = root?.querySelector<HTMLFormElement>("form.backup-create");
+  create?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = new FormData(create);
+    const password = String(data.get("password") ?? "");
+    if (password !== String(data.get("again") ?? "")) {
+      showFormError(new ApiError(400, "error.password_mismatch"), create);
+      return;
+    }
     try {
-      const { blob, name } = await api.download("/api/backup");
+      const { blob, name } = await api.download("/api/backup", { password }, String(data.get("own") ?? ""));
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -1736,46 +1747,67 @@ async function showBackups(page = ""): Promise<void> {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      create.reset();
+      const line = create.querySelector<HTMLParagraphElement>(".form-error");
+      if (line) line.hidden = true;
     } catch (err) {
-      // Closing the password question is a change of mind, not a failure.
-      if (!(err instanceof ApiError && err.key === "error.password_required")) report(err);
+      showFormError(err, create);
     }
-  };
-  root?.querySelectorAll<HTMLButtonElement>("[data-backup]").forEach((b) => b.addEventListener("click", takeBackup));
+  });
 
   const file = root?.querySelector<HTMLInputElement>("#restore-file");
+  const form = root?.querySelector<HTMLFormElement>("form.backup-restore");
   const note = root?.querySelector<HTMLParagraphElement>(".restore-note");
-  root?.querySelector<HTMLButtonElement>("[data-pick-restore]")?.addEventListener("click", () => file?.click());
+  root?.querySelectorAll<HTMLButtonElement>("[data-pick-restore]").forEach((b) => b.addEventListener("click", () => file?.click()));
 
   file?.addEventListener("change", async () => {
     const chosen = file.files?.[0];
-    if (!chosen) return;
-    // Asked in words rather than with a second button: this replaces every
-    // report anybody has written since the backup was taken, and there is no
-    // undo that is not another restore.
-    if (!(await askConfirm(i18n.t("backups.restore"), i18n.t("backups.confirmRestore", { file: chosen.name })))) {
-      file.value = "";
-      return;
-    }
+    if (!chosen || !form) return;
+    const sealed = (await chosen.slice(0, SEALED.length).text()) === SEALED;
+    form.reset();
+    form.querySelector<HTMLElement>(".set-row__text b")!.textContent = chosen.name;
+    const size = i18n.bytes(chosen.size);
+    form.querySelector<HTMLElement>(".set-row__text span")!.textContent = sealed
+      ? i18n.t("backups.protected", { size })
+      : size;
+    form.querySelector<HTMLElement>(".restore-copy")!.hidden = !sealed;
+    form.querySelector<HTMLParagraphElement>(".form-error")!.hidden = true;
+    form.hidden = false;
+    root?.querySelector<HTMLElement>(".restore-empty")?.setAttribute("hidden", "");
+  });
 
-    const form = new FormData();
-    form.set("backup", chosen);
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const chosen = file?.files?.[0];
+    if (!chosen) return;
+    // Asked in words as well: this replaces every report anybody has written
+    // since the copy was made, and there is no undo that is not another restore.
+    if (!(await askConfirm(i18n.t("backups.restore"), i18n.t("backups.confirmRestore", { file: chosen.name })))) return;
+
+    const data = new FormData(form);
+    form.querySelector<HTMLParagraphElement>(".form-error")!.hidden = true;
+    const upload = new FormData();
+    upload.set("backup", chosen);
+    upload.set("password", String(data.get("password") ?? ""));
     if (note) {
       note.textContent = i18n.t("backups.restoring");
       note.hidden = false;
     }
     try {
-      const done = await api.upload<{ kept: string }>("/api/restore", form);
+      const done = await api.upload<{ kept: string }>("/api/restore", upload, String(data.get("own") ?? ""));
       // This one keeps its line as well as toasting: it ends with "restart the
       // server", which is an instruction, and an instruction that flies away
       // after three seconds is one somebody will ask for again.
       if (note) note.textContent = i18n.t("backups.restored", { kept: done.kept });
+      form.reset();
+      form.hidden = true;
+      if (file) file.value = "";
+      root?.querySelector<HTMLElement>(".restore-empty")?.removeAttribute("hidden");
       toast(i18n.t("toast.restored"));
     } catch (err) {
-      if (note) note.textContent = i18n.t(err instanceof ApiError ? err.key : "error.internal");
-      report(err);
+      if (note) note.hidden = true;
+      showFormError(err, form);
     }
-    file.value = "";
   });
 }
 
@@ -1794,6 +1826,8 @@ async function showAbout(): Promise<void> {
   ]);
   await showInShell(views.aboutScreen(facts, attention, text), "/panel/about");
   if (root) paintTiles(root);
+  wireCopySupport(facts);
+  wireCopyCode();
 
   const zone = root?.querySelector<HTMLElement>("[data-update-zone]");
   const beta = root?.querySelector<HTMLInputElement>("[data-beta]");
@@ -1840,30 +1874,11 @@ async function showAbout(): Promise<void> {
   await ask();
 }
 
-/** The server's facts, on their own page, which copies what support asks for. */
-async function showServer(): Promise<void> {
-  if (!(await requireAdministrator())) return;
-  const facts = await api.get<views.ServerFacts>("/api/server").catch(() => ({}) as views.ServerFacts);
-  await showInShell(views.serverScreen(facts, text), "/panel/about");
-  wireCopySupport(facts);
-}
-
-/** Everything that needs the administrator, on its own page. */
-async function showNeeds(): Promise<void> {
-  if (!(await requireAdministrator())) return;
-  const attention = await api
-    .get<{ items: views.AttentionItem[] }>("/api/attention")
-    .then((r) => r.items ?? [])
-    .catch(() => null);
-  await showInShell(views.needsScreen(attention, text), "/panel/about");
-  wireCopyCode();
-}
-
 function wireCopyCode(): void {
   // Each command or setting to type has a button that copies exactly it, and says so on the button itself,
   // next to where the eye already is. Where the clipboard cannot be written (plain HTTP, which is
   // how many servers at home are reached) the text is selected instead, ready for Ctrl+C.
-  root?.querySelector(".set-page")?.addEventListener("click", async (event) => {
+  root?.querySelector(".settings.about")?.addEventListener("click", async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>("[data-copy-code]");
     if (!button) return;
     try {
@@ -1999,10 +2014,10 @@ async function draw(): Promise<void> {
     // bookmarks and in the documentation of older releases.
     if (path === "/panel/updates") return go("/panel/about");
     if (path === "/panel/account") return await showProfile();
-    if (parts[0] === "panel" && parts[1] === "account" && parts.length === 3) return await showProfile(parts[2]);
-    if (path === "/panel/people/new") return await showNewPerson();
+    if (parts[0] === "panel" && parts[1] === "account" && parts.length === 3) return go("/panel/account");
+    if (path === "/panel/people/new") return go("/panel/people");
     if (parts[0] === "panel" && parts[1] === "people" && parts.length === 3) return await showPeople(Number(parts[2]));
-    if (parts[0] === "panel" && parts[1] === "antiabuse" && parts.length === 3) return await showAntiabuse(false, parts[2]);
+    if (parts[0] === "panel" && parts[1] === "antiabuse" && parts.length === 3) return go("/panel/antiabuse");
     // The list of channels is on Notifications itself; its old address leads there.
     if (path === "/panel/notifications/channel") return go("/panel/notifications");
     if (parts[0] === "panel" && parts[1] === "notifications" && parts[2] === "channel" && parts.length === 4) {
@@ -2012,14 +2027,14 @@ async function draw(): Promise<void> {
     if (path === "/panel/people") return await showPeople();
     if (path === "/panel/organizations") return await showOrganizationsPanel();
     if (path === "/panel/personalization") return await showPersonalization();
-    if (parts[0] === "panel" && parts[1] === "personalization" && parts.length === 3) return await showPersonalization(parts[2]);
+    if (parts[0] === "panel" && parts[1] === "personalization" && parts.length === 3) return go("/panel/personalization");
     if (path === "/panel/notifications") return await showNotifications();
     if (path === "/panel/antiabuse") return await showAntiabuse();
     if (path === "/panel/backups") return await showBackups();
-    if (parts[0] === "panel" && parts[1] === "backups" && parts.length === 3) return await showBackups(parts[2]);
+    if (parts[0] === "panel" && parts[1] === "backups" && parts.length === 3) return go("/panel/backups");
     if (path === "/panel/about") return await showAbout();
-    if (path === "/panel/about/server") return await showServer();
-    if (path === "/panel/about/needs") return await showNeeds();
+    if (path === "/panel/about/server") return go("/panel/about");
+    if (path === "/panel/about/needs") return go("/panel/about");
     // Before the generic /panel/{org}: "new" is a screen, not an organisation
     // anybody would be able to open.
     if (path === "/panel/new") return await showOrganizationWizard(1);
@@ -5156,7 +5171,7 @@ async function showOrganizationsPanel(): Promise<void> {
 let wordView = { query: "", page: 0 };
 
 /** The server's word list and what each check turned away. */
-async function showAntiabuse(keep = false, page = ""): Promise<void> {
+async function showAntiabuse(keep = false): Promise<void> {
   if (!(await requireAdministrator())) return;
   if (!keep) wordView = { query: "", page: 0 };
   const data = (await api.get<views.AntiabuseData>("/api/antiabuse").catch(() => null)) ?? {
@@ -5165,8 +5180,7 @@ async function showAntiabuse(keep = false, page = ""): Promise<void> {
     max_words: 500,
     max_length: 60,
   };
-  if (page && page !== "words" && page !== "refusals") return go("/panel/antiabuse");
-  await showInShell(views.antiabuseScreen(data, text, page), "/panel/antiabuse");
+  await showInShell(views.antiabuseScreen(data, text), "/panel/antiabuse");
 
   const current = data.words.map((w) => w.word);
   const results = root?.querySelector<HTMLElement>(".word-results");
@@ -5176,7 +5190,7 @@ async function showAntiabuse(keep = false, page = ""): Promise<void> {
   const save = async (words: string[], to = wordView.page) => {
     await api.put("/api/antiabuse/words", { words });
     wordView.page = to;
-    await showAntiabuse(true, "words");
+    await showAntiabuse(true);
   };
 
   /** The rows for the current search and page, and what they do. */
@@ -5289,7 +5303,7 @@ async function showNotifications(page = ""): Promise<void> {
     ? ((await api.get<views.ServerChannels>("/api/notifications").catch(() => null)) ?? { channels: [], updates: false })
     : null;
 
-  const known = page === "new" || channels?.channels.some((c) => String(c.id) === page);
+  const known = channels?.channels.some((c) => String(c.id) === page);
   if (page && (!channels || !known)) return go("/panel/notifications");
   // What the server gave up on sending, which is the administrator's to try again.
   const failed =
@@ -5302,6 +5316,8 @@ async function showNotifications(page = ""): Promise<void> {
     wireChannelForm("/api/notifications/channels", "/api/notifications/test", () => go("/panel/notifications"));
     return;
   }
+  // The next channel, filled in under the list.
+  wireChannelForm("/api/notifications/channels", "/api/notifications/test", () => void again());
   wirePush(push, again);
   wireFailedJobs(again);
   const box = root?.querySelector<HTMLInputElement>('[data-channel-updates] input[name="updates"]');
@@ -5317,7 +5333,7 @@ async function showNotifications(page = ""): Promise<void> {
 }
 
 /** The name, the logo and the accent of this installation. */
-async function showPersonalization(page = ""): Promise<void> {
+async function showPersonalization(): Promise<void> {
   if (!(await requireAdministrator())) return;
   const answer = await api
     .get<{ name: string; logo: string; accent: string }>("/api/instance")
@@ -5326,8 +5342,7 @@ async function showPersonalization(page = ""): Promise<void> {
   // the request leaves for a logo.
   const instance = { name: answer?.name ?? "", logo: answer?.logo ?? "", accent: answer?.accent ?? "" };
 
-  if (page && page !== "name") return go("/panel/personalization");
-  await showInShell(views.personalizationScreen(instance, text, page), "/panel/personalization");
+  await showInShell(views.personalizationScreen(instance, text), "/panel/personalization");
 
   let logo = instance.logo;
   const logoFile = root?.querySelector<HTMLInputElement>("#logo-file");

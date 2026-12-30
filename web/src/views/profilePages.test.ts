@@ -12,28 +12,19 @@ const passkeys = { canAdd: true, items: [] };
 const two = { ...twoStepIdle, enabled: true };
 
 describe("the profile", () => {
-  test("is a head and one row per subject, each leading to its own address", () => {
+  test("is one page, with no pages of its own under it", () => {
     const html = profileScreen(me, text, [], two, passkeys);
-    for (const page of ["name", "password", "two-step", "passkeys", "sessions"]) {
-      expect(html).toContain(`href="/panel/account/${page}"`);
-    }
+    expect(html).not.toContain('href="/panel/account/');
+    expect(html).toContain("profile-name");
+    expect(html).toContain("profile-password");
     expect(html).toContain("&lt;ana&gt;");
-    expect(html).not.toContain("<form");
     expect(html).not.toContain("set-back");
   });
 
-  test("leaves out a row it could not read", () => {
+  test("leaves out what it could not read", () => {
     const html = profileScreen(me, text, null, null, null);
-    expect(html).not.toContain("/panel/account/sessions");
-    expect(html).not.toContain("/panel/account/two-step");
-    expect(html).not.toContain("/panel/account/passkeys");
-  });
-
-  test("an inner page carries only its subject and the way back", () => {
-    const html = profileScreen(me, text, [], two, passkeys, "password");
-    expect(html).toContain('class="set-back" href="/panel/account"');
-    expect(html).toContain("profile-password");
-    expect(html).not.toContain("profile-username");
-    expect(profileScreen(me, text, [], two, passkeys, "name")).toContain("profile-username");
+    expect(html).not.toContain("data-sessions-host");
+    expect(html).not.toContain("data-two-step-host");
+    expect(html).not.toContain("data-passkeys-host");
   });
 });

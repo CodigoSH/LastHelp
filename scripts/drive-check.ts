@@ -1091,9 +1091,9 @@ async function main() {
   );
 
   // 11b. About, which is the page somebody keeping a server running opens:
-  //      the machine's health behind one button, each fact with its value, and
+  //      the machine's health on the page itself, each fact with its value, and
   //      how full the disk is as a bar that is an attribute rather than a style.
-  await goTo("/panel/about", ".about-server-button");
+  await goTo("/panel/about", ".about-facts");
   await sleep(500);
   const hero = await evaluate(`
     return {
@@ -1108,8 +1108,6 @@ async function main() {
       ventanas: document.querySelectorAll(".admin-main dialog[open]").length,
     };
   `);
-  await evaluate(`document.querySelector(".about-server-button").click();`);
-  await sleep(700);
   const about = await evaluate(`
     const rows = [...document.querySelectorAll(".about-facts > div")];
     const bar = [...document.querySelectorAll(".about-kpi__track")].at(-1);
@@ -1122,8 +1120,8 @@ async function main() {
       bar: bar ? { used: Number(bar.querySelector("rect")?.getAttribute("width")), ancho: Math.round(r.width), alto: Math.round(r.height) } : null,
     };
   `);
-  check("About reports the state of the server on a page of its own",
-    about.path === "/panel/about/server" && hero.ventanas === 0 && about.rows >= 4 && about.figures >= 3,
+  check("About reports the state of the server on the page itself",
+    about.path === "/panel/about" && hero.ventanas === 0 && about.rows >= 4 && about.figures >= 3,
     `${about.path}, ${about.rows} rows, ${about.figures} figures`);
   check(
     "and every row has a value to report",
@@ -1185,8 +1183,8 @@ async function main() {
   //      own read as a different product, and nothing but a screenshot said so.
   const receta: string[] = [];
   let piezas = 0;
-  for (const ruta of ["/panel", "/panel/organizations", "/panel/codigosh", "/panel/people", "/panel/people/new",
-    "/panel/backups", "/panel/account", "/panel/account/password", "/panel/appearance", "/panel/personalization",
+  for (const ruta of ["/panel", "/panel/organizations", "/panel/codigosh", "/panel/people",
+    "/panel/backups", "/panel/account", "/panel/appearance", "/panel/personalization",
     // About too: it was the one screen left in pieces of its own after the
     // rest had been redone, and nothing measured it.
     "/panel/about"]) {
@@ -1268,10 +1266,10 @@ async function main() {
       entradas: document.querySelectorAll('.side-item[href="/panel/notifications"]').length,
       tarjetas: document.querySelectorAll(".settings .settings-card, .settings > section").length,
       dispositivos: !!document.querySelector("[data-push-toggle], [data-push-state]"),
-      canal: !!document.querySelector('a[href^="/panel/notifications/channel"]'),
+      canal: !!document.querySelector("form.channel"),
     };
   `);
-  await goTo("/panel/account/password", ".profile-password");
+  await goTo("/panel/account", ".profile-password");
   const perfilSinPush = await evaluate(`return !document.querySelector("[data-push-toggle], [data-push-state], [data-push-test]");`);
   check(
     "Notifications is one entry under the account, beside the profile, with the devices and the server's channel; the profile holds no push",
@@ -1279,7 +1277,7 @@ async function main() {
       notificaciones.dispositivos && notificaciones.canal && perfilSinPush === true,
     JSON.stringify({ ...notificaciones, perfilSinPush }),
   );
-  await goTo("/panel/notifications/channel/new", "form.channel");
+  await goTo("/panel/notifications", "form.channel");
   const servidor = await evaluate(`
     const f = document.querySelector("form.channel");
     const kind = f.querySelector("#chan-kind");
@@ -1289,7 +1287,7 @@ async function main() {
     f.querySelector("#chan-token").value = "tk_server_drive";
     f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
     await new Promise(r => setTimeout(r, 1100));
-    // Saving goes back to the list, whose row leads to the channel again.
+    // Saved from under the list, whose new row leads to the channel's page.
     document.querySelector("[data-channel-row]")?.click();
     await new Promise(r => setTimeout(r, 900));
     const g = document.querySelector("form.channel");
@@ -1356,9 +1354,8 @@ async function main() {
   ] as const) {
     await goTo(path, ".set-head");
     const head = await evaluate(`return document.querySelectorAll(".set-head__act ${pick}").length;`);
-    await goTo(path + "/name", ".set-form");
-    const inner = await evaluate(`return document.querySelectorAll("${pick}, .avatar-pick").length;`);
-    check(`${name} changes its picture from the head of its page`, head === 1 && inner === 0, JSON.stringify({ head, inner }));
+    const all = await evaluate(`return document.querySelectorAll("${pick}, .avatar-pick").length;`);
+    check(`${name} changes its picture from the head of its page`, head === 1 && all === 1, JSON.stringify({ head, all }));
   }
 
   // The panel uses the window rather than a column on the left of it.

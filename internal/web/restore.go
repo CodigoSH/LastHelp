@@ -2,6 +2,7 @@ package web
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -13,8 +14,9 @@ import (
 	"git.codigosh.com/CodigoSH/LastHelp/internal/platform/database"
 )
 
-// maxBackupSize bounds an upload that is written to disk before it is read.
-const maxBackupSize = 512 << 20 // 512 MiB
+// maxBackupSize bounds an upload that is written to disk before it is read: 512
+// MiB of database and room for what protecting it adds.
+const maxBackupSize = 513 << 20
 
 // handleRestore replaces this installation's database with an uploaded one.
 //
@@ -84,6 +86,33 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	protected, err := startsSealed(candidate)
+	if err != nil {
+		writeStorageError(w, err)
+		return
+	}
+	if protected {
+		if r.FormValue("password") == "" {
+			writeError(w, http.StatusBadRequest, "error.backup_password_required")
+			return
+		}
+		opened := candidate + ".opened"
+		err := unsealFile(opened, candidate, r.FormValue("password"))
+		if errors.Is(err, errSealed) {
+			writeError(w, http.StatusBadRequest, "error.backup_password_wrong")
+			return
+		}
+		if err != nil {
+			writeStorageError(w, err)
+			return
+		}
+		if err := os.Rename(opened, candidate); err != nil {
+			_ = os.Remove(opened)
+			writeStorageError(w, err)
+			return
+		}
+	}
+
 	if err := looksLikeOurDatabase(candidate); err != nil {
 		writeError(w, http.StatusBadRequest, "error.not_a_backup")
 		return
@@ -98,6 +127,44 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request) {
 	written = true
 
 	writeJSON(w, http.StatusOK, map[string]any{"restored": true, "kept": kept})
+}
+
+// startsSealed says whether the file is a protected backup.
+func startsSealed(path string) (bool, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = file.Close() }()
+	start := make([]byte, len(sealMagic))
+	if _, err := io.ReadFull(file, start); err != nil {
+		// Shorter than the mark, so not marked: the database check refuses it.
+		return false, nil
+	}
+	return isSealed(start), nil
+}
+
+// unsealFile opens a protected backup into dst, leaving nothing there if it
+// cannot.
+func unsealFile(dst, src, passphrase string) (err error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closing := out.Close(); err == nil {
+			err = closing
+		}
+		if err != nil {
+			_ = os.Remove(dst)
+		}
+	}()
+	return unseal(out, in, passphrase)
 }
 
 // looksLikeOurDatabase opens the file and asks it what it is.

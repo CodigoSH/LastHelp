@@ -36,7 +36,7 @@ the like). The code changes every thirty seconds, and one from the thirty
 seconds before or after is still accepted, so a clock a little off does not lock
 anybody out.
 
-**Turning it on.** In **Profile**, **Two-step sign-in** → **Turn on** shows a QR
+**Turning it on.** In **Profile**, in the box of the ways in, **Turn on** beside two-step sign-in shows a QR
 code to scan, or a key to type in by hand, and asks for the code the app then
 shows. Nothing changes until that code is right. The app files the account under
 the name of this installation, so somebody with two of them can tell which is
@@ -72,7 +72,7 @@ security key — instead of the password. It belongs to one account on one
 installation, nothing secret leaves the device, and a page that only looks like
 this one cannot use it.
 
-**Adding one.** In **Profile**, **Passkeys** → **Add a passkey**, and the browser
+**Adding one.** In **Profile**, **Add a passkey** beside **Passkeys**, and the browser
 asks for the device's lock. Each passkey is named after the browser and the
 system it was made on (*Firefox · Linux*) and shows when it was added and last
 used; **Remove** takes one away. A device that already has a passkey for the
@@ -124,7 +124,7 @@ What it does and what it never does:
   out and the log says why. With no usable trusted address it stays off, since
   the header would be believed from anybody.
 
-**About** shows whether **Sign-in proxy** is set under the server's details.
+**About** shows whether **Sign-in proxy** is set, in the box **Installation**.
 
 Everybody can still sign in with their password, and the administrator should
 keep that working: it is the way back in if the proxy is down.

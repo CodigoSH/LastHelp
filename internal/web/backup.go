@@ -1,16 +1,32 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
-	"time"
+	"unicode/utf8"
 
 	"git.codigosh.com/CodigoSH/LastHelp/internal/core/authz"
 )
+
+// contents counts what a copy carries, for the page that offers one. Omitted if
+// the database will not say: a zero would read as "there is nothing to save".
+func (s *Server) contents() (map[string]int, bool) {
+	var accounts, projects, reports, images int
+	err := s.db.QueryRow(`SELECT (SELECT count(*) FROM app_user), (SELECT count(*) FROM repository),
+		(SELECT count(*) FROM item), (SELECT count(*) FROM item_image) + (SELECT count(*) FROM landing_image)`).
+		Scan(&accounts, &projects, &reports, &images)
+	if err != nil {
+		slog.Warn("could not count what a copy carries", "error", err)
+		return nil, false
+	}
+	return map[string]int{"accounts": accounts, "projects": projects, "reports": reports, "images": images}, true
+}
 
 // handleBackup hands over a copy of the database.
 //
@@ -24,6 +40,22 @@ import (
 // three in the morning for lack of space in /tmp is a backup nobody has.
 func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 	if !s.may(w, r, authz.ManageServer, authz.Scope{}) {
+		return
+	}
+
+	// The password the copy is to be protected with. None, and the copy is the
+	// database as it is.
+	var in struct {
+		Password string `json:"password"`
+	}
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "error.bad_request")
+			return
+		}
+	}
+	if in.Password != "" && utf8.RuneCountInString(in.Password) < minPasswordLength {
+		writeError(w, http.StatusBadRequest, "error.password_too_short")
 		return
 	}
 
@@ -64,8 +96,19 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	name := fmt.Sprintf("lasthelp-%s.db", s.now().UTC().Format("2006-01-02-1504"))
+	size := info.Size()
+	if in.Password != "" {
+		size = sealedSize(size)
+	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	w.Header().Set("Content-Length", fmt.Sprintf("%d", info.Size()))
-	http.ServeContent(w, r, name, time.Time{}, file)
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", size))
+	if in.Password == "" {
+		_, err = io.Copy(w, file)
+	} else {
+		err = seal(w, file, in.Password)
+	}
+	if err != nil {
+		slog.Warn("the copy was not sent whole", "error", err)
+	}
 }

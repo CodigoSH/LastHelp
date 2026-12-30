@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { deviceName, profileScreen, sessionsPage, type SessionRow, type Text } from "./templates";
+import { deviceName, profileScreen, sessionRows, type SessionRow, type Text } from "./templates";
 
 const text: Text = {
   t: (key, params) => (params ? `[${key} ${JSON.stringify(params)}]` : `[${key}]`),
@@ -20,15 +20,15 @@ const text: Text = {
 const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 const row = (over: Partial<SessionRow>): SessionRow => ({ id: "0123456789abcdef", current: false, last_seen: 100, user_agent: firefox, ip: "192.0.2.7", ...over });
 
-describe("the sessions page", () => {
-  test("is a page of rows, not a window", () => {
-    const html = sessionsPage([row({ current: true }), row({ id: "aaaaaaaaaaaaaaaa" })], text);
+describe("the signed-in devices", () => {
+  test("are rows, not a window", () => {
+    const html = sessionRows([row({ current: true }), row({ id: "aaaaaaaaaaaaaaaa" })], text);
     expect(html).toContain("data-sessions-host");
     expect(html).not.toContain("<dialog");
   });
 
   test("this browser comes first, marked and without a button; the others as the server gave them", () => {
-    const html = sessionsPage(
+    const html = sessionRows(
       [row({ id: "aaaaaaaaaaaaaaaa", last_seen: 90 }), row({ id: "bbbbbbbbbbbbbbbb", last_seen: 10, current: true }), row({ id: "cccccccccccccccc", last_seen: 50 })],
       text,
     );
@@ -41,33 +41,33 @@ describe("the sessions page", () => {
   });
 
   test("alone, there is nothing else to close", () => {
-    const html = sessionsPage([row({ current: true })], text);
+    const html = sessionRows([row({ current: true })], text);
     expect(html).not.toContain("data-session-close=");
     expect(html).not.toContain("data-sessions-close-others");
   });
 
   test("a session in use in the last minutes has the green dot; one from hours ago does not", () => {
     const now = Math.floor(Date.now() / 1000);
-    expect(sessionsPage([row({ last_seen: now - 30 })], text)).toContain("set-dot--ok");
-    expect(sessionsPage([row({ last_seen: now - 3 * 3600 })], text)).not.toContain("set-dot--ok");
+    expect(sessionRows([row({ last_seen: now - 30 })], text)).toContain("set-dot--ok");
+    expect(sessionRows([row({ last_seen: now - 3 * 3600 })], text)).not.toContain("set-dot--ok");
   });
 
   test("what the browser and the network said is written as text, not markup", () => {
-    const html = sessionsPage([row({ ip: '<img src=x onerror="1">', user_agent: "<b>" })], text);
+    const html = sessionRows([row({ ip: '<img src=x onerror="1">', user_agent: "<b>" })], text);
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<b><b>");
   });
 
   test("a session without an address shows a dash, and its confirmation names it without one", () => {
-    const html = sessionsPage([row({ ip: "" })], text);
+    const html = sessionRows([row({ ip: "" })], text);
     expect(html).toContain("\u2066—\u2069");
     expect(html).toContain('data-device="Firefox · Linux"');
-    expect(sessionsPage([row({})], text)).toContain('data-device="Firefox · Linux (192.0.2.7)"');
+    expect(sessionRows([row({})], text)).toContain('data-device="Firefox · Linux (192.0.2.7)"');
   });
 
-  test("the row is on the profile only when the list could be read", () => {
-    expect(profileScreen({ username: "ana", role: "" }, text, null)).not.toContain("/panel/account/sessions");
-    expect(profileScreen({ username: "ana", role: "" }, text, [row({ current: true })])).toContain("[sessions.title]");
+  test("they are on the profile only when the list could be read", () => {
+    expect(profileScreen({ username: "ana", role: "" }, text, null)).not.toContain("data-sessions-host");
+    expect(profileScreen({ username: "ana", role: "" }, text, [row({ current: true })])).toContain("[sessions.boxDevices]");
   });
 });
 

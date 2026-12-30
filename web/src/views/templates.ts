@@ -3436,63 +3436,23 @@ export function profileScreen(
   sessions: SessionRow[] | null = null,
   twoStep: TwoStepView | null = null,
   passkeys: PasskeysView | null = null,
-  page = "",
 ): string {
-  const root = "/panel/account";
-  const back = { href: root, label: text.t("nav.back") };
   const sessionCount = sessions ? text.t("sessions.count", { count: text.number(sessions.length) }) : "";
-  const passkeyCount = passkeys ? text.t("passkey.count", { count: text.number(passkeys.items.length) }) : "";
-  const twoStepState = twoStep ? text.t(twoStep.enabled ? "twoStep.on" : "twoStep.off") : "";
-
-  if (page === "name") {
-    return pageHtml(
-      { title: text.t("auth.username"), note: me.username, iconHtml: icons.person(30), back },
-      boxHtml(
-        text.t("profile.boxName"),
-        `<form class="profile-name">${padHtml(`<div class="set-form">
-          <div class="field">
-            <div class="field-head"><label for="profile-username">${escapeHTML(text.t("auth.username"))}</label></div>
-            <input type="text" id="profile-username" name="username" value="${escapeAttr(me.username)}" required
-              minlength="2" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" />
-          </div>
-          <button class="button primary" type="submit">${escapeHTML(text.t("profile.saveName"))}</button>
-        </div>
-        <p>${escapeHTML(text.t("profile.usernameHelp"))}</p>
-        <p class="form-error" role="alert" hidden></p>`)}</form>`,
-      ),
-    );
-  }
-  if (page === "password") {
-    return pageHtml(
-      { title: text.t("profile.password"), note: text.t("profile.passwordState"), iconHtml: icons.lock(30), back },
-      boxHtml(
-        text.t("profile.change"),
-        `<form class="profile-password">${padHtml(`<div class="set-fields set-fields--three">
-            ${field({ id: "current-password", name: "current", label: text.t("profile.current"), type: "password", required: true, autocomplete: "current-password" }, text)}
-            ${field({ id: "new-password", name: "new", label: text.t("profile.new"), type: "password", required: true, autocomplete: "new-password" }, text)}
-            ${field({ id: "new-password-again", name: "again", label: text.t("auth.passwordAgain"), type: "password", required: true, autocomplete: "new-password" }, text)}
-          </div>
-          <p>${escapeHTML(text.t("profile.passwordHelp"))}</p>
-          <p class="form-error" role="alert" hidden></p>`)}${footHtml(
-            `<button class="button primary" type="submit">${escapeHTML(text.t("profile.change"))}</button>`,
-          )}</form>`,
-      ),
-    );
-  }
-  if (page === "two-step" && twoStep) return `${twoStepPage(twoStep, text)}${twoStepPasswordDialog(text)}`;
-  if (page === "passkeys" && passkeys) return passkeysPage(passkeys, text);
-  if (page === "sessions" && sessions) return sessionsPage(sessions, text);
-
-  const account = rowHtml({ title: text.t("auth.username"), note: me.username, iconHtml: icons.person(20), href: `${root}/name` });
-  const access = [
-    rowHtml({ title: text.t("profile.password"), note: text.t("profile.passwordState"), iconHtml: icons.lock(20), href: `${root}/password` }),
-    twoStep
-      ? rowHtml({ title: text.t("twoStep.title"), note: twoStepState, noteTone: twoStep.enabled ? "ok" : undefined, iconHtml: icons.shield(20), href: `${root}/two-step` })
-      : "",
-    passkeys ? rowHtml({ title: text.t("passkey.title"), note: passkeyCount, iconHtml: icons.key(20), href: `${root}/passkeys` }) : "",
-    sessions ? rowHtml({ title: text.t("sessions.title"), note: sessionCount, iconHtml: icons.monitor(20), href: `${root}/sessions` }) : "",
-  ].join("");
-  return pageHtml(
+  const name = `<form class="profile-name">${padHtml(`<div class="set-form">
+      ${field({ id: "profile-username", name: "username", label: text.t("auth.username"), value: me.username, required: true, autocomplete: "username", hint: text.t("profile.usernameHelp") }, text)}
+      <button class="button primary" type="submit">${escapeHTML(text.t("profile.saveName"))}</button>
+    </div>
+    <p class="form-error" role="alert" hidden></p>`)}</form>`;
+  const password = `<form class="profile-password">${padHtml(`<div class="set-fields set-fields--three">
+      ${field({ id: "current-password", name: "current", label: text.t("profile.current"), type: "password", required: true, autocomplete: "current-password" }, text)}
+      ${field({ id: "new-password", name: "new", label: text.t("profile.new"), type: "password", required: true, autocomplete: "new-password", hint: text.t("profile.passwordHelp") }, text)}
+      ${field({ id: "new-password-again", name: "again", label: text.t("auth.passwordAgain"), type: "password", required: true, autocomplete: "new-password" }, text)}
+    </div>
+    <p class="form-error" role="alert" hidden></p>`)}${footHtml(
+      `<button class="button primary" type="submit">${escapeHTML(text.t("profile.change"))}</button>`,
+    )}</form>`;
+  const access = `${twoStep ? twoStepRows(twoStep, text) : ""}${passkeys ? passkeyRows(passkeys, text) : ""}`;
+  return `${pageHtml(
     {
       title: me.username,
       note: [me.role, sessionCount].filter(Boolean).join(" · ") || undefined,
@@ -3506,8 +3466,11 @@ export function profileScreen(
         }
         <input type="file" accept="image/*" id="avatar-file" hidden />`,
     },
-    boxHtml(text.t("profile.boxAccount"), account) + boxHtml(text.t("profile.boxAccess"), access),
-  );
+    boxHtml(text.t("profile.boxAccount"), name) +
+      boxHtml(text.t("profile.password"), password) +
+      (access ? boxHtml(text.t("profile.boxAccess"), access) : "") +
+      (sessions ? boxHtml(text.t("sessions.boxDevices"), sessionRows(sessions, text)) : ""),
+  )}${twoStep ? twoStepPasswordDialog(text) : ""}`;
 }
 
 /**
@@ -3530,16 +3493,29 @@ export const twoStepIdle: TwoStepView = { enabled: false, recoveryLeft: 0, step:
 /** Below this many recovery codes left, the card says to draw new ones. */
 const RECOVERY_LOW = 2;
 
-/** The second step's page: turned on from the head; what follows depends on where it stands. */
-export function twoStepPage(v: TwoStepView, text: Text): string {
+/** The second step among the ways in: one row, and under it whatever the step under way needs. */
+export function twoStepRows(v: TwoStepView, text: Text): string {
   const button = (action: string, label: string, kind = "") =>
     `<button class="button ${kind}" type="button" data-two-step="${action}">${escapeHTML(label)}</button>`;
   const off = !v.enabled && v.step === "state";
-  let body: string;
+  const state = text.t(v.enabled ? "twoStep.on" : "twoStep.off");
+  const left = v.enabled ? text.t("twoStep.recoveryLeft", { count: text.number(v.recoveryLeft) }) : text.t("twoStep.offHint");
+  const low = v.enabled && v.recoveryLeft <= RECOVERY_LOW;
+  const row = controlRowHtml({
+    title: text.t("twoStep.title"),
+    note: `${state} · ${low ? text.t("twoStep.recoveryLow") : left}`,
+    noteTone: low ? "warn" : v.enabled ? "ok" : undefined,
+    iconHtml: icons.shield(20),
+    ctlHtml:
+      v.step !== "state"
+        ? ""
+        : off
+          ? button("start", text.t("twoStep.turnOn"), "ghost")
+          : `${button("new-codes", text.t("twoStep.newCodes"), "ghost")}${button("off", text.t("twoStep.turnOff"), "danger")}`,
+  });
+  let body = "";
   if (v.step === "setup") {
-    body = boxHtml(
-      text.t("twoStep.turnOn"),
-      `${padHtml(`<p>${escapeHTML(text.t("twoStep.scan"))}</p>
+    body = `${padHtml(`<p>${escapeHTML(text.t("twoStep.scan"))}</p>
       <div class="two-step-qr">${v.qr}</div>
       <div class="set-fields">
         <div class="field">
@@ -3558,47 +3534,15 @@ export function twoStepPage(v: TwoStepView, text: Text): string {
       <p class="form-error" role="alert" hidden></p>`)}${footHtml(
         button("confirm", text.t("action.confirm"), "primary"),
         button("cancel", text.t("action.cancel"), "ghost"),
-      )}`,
-    );
+      )}`;
   } else if (v.step === "codes") {
-    body = boxHtml(
-      text.t("twoStep.recoveryCodes"),
-      `${padHtml(`<p>${escapeHTML(text.t("twoStep.codesWarning"))}</p>
+    body = `${padHtml(`<p>${escapeHTML(text.t("twoStep.codesWarning"))}</p>
       <ul class="two-step-codes" dir="ltr">${v.codes.map((c) => `<li>${escapeHTML(c)}</li>`).join("")}</ul>`)}${footHtml(
         button("done", text.t("twoStep.done"), "primary"),
         `<span class="set-foot__two">${button("copy-codes", text.t("twoStep.copy"))}${button("download-codes", text.t("twoStep.download"))}</span>`,
-      )}`,
-    );
-  } else if (off) {
-    body = `<p class="set-about">${escapeHTML(text.t("twoStep.offHint"))}</p>`;
-  } else {
-    body = boxHtml(
-      text.t("profile.boxAccess"),
-      controlRowHtml({
-        title: text.t("twoStep.recoveryLeft", { count: text.number(v.recoveryLeft) }),
-        note: v.recoveryLeft <= RECOVERY_LOW ? text.t("twoStep.recoveryLow") : undefined,
-        noteTone: "warn",
-        ctlHtml: button("new-codes", text.t("twoStep.newCodes")),
-      }) +
-        controlRowHtml({
-          title: text.t("twoStep.turnOff"),
-          note: text.t("twoStep.offAfter"),
-          ctlHtml: button("off", text.t("twoStep.turnOff"), "danger"),
-        }),
-    );
+      )}`;
   }
-  return pageHtml(
-    {
-      title: text.t("twoStep.title"),
-      note: text.t(v.enabled ? "twoStep.on" : "twoStep.off"),
-      tone: v.enabled ? "ok" : "idle",
-      iconHtml: icons.shield(30),
-      back: { href: "/panel/account", label: text.t("nav.back") },
-      actHtml: off ? button("start", text.t("twoStep.turnOn"), "primary") : undefined,
-    },
-    body,
-    "data-two-step-host",
-  );
+  return `<div data-two-step-host>${row}${body}</div>`;
 }
 
 /** One of the account's passkeys, as the server lists it. */
@@ -3615,8 +3559,18 @@ export interface PasskeysView {
   items: PasskeyRow[];
 }
 
-/** The passkeys' page: added from the head, each one a row. */
-export function passkeysPage(v: PasskeysView, text: Text): string {
+/** The passkeys among the ways in: a row that adds one, and a row for each. */
+export function passkeyRows(v: PasskeysView, text: Text): string {
+  const head = controlRowHtml({
+    title: text.t("passkey.title"),
+    note: !v.canAdd
+      ? text.t("passkey.needHttps")
+      : v.items.length === 0
+        ? text.t("passkey.hint")
+        : text.t("passkey.count", { count: text.number(v.items.length) }),
+    iconHtml: icons.key(20),
+    ctlHtml: `<button type="button" class="button ghost" data-add-passkey${v.canAdd ? "" : " disabled"}>${escapeHTML(text.t("passkey.add"))}</button>`,
+  });
   const rows = v.items
     .map((p) => {
       const added = text.t("passkey.added", { date: text.date(p.created_at) });
@@ -3624,7 +3578,7 @@ export function passkeysPage(v: PasskeysView, text: Text): string {
       return controlRowHtml({
         title: p.name,
         note: `${added} · ${used}`,
-        iconHtml: icons.key(20),
+        leadHtml: `<i class="set-dot"></i>`,
         ctlHtml: iconButton(
           "remove",
           text.t("passkey.remove"),
@@ -3633,20 +3587,7 @@ export function passkeysPage(v: PasskeysView, text: Text): string {
       });
     })
     .join("");
-  const say = !v.canAdd ? "passkey.needHttps" : v.items.length === 0 ? "passkey.hint" : "";
-  return pageHtml(
-    {
-      title: text.t("passkey.title"),
-      note: text.t("passkey.count", { count: text.number(v.items.length) }),
-      iconHtml: icons.key(30),
-      back: { href: "/panel/account", label: text.t("nav.back") },
-      actHtml: v.canAdd
-        ? `<button type="button" class="button primary" data-add-passkey>${escapeHTML(text.t("passkey.add"))}</button>`
-        : undefined,
-    },
-    (rows ? boxHtml(text.t("sessions.boxDevices"), rows) : "") + (say ? `<p class="set-about">${escapeHTML(text.t(say))}</p>` : ""),
-    "data-passkeys-host",
-  );
+  return `<div data-passkeys-host>${head}${rows}</div>`;
 }
 
 /** The password asked before new recovery codes or turning it off; the words are set for each. */
@@ -3707,7 +3648,7 @@ export function deviceName(userAgent: string, text: Text): string {
 
 
 /** Where this account is signed in: a row per browser, this one first, and the way to close the others. */
-export function sessionsPage(sessions: SessionRow[], text: Text): string {
+export function sessionRows(sessions: SessionRow[], text: Text): string {
   const rows = sessionsInOrder(sessions)
     .map((s) => {
       const name = deviceName(s.user_agent, text);
@@ -3728,19 +3669,10 @@ export function sessionsPage(sessions: SessionRow[], text: Text): string {
       });
     })
     .join("");
-  return pageHtml(
-    {
-      title: text.t("sessions.title"),
-      note: text.t("sessions.count", { count: text.number(sessions.length) }),
-      iconHtml: icons.monitor(30),
-      back: { href: "/panel/account", label: text.t("nav.back") },
-      actHtml: sessions.some((s) => !s.current)
-        ? `<button class="button danger" type="button" data-sessions-close-others>${escapeHTML(text.t("sessions.closeOthers"))}</button>`
-        : undefined,
-    },
-    `${boxHtml(text.t("sessions.boxDevices"), rows)}<p class="form-error" data-sessions-error role="alert" hidden></p>`,
-    "data-sessions-host",
-  );
+  const others = sessions.some((s) => !s.current)
+    ? footHtml(`<button class="button danger" type="button" data-sessions-close-others>${escapeHTML(text.t("sessions.closeOthers"))}</button>`)
+    : "";
+  return `<div data-sessions-host>${rows}${others}<p class="form-error" data-sessions-error role="alert" hidden></p></div>`;
 }
 
 /**
@@ -3765,7 +3697,7 @@ export function pushCard(view: PushView, text: Text): string {
           title: text.t("push.thisDevice"),
           note: text.t("push.thisDeviceHelp"),
           iconHtml: icons.bell(20),
-          ctlHtml: `<label class="toggle"><input type="checkbox" role="switch" data-push-toggle${view.thisDevice !== null ? " checked" : ""}
+          ctlHtml: `${infoTip(text.t("push.lead"))}<label class="toggle"><input type="checkbox" role="switch" data-push-toggle${view.thisDevice !== null ? " checked" : ""}
               aria-label="${escapeAttr(text.t("push.thisDevice"))}" /><span class="toggle-track" aria-hidden="true"></span></label>`,
         });
 
@@ -3788,7 +3720,8 @@ export function pushCard(view: PushView, text: Text): string {
 
   return boxHtml(
     text.t("push.title"),
-    `${row}${devices}${padHtml(`${blocked}<p>${escapeHTML(text.t("push.lead"))}</p><p class="form-error" data-push-error role="alert" hidden></p>`)}${test}`,
+    // With no switch to hang it on, the words are written out.
+    `${row}${devices}${blocked ? padHtml(`${blocked}<p>${escapeHTML(text.t("push.lead"))}</p>`) : ""}<p class="form-error" data-push-error role="alert" hidden></p>${test}`,
   );
 }
 
@@ -3895,7 +3828,16 @@ function channelForm(
 
   const pushNote = `<p class="hint" data-channel-push hidden>${escapeHTML(text.t("panel.channelPushNote"))}</p>`;
 
-  const kindField = choiceField({ id: "chan-kind", name: "kind", label: text.t("panel.channel"), options: free, selected: current });
+  // The server's next channel is filled in under its list, and says there what a channel is for.
+  const adding = spec.repo === undefined && !entry;
+  const kindField = choiceField({
+    id: "chan-kind",
+    name: "kind",
+    label: text.t(adding ? "channels.add" : "panel.channel"),
+    hint: adding ? text.t("notifications.lead") : undefined,
+    options: free,
+    selected: current,
+  });
   const addressFields = `<div class="channel-fields" hidden>
       ${field({ id: "chan-url", name: "url", label: text.t("panel.address2"), example: "https://ntfy.sh/acme-feedback", value: entry?.url ?? "" }, text)}
       ${field(
@@ -3925,11 +3867,13 @@ function channelForm(
     entry ? ` data-id="${entry.id}"` : ""
   }${entry?.has_token ? " data-has-token" : ""}>`;
 
-  // The server's own is a page: its fields two across, what saves them at the foot and the test in the page's head.
+  // The server's own: fields across, what saves them at the foot, and at its start the test of a new one or the
+  // way to delete a saved one, whose test is in the head of its page.
   if (spec.repo === undefined) {
-    return `${open}${padHtml(`<div class="set-fields">${kindField}${addressFields}</div>${notes}`)}${footHtml(
+    const test = `<button class="button ghost" type="button" data-channel-test>${escapeHTML(text.t("panel.channelTest"))}</button>`;
+    return `${open}${padHtml(`<div class="set-fields${adding ? " set-fields--three" : ""}">${kindField}${addressFields}</div>${notes}`)}${footHtml(
       `<button class="button primary" type="submit">${escapeHTML(text.t(entry ? "action.save" : "channels.add"))}</button>`,
-      remove,
+      entry ? remove : test,
     )}</form>`;
   }
   return `${open}
@@ -4047,7 +3991,7 @@ export function antiabuseWordRows(
  * The search and the pages only appear once the list is longer than a page: a
  * box that filters four words is a box in the way.
  */
-export function antiabuseScreen(data: AntiabuseData, text: Text, page = ""): string {
+export function antiabuseScreen(data: AntiabuseData, text: Text): string {
   const layerName = (layer: string) => {
     const key = `antiabuse.layer.${layer}`;
     const named = text.t(key);
@@ -4076,51 +4020,22 @@ export function antiabuseScreen(data: AntiabuseData, text: Text, page = ""): str
         </label>`
       : "";
 
-  const root = "/panel/antiabuse";
-  const back = { href: root, label: text.t("nav.back") };
-  const count = `${text.number(data.words.length)} / ${text.number(data.max_words)}`;
-
-  if (page === "words") {
-    return pageHtml(
-      { title: text.t("antiabuse.wordsTitle"), note: count, iconHtml: icons.filter(30), back },
-      boxHtml(
-        text.t("antiabuse.wordsTitle"),
-        padHtml(`<form class="word-add set-form">
-          ${field({ id: "new-word", name: "word", label: text.t("antiabuse.addLabel"), autocomplete: "off" }, text)}
-          <button class="button primary" type="submit">${escapeHTML(text.t("antiabuse.add"))}</button>
-        </form>
-        <p class="word-help">${escapeHTML(text.t("antiabuse.wordsHelp", { max: data.max_words, length: data.max_length }))}</p>
-        <p class="form-error" role="alert" hidden></p>
-        ${search}
-        <div class="word-results">${antiabuseWordRows(data.words, { query: "", page: 0 }, text)}</div>`),
-      ),
-    );
-  }
-  if (page === "refusals") {
-    return pageHtml(
-      { title: text.t("antiabuse.layersTitle"), note: text.t("antiabuse.layersLead"), iconHtml: icons.shield(30), back },
-      boxHtml(text.t("antiabuse.layersTitle"), layers),
-    );
-  }
   const refused = data.layers.reduce((sum, l) => sum + l.count, 0);
+  const words = `${padHtml(`<form class="word-add set-form">
+      ${field({ id: "new-word", name: "word", label: text.t("antiabuse.addLabel"), autocomplete: "off", hint: text.t("antiabuse.wordsHelp", { max: data.max_words, length: data.max_length }) }, text)}
+      <button class="button primary" type="submit">${escapeHTML(text.t("antiabuse.add"))}</button>
+    </form>
+    <p class="form-error" role="alert" hidden></p>
+    ${search}
+    <div class="word-results">${antiabuseWordRows(data.words, { query: "", page: 0 }, text)}</div>`)}`;
   return pageHtml(
     {
-      title: text.t("antiabuse.count", { count: text.number(data.words.length) }),
-      note: `${text.t("antiabuse.refused")} ${text.number(refused)}`,
+      title: text.t("shell.antiabuse"),
+      note: `${text.t("antiabuse.count", { count: text.number(data.words.length) })} · ${text.t("antiabuse.refused")} ${text.number(refused)}`,
       tone: "ok",
       iconHtml: icons.shield(30),
-      actHtml: `<a class="button primary with-icon" href="${root}/words">${icons.add()}<span>${escapeHTML(text.t("antiabuse.add"))}</span></a>`,
     },
-    boxHtml(
-      text.t("shell.antiabuse"),
-      rowHtml({ title: text.t("antiabuse.wordsTitle"), note: count, iconHtml: icons.filter(20), href: `${root}/words` }) +
-        rowHtml({
-          title: text.t("antiabuse.layersTitle"),
-          note: `${text.t("antiabuse.refused")} ${text.number(refused)}`,
-          iconHtml: icons.shield(20),
-          href: `${root}/refusals`,
-        }),
-    ),
+    boxHtml(text.t("antiabuse.wordsTitle"), words) + boxHtml(text.t("antiabuse.layersTitle"), layers),
   );
 }
 
@@ -4248,58 +4163,43 @@ export function notificationsScreen(
   }
 
   const channels = server?.channels ?? [];
-  const rows = channelRows(channels, `${root}/channel`, text);
+  const add = server && channels.length < CHANNEL_LIMIT ? channelForm(text, { all: channels }) : "";
   // A notice about a new version needs a channel to go through.
   const updates =
     server && channels.length
-      ? controlRowHtml({
-          title: text.t("notifications.updates"),
-          note: text.t("notifications.updatesHelp"),
-          iconHtml: icons.download(20),
-          ctlHtml: `<label class="toggle" data-channel-updates><input type="checkbox" role="switch" name="updates"${server.updates ? " checked" : ""} aria-label="${escapeAttr(text.t("notifications.updates"))}" /><span class="toggle-track" aria-hidden="true"></span></label>`,
-        })
+      ? boxHtml(
+          text.t("notifications.tellOf"),
+          controlRowHtml({
+            title: text.t("notifications.updates"),
+            note: text.t("notifications.updatesHelp"),
+            iconHtml: icons.download(20),
+            ctlHtml: `<label class="toggle" data-channel-updates><input type="checkbox" role="switch" name="updates"${server.updates ? " checked" : ""} aria-label="${escapeAttr(text.t("notifications.updates"))}" /><span class="toggle-track" aria-hidden="true"></span></label>`,
+          }),
+        )
       : "";
+  const off = push?.support === "ready" && push.thisDevice === null;
+  const note = [
+    server ? (channels.length ? text.t("channels.count", { count: text.number(channels.length) }) : text.t("channels.none")) : "",
+    off ? text.t("notifications.thisOff") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const failing = server !== null && (channels.length === 0 || channels.some((c) => c.error));
   return pageHtml(
     {
       title: text.t("shell.notifications"),
-      note: server ? (channels.length ? text.t("channels.count", { count: text.number(channels.length) }) : text.t("channels.none")) : undefined,
-      tone: server ? (channels.length === 0 || channels.some((c) => c.error) ? "warn" : "ok") : "idle",
+      note: note || undefined,
+      tone: failing || off ? "warn" : server || push ? "ok" : "idle",
       iconHtml: icons.bell(30),
-      actHtml:
-        server && channels.length < CHANNEL_LIMIT
-          ? `<a class="button primary with-icon" href="${root}/channel/new">${icons.add()}<span>${escapeHTML(text.t("channels.add"))}</span></a>`
-          : undefined,
     },
-    `${server ? boxHtml(text.t("channels.box"), `${rows}${updates}${padHtml(`<p>${escapeHTML(text.t("notifications.lead"))}</p>`)}`) : ""}${
+    `${server ? boxHtml(text.t("notifications.serverChannels"), `${channelRows(channels, `${root}/channel`, text)}${add}`) : ""}${updates}${
       push ? pushCard(push, text) : ""
     }${failedJobs(failed, text)}`,
   );
 }
 
-export function personalizationScreen(
-  instance: { name: string; logo: string; accent: string },
-  text: Text,
-  page = "",
-): string {
-  const root = "/panel/personalization";
+export function personalizationScreen(instance: { name: string; logo: string; accent: string }, text: Text): string {
   const name = instance.name || text.t("app.name");
-  if (page === "name") {
-    return pageHtml(
-      { title: text.t("setup.instanceName"), note: name, iconHtml: icons.edit(30), back: { href: root, label: text.t("nav.back") } },
-      boxHtml(
-        text.t("profile.boxName"),
-        `<form class="instance-settings">${padHtml(`<div class="set-form">
-          <div class="field">
-            <div class="field-head"><label for="instance-name">${escapeHTML(text.t("setup.instanceName"))}</label></div>
-            <input type="text" id="instance-name" name="name" maxlength="60" value="${escapeAttr(instance.name)}" placeholder="Acme" />
-          </div>
-          <button class="button primary" type="submit">${escapeHTML(text.t("profile.saveName"))}</button>
-        </div>
-        <p>${escapeHTML(text.t("setup.instanceNameHelp"))}</p>
-        <p class="form-error" role="alert" hidden></p>`)}</form>`,
-      ),
-    );
-  }
   return pageHtml(
     {
       title: name,
@@ -4310,15 +4210,23 @@ export function personalizationScreen(
         <input type="file" accept="image/*" id="logo-file" hidden />`,
     },
     boxHtml(
-      text.t("personalization.boxPanel"),
-      rowHtml({ title: text.t("setup.instanceName"), note: name, iconHtml: icons.edit(20), href: `${root}/name` }) +
+      text.t("setup.instanceName"),
+      `<form class="instance-settings">${padHtml(`<div class="set-form">
+        ${field({ id: "instance-name", name: "name", label: text.t("setup.instanceName"), value: instance.name, maxlength: 60, example: "Acme", hint: text.t("setup.instanceNameHelp") }, text)}
+        <button class="button primary" type="submit">${escapeHTML(text.t("profile.saveName"))}</button>
+      </div>
+      <p class="form-error" role="alert" hidden></p>`)}</form>`,
+    ) +
+      boxHtml(
+        text.t("personalization.accent"),
         controlRowHtml({
           title: text.t("personalization.accent"),
           note: text.t("personalization.accentHelp"),
           iconHtml: icons.palette(20),
           ctlHtml: `<div data-accent-row>${accentChoice(instance.accent, text)}</div>`,
         }),
-    ) + `<p class="form-error" role="alert" hidden></p>`,
+      ) +
+      `<p class="form-error" role="alert" hidden></p>`,
   );
 }
 
@@ -5389,53 +5297,40 @@ function personSummary(p: Person, text: Text): string {
     .join(" · ");
 }
 
-export function peopleScreen(people: Person[], text: Text, me = ""): string {
+export function peopleScreen(people: Person[], languages: [string, string][], text: Text, me = ""): string {
   const admins = people.filter((p) => p.admin).length;
+  const rows = people
+    .map((p) =>
+      rowHtml({
+        title: p.username,
+        tagHtml: p.username === me ? `<em class="set-tag">${escapeHTML(text.t("people.you"))}</em>` : "",
+        note: personSummary(p, text),
+        iconHtml: avatar(p.avatar),
+        href: `/panel/people/${p.id}`,
+      }),
+    )
+    .join("");
+  const add = `<form class="person-form">${padHtml(`<div class="set-fields set-fields--three">
+      ${field({ id: "person-username", name: "username", label: text.t("auth.username"), required: true, example: "ana" }, text)}
+      ${field({ id: "person-password", name: "password", label: text.t("auth.password"), type: "password", required: true, autocomplete: "new-password", hint: text.t("auth.passwordHelp") }, text)}
+      ${
+        // Chosen here rather than left to whatever their browser asks for:
+        // otherwise somebody's first sign-in lands in a language they did
+        // not pick, and the setting to change it is in that language.
+        choiceField({ id: "person-language", name: "language", label: text.t("people.language"), hint: text.t("people.languageHelp"), options: languages, selected: "en" })
+      }
+    </div>
+    <p>${escapeHTML(text.t("people.addHelp"))}</p>
+    <p class="form-error" role="alert" hidden></p>`)}${footHtml(
+      `<button class="button primary" type="submit">${escapeHTML(text.t("people.add"))}</button>`,
+    )}</form>`;
   return pageHtml(
     {
       title: text.t("people.count", { count: text.number(people.length) }),
       note: text.t("people.byKind", { admins: text.number(admins), others: text.number(people.length - admins) }),
       iconHtml: icons.people(30),
-      actHtml: `<a class="button primary with-icon" href="/panel/people/new">${icons.add()}<span>${escapeHTML(text.t("people.add"))}</span></a>`,
     },
-    boxHtml(
-      text.t("shell.people"),
-      people
-        .map((p) =>
-          rowHtml({
-            title: p.username,
-            tagHtml: p.username === me ? `<em class="set-tag">${escapeHTML(text.t("people.you"))}</em>` : "",
-            note: personSummary(p, text),
-            iconHtml: avatar(p.avatar),
-            href: `/panel/people/${p.id}`,
-          }),
-        )
-        .join(""),
-    ),
-  );
-}
-
-/** A new account, on its own page: what it signs in with and the language it starts in. */
-export function personNewScreen(languages: [string, string][], text: Text): string {
-  return pageHtml(
-    { title: text.t("people.add"), iconHtml: icons.person(30), back: { href: "/panel/people", label: text.t("nav.back") } },
-    boxHtml(
-      text.t("profile.boxAccount"),
-      `<form class="person-form">${padHtml(`<div class="set-fields set-fields--three">
-          ${field({ id: "person-username", name: "username", label: text.t("auth.username"), required: true, example: "ana" }, text)}
-          ${field({ id: "person-password", name: "password", label: text.t("auth.password"), type: "password", required: true, autocomplete: "new-password", hint: text.t("auth.passwordHelp") }, text)}
-          ${
-            // Chosen here rather than left to whatever their browser asks for:
-            // otherwise somebody's first sign-in lands in a language they did
-            // not pick, and the setting to change it is in that language.
-            choiceField({ id: "person-language", name: "language", label: text.t("people.language"), hint: text.t("people.languageHelp"), options: languages, selected: "en" })
-          }
-        </div>
-        <p>${escapeHTML(text.t("people.addHelp"))}</p>
-        <p class="form-error" role="alert" hidden></p>`)}${footHtml(
-          `<button class="button primary" type="submit">${escapeHTML(text.t("people.add"))}</button>`,
-        )}</form>`,
-    ),
+    boxHtml(text.t("shell.people"), rows) + boxHtml(text.t("people.add"), add),
   );
 }
 
@@ -5503,43 +5398,73 @@ export function personScreen(
   );
 }
 
-export function backupScreen(text: Text, page = ""): string {
-  const root = "/panel/backups";
-  const back = { href: root, label: text.t("nav.back") };
-  if (page === "save") {
-    return pageHtml(
-      {
-        title: text.t("backups.take"),
-        note: text.t("backups.what"),
-        iconHtml: icons.download(30),
-        back,
-        actHtml: `<button type="button" class="button primary" data-backup>${escapeHTML(text.t("backups.download"))}</button>`,
-      },
-      boxHtml(text.t("backups.boxKept"), padHtml(`<p>${escapeHTML(text.t("backups.lead"))}</p><p>${escapeHTML(text.t("backups.help"))}</p>`)),
-    );
-  }
-  if (page === "restore") {
-    return pageHtml(
-      {
-        title: text.t("backups.restore"),
-        note: text.t("backups.restoreWarning"),
-        tone: "warn",
-        iconHtml: icons.upload(30),
-        back,
-        actHtml: `<input type="file" accept=".db,application/octet-stream" id="restore-file" hidden />
-          <button type="button" class="button primary" data-pick-restore>${escapeHTML(text.t("backups.chooseFile"))}</button>`,
-      },
-      `${boxHtml(text.t("backups.boxBefore"), padHtml(`<p>${escapeHTML(text.t("backups.beforeText"))}</p>`))}
-      <p class="restore-note set-about" hidden></p>`,
-    );
-  }
+export function backupScreen(text: Text, facts: ServerFacts = {}): string {
+  const size = facts.database_bytes === undefined ? "" : text.bytes(facts.database_bytes);
+  const secret = (id: string, name: string, label: string, hint = "", autocomplete = "new-password") =>
+    field({ id, name, label, type: "password", autocomplete, hint: hint || undefined }, text);
+  const error = `<p class="form-error" role="alert" hidden></p>`;
+  const contents = facts.contents;
+  const rows: [string, string][] = contents
+    ? [
+        [text.t("backups.factAccounts"), text.number(contents.accounts)],
+        [text.t("backups.factProjects"), text.number(contents.projects)],
+        [text.t("backups.factReports"), text.number(contents.reports)],
+        [text.t("backups.factImages"), text.number(contents.images)],
+        ...(size ? [[text.t("about.database"), size] as [string, string]] : []),
+        [text.t("backups.factSettings"), text.t("backups.factAll")],
+      ]
+    : [];
   return pageHtml(
-    { title: text.t("shell.backups"), note: text.t("backups.lead"), iconHtml: icons.backup(30) },
+    {
+      title: text.t("shell.backups"),
+      note: size ? text.t("backups.headNote", { size }) : text.t("backups.lead"),
+      tone: "ok",
+      iconHtml: icons.backup(30),
+    },
     boxHtml(
-      text.t("backups.boxFull"),
-      rowHtml({ title: text.t("backups.take"), note: text.t("backups.what"), iconHtml: icons.download(20), href: `${root}/save` }) +
-        rowHtml({ title: text.t("backups.restore"), note: text.t("backups.restoreWhat"), iconHtml: icons.upload(20), href: `${root}/restore` }),
-    ),
+      text.t("backups.take"),
+      `<form class="backup-create">${padHtml(
+        `<div class="set-fields set-fields--three">${
+          secret("backup-password", "password", text.t("backups.copyPassword"), text.t("backups.copyPasswordHelp")) +
+          secret("backup-password-again", "again", text.t("auth.passwordAgain")) +
+          secret("backup-own", "own", text.t("backups.yourPassword"), text.t("backups.yourPasswordHelp"), "current-password")
+        }</div>${error}`,
+      )}${footHtml(`<button type="submit" class="button primary">${escapeHTML(text.t("backups.download"))}</button>`)}</form>`,
+    ) +
+      boxHtml(
+        text.t("backups.restore"),
+        `<input type="file" accept=".db,application/octet-stream" id="restore-file" hidden />
+        <div class="restore-empty">${controlRowHtml({
+          title: text.t("backups.file"),
+          note: text.t("backups.restoreWarning"),
+          noteTone: "warn",
+          iconHtml: icons.upload(20),
+          ctlHtml: `<button type="button" class="button ghost" data-pick-restore>${escapeHTML(text.t("backups.chooseFile"))}</button>`,
+        })}</div>
+        <form class="backup-restore" hidden>
+          ${controlRowHtml({
+            title: text.t("backups.file"),
+            note: " ",
+            iconHtml: icons.upload(20),
+            ctlHtml: `<button type="button" class="button ghost" data-pick-restore>${escapeHTML(text.t("action.change"))}</button>`,
+          })}
+          ${padHtml(
+            `<div class="set-fields">
+              <div class="restore-copy" hidden>${secret("restore-password", "password", text.t("backups.copyPasswordOf"), "", "off")}</div>
+              ${secret("restore-own", "own", text.t("backups.yourPassword"), "", "current-password")}
+            </div>
+            <p class="restore-warning">${escapeHTML(text.t("backups.restoreWarning"))}</p>${error}`,
+          )}
+          ${footHtml(`<button type="submit" class="button primary">${escapeHTML(text.t("backups.restoreAction"))}</button>`)}
+        </form>
+        <p class="restore-note set-about" hidden></p>`,
+      ) +
+      (rows.length
+        ? boxHtml(
+            text.t("backups.contents"),
+            `<dl class="about-facts">${rows.map(([k, v]) => `<div><dt>${escapeHTML(k)}</dt><dd>${escapeHTML(v)}</dd></div>`).join("")}</dl>`,
+          )
+        : ""),
   );
 }
 
@@ -5551,6 +5476,8 @@ export interface ServerFacts {
   uptime_seconds?: number;
   started_at?: number;
   database_bytes?: number;
+  /** What a copy of the database carries. */
+  contents?: { accounts: number; projects: number; reports: number; images: number };
   disk_free_bytes?: number;
   disk_total_bytes?: number;
   memory_bytes?: number;
@@ -5657,23 +5584,13 @@ function attentionWords(item: AttentionItem, text: Text): AttentionWords | null 
   }
 }
 
-export function attentionCard(items: AttentionItem[] | null, text: Text): string {
-  const title = escapeHTML(text.t("overview.needsYou"));
-  const row = (icon: string, note: string, tone: string) =>
-    `<a class="set-row" data-attention href="/panel/about/needs">
-      <span class="set-row__lead" aria-hidden="true">${icon}</span>
-      <span class="set-row__text"><b>${title}</b><span${tone ? ` class="is-${tone}"` : ""}>${note}</span></span>
-      ${icons.chevron(16)}
-    </a>`;
-  if (items === null) return row(icons.warning(), escapeHTML(text.t("error.internal")), "warn");
-  const known = attentionInOrder(items).filter((i) => attentionWords(i, text) !== null);
-  if (known.length === 0) return row(icons.circleCheck(), escapeHTML(text.t("attention.allGood")), "ok");
-  const names = known.slice(0, 3).map((i) => escapeHTML(attentionWords(i, text)!.title));
-  if (known.length > names.length) {
-    names.push(escapeHTML(text.t("attention.more", { count: text.number(known.length - names.length) })));
-  }
-  const tone = known[0]?.tone === "info" ? "" : "warn";
-  return row(tone ? icons.warning() : icons.info(), names.join(" · "), tone);
+/** What needs the administrator: every item, or one row saying there is nothing or that it could not be read. */
+export function attentionRows(items: AttentionItem[] | null, text: Text): string {
+  const known = attentionInOrder(items ?? []).filter((i) => attentionWords(i, text) !== null);
+  if (items !== null && known.length) return attentionList(known, text);
+  const [icon, note, tone] =
+    items === null ? [icons.warning(), text.t("error.internal"), "warn" as const] : [icons.circleCheck(), text.t("attention.allGood"), "ok" as const];
+  return controlRowHtml({ title: text.t("overview.needsYou"), note, noteTone: tone, iconHtml: icon, ctlHtml: "" });
 }
 
 /** Every item, worst first, each with what is wrong, why it matters and the one thing to do. */
@@ -5719,7 +5636,8 @@ function kpiHtml(label: string, value: string, under: string, used?: number): st
 }
 
 /** The server's own page: the machine in figures, then the installation and how it is set up. */
-export function serverScreen(facts: ServerFacts, text: Text): string {
+/** The machine and the installation, as two boxes, with the text that support asks for. */
+function serverBoxes(facts: ServerFacts, text: Text): string {
   const figures: string[] = [];
   const share = (label: string, used: number, total: number) => {
     const percent = total > 0 ? Math.round((used / total) * 100) : 0;
@@ -5769,66 +5687,20 @@ export function serverScreen(facts: ServerFacts, text: Text): string {
     h?.temperature !== undefined ? [text.t("about.hostTemperature"), `${text.number(Math.round(h.temperature))} °C`] : null,
   ];
 
-  return pageHtml(
-    {
-      title: text.t("about.serverData"),
-      note: facts.started_at !== undefined ? text.t("about.runningSince", { date: text.date(facts.started_at) }) : undefined,
-      tone: facts.started_at !== undefined ? "ok" : "idle",
-      iconHtml: icons.chip(30),
-      back: { href: "/panel/about", label: text.t("nav.back") },
-      actHtml: `<button type="button" class="button ghost" data-copy-support><span>${escapeHTML(text.t("about.copySupport"))}</span></button>`,
-    },
-    `${figures.length ? boxHtml(text.t("about.machine"), `<div class="about-kpis">${figures.join("")}</div>`) : ""}${boxHtml(
-      text.t("about.install"),
-      `<dl class="about-facts">${rows
-        .filter((r) => r !== null)
-        .map(([k, v]) => `<div><dt>${escapeHTML(k)}</dt><dd>${escapeHTML(v)}</dd></div>`)
-        .join("")}</dl>`,
-    )}<textarea class="about-support" data-support-text readonly hidden rows="4" aria-label="${escapeAttr(text.t("about.copySupport"))}">${escapeHTML(
-      supportText(facts),
-    )}</textarea>`,
-  );
-}
-
-/** The machine in a line, for the row that opens the rest. Empty where the machine could not be read. */
-function serverGlance(facts: ServerFacts, text: Text): string {
-  const part = (label: string, used: number, total: number) =>
-    total > 0 ? `${text.t(label)}: ${text.number(Math.round((used / total) * 100))} %` : "";
-  const h = facts.host;
-  const total = facts.disk_total_bytes ?? 0;
-  return [
-    h ? part("about.cpu", h.cpu_percent, 100) : "",
-    h ? part("about.hostMemory", h.mem_used_bytes, h.mem_total_bytes) : "",
-    part("about.diskLabel", total - (facts.disk_free_bytes ?? total), total),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/** The page with every item that needs the administrator. */
-export function needsScreen(items: AttentionItem[] | null, text: Text): string {
-  const known = attentionInOrder(items ?? []).filter((i) => attentionWords(i, text) !== null);
-  const note = items === null ? text.t("error.internal") : known.length ? text.t("about.pending", { count: text.number(known.length) }) : text.t("attention.allGood");
-  return pageHtml(
-    {
-      title: text.t("overview.needsYou"),
-      note,
-      tone: items === null || known.length ? (known.some((i) => i.tone === "bad") ? "bad" : "warn") : "ok",
-      iconHtml: icons.circleCheck(30),
-      back: { href: "/panel/about", label: text.t("nav.back") },
-    },
-    known.length
-      ? boxHtml(text.t("shell.groupSystem"), attentionList(known, text))
-      : items === null
-        ? ""
-        : `<p class="set-about">${escapeHTML(text.t("about.nothing"))}</p>`,
-  );
+  return `${figures.length ? boxHtml(text.t("about.machine"), `<div class="about-kpis">${figures.join("")}</div>`) : ""}${boxHtml(
+    text.t("about.install"),
+    `<dl class="about-facts">${rows
+      .filter((r) => r !== null)
+      .map(([k, v]) => `<div><dt>${escapeHTML(k)}</dt><dd>${escapeHTML(v)}</dd></div>`)
+      .join("")}</dl>${footHtml(`<button type="button" class="button ghost" data-copy-support><span>${escapeHTML(text.t("about.copySupport"))}</span></button>`)}`,
+  )}<textarea class="about-support" data-support-text readonly hidden rows="4" aria-label="${escapeAttr(text.t("about.copySupport"))}">${escapeHTML(
+    supportText(facts),
+  )}</textarea>`;
 }
 
 /**
  * About, for the person who keeps this running, kept quiet: the product with its version and its
- * update, what needs them, and the beta switch. The facts about the machine are one discreet button
- * away, in a dialog, rather than a wall of numbers on the page.
+ * update, what needs them, the beta switch, and the facts about the machine and the installation.
  */
 export function aboutScreen(facts: ServerFacts, attention: AttentionItem[] | null, text: Text): string {
   const link = (href: string, icon: string, label: string) =>
@@ -5845,12 +5717,7 @@ export function aboutScreen(facts: ServerFacts, attention: AttentionItem[] | nul
 
       ${boxHtml(
         text.t("shell.groupSystem"),
-        `<div data-attention-host>${attentionCard(attention, text)}</div>` +
-          `<a class="set-row about-server-button" href="/panel/about/server">
-            <span class="set-row__lead" aria-hidden="true">${icons.chip(20)}</span>
-            <span class="set-row__text"><b>${escapeHTML(text.t("about.serverData"))}</b><span>${escapeHTML(serverGlance(facts, text))}</span></span>
-            ${icons.chevron(16)}
-          </a>` +
+        `<div data-attention-host>${attentionRows(attention, text)}</div>` +
           controlRowHtml({
             title: text.t("update.beta"),
             note: text.t("update.channelHelp"),
@@ -5859,6 +5726,7 @@ export function aboutScreen(facts: ServerFacts, attention: AttentionItem[] | nul
               aria-label="${escapeAttr(text.t("update.beta"))}" /><span class="toggle-track" aria-hidden="true"></span></label>`,
           }),
       )}
+      ${serverBoxes(facts, text)}
 
       <nav class="about-links" aria-label="${escapeAttr(text.t("shell.about"))}">
         ${link("https://git.codigosh.com/CodigoSH/LastHelp", icons.code(15), text.t("about.sourceCode"))}

@@ -91,5 +91,9 @@ func (s *Server) handleServerInfo(w http.ResponseWriter, r *http.Request) {
 		"https":       s.isSecure(r),
 	}
 
+	if contents, ok := s.contents(); ok {
+		out["contents"] = contents
+	}
+
 	writeJSON(w, http.StatusOK, out)
 }

@@ -2,17 +2,14 @@ import { describe, expect, test } from "bun:test";
 import {
   aboutScreen,
   backupScreen,
-  needsScreen,
   notificationsScreen,
-  passkeysPage,
+  passkeyRows,
   peopleScreen,
-  personNewScreen,
   personScreen,
   personalizationScreen,
   profileScreen,
-  serverScreen,
   twoStepIdle,
-  twoStepPage,
+  twoStepRows,
   type Text,
 } from "./templates";
 
@@ -38,37 +35,21 @@ const boxes = (html: string) => [...html.matchAll(/<section class="bento-card se
 const headAct = (html: string) => html.match(/<div class="set-head__act">([\s\S]*?)<\/header>/)?.[1] ?? "";
 
 describe("every option of the preferences is a page, not a window", () => {
-  test("Info leads to the server's facts and to what needs you", () => {
+  test("Info holds the server's facts, with no page of their own", () => {
     const html = aboutScreen(facts as never, [], text);
-    expect(html).toContain('href="/panel/about/server"');
-    expect(html).toContain('href="/panel/about/needs"');
+    expect(boxes(html)).toEqual(["[shell.groupSystem]", "[about.machine]", "[about.install]"]);
+    expect(html.match(/class="about-kpi[ "]/g)).toHaveLength(4);
+    expect(html).toContain('<dl class="about-facts">');
+    expect(html).toContain("data-copy-support");
     expect(html).not.toContain("<dialog");
   });
 
-  test("the server's facts are figures and two columns, with the copy in the head", () => {
-    const html = serverScreen(facts as never, text);
-    expect(boxes(html)).toEqual(["[about.machine]", "[about.install]"]);
-    expect(html.match(/class="about-kpi[ "]/g)).toHaveLength(4);
-    expect(html).toContain('<dl class="about-facts">');
-    expect(headAct(html)).toContain("data-copy-support");
-    expect(html).toContain('class="set-back" href="/panel/about"');
-  });
-
-  test("what needs you is its own page, also with nothing to say", () => {
-    const html = needsScreen([], text);
-    expect(html).toContain("[about.nothing]");
-    expect(html).toContain('class="set-back" href="/panel/about"');
-  });
-
-  test("a new account is added on its own page", () => {
-    const list = peopleScreen([{ id: 1, username: "ana", admin: true, grants: [] } as never], text, "ana");
-    expect(headAct(list)).toContain('href="/panel/people/new"');
-    expect(list).toContain('<em class="set-tag">[people.you]</em>');
-    const page = personNewScreen([["en", "English"]], text);
-    expect(boxes(page)).toEqual(["[profile.boxAccount]"]);
-    expect(page).toContain("set-fields--three");
-    expect(page).toContain("set-foot");
-    expect(page).not.toContain("<dialog");
+  test("a new account is added under the list", () => {
+    const html = peopleScreen([{ id: 1, username: "ana", admin: true, grants: [] } as never], [["en", "English"]], text, "ana");
+    expect(html).toContain('<em class="set-tag">[people.you]</em>');
+    expect(boxes(html)).toEqual(["[shell.people]", "[people.add]"]);
+    expect(html).toContain('class="person-form"');
+    expect(html).not.toContain("/panel/people/new");
   });
 });
 
@@ -78,66 +59,62 @@ describe("the account's pages are laid out as their subject asks", () => {
     expect(html).toContain("set-head__frame");
     expect(headAct(html)).toContain("data-pick-avatar");
     expect(headAct(html)).toContain("data-clear-avatar");
-    const name = profileScreen(me, text, null, null, null, "name");
-    expect(name).not.toContain("data-pick-avatar");
-    expect(name).toContain("set-form");
-    expect(boxes(name)).toEqual(["[profile.boxName]"]);
   });
 
-  test("the password is three boxes in a row over the button that changes it", () => {
-    const html = profileScreen(me, text, null, null, null, "password");
-    expect(html).toContain("set-fields--three");
-    expect(html).toContain("set-foot");
-  });
-
-  test("the second step is turned on from the head, with no box around one sentence", () => {
-    const html = twoStepPage(twoStepIdle, text);
-    expect(headAct(html)).toContain('data-two-step="start"');
-    expect(boxes(html)).toEqual([]);
-    expect(boxes(twoStepPage({ ...twoStepIdle, enabled: true, recoveryLeft: 8 }, text))).toEqual(["[profile.boxAccess]"]);
-  });
-
-  test("passkeys are added from the head", () => {
-    const html = passkeysPage({ canAdd: true, items: [] }, text);
-    expect(headAct(html)).toContain("data-add-passkey");
-    expect(boxes(html)).toEqual([]);
-  });
-
-  test("each device signed in is a row", () => {
+  test("the profile is one page: the name, the password, the ways in and the devices", () => {
     const row = { id: "a", current: true, last_seen: 1, user_agent: "", ip: "192.0.2.1" };
-    const html = profileScreen(me, text, [row], null, null, "sessions");
-    expect(boxes(html)).toEqual(["[sessions.boxDevices]"]);
+    const html = profileScreen(me, text, [row], twoStepIdle, { canAdd: true, items: [] });
+    expect(boxes(html)).toEqual(["[profile.boxAccount]", "[profile.password]", "[profile.boxAccess]", "[sessions.boxDevices]"]);
+    expect(html).toContain("set-fields--three");
     expect(html).toContain('<em class="set-tag">[sessions.thisDevice]</em>');
+  });
+
+  test("the second step is one row, and what turning it on needs comes under it", () => {
+    expect(twoStepRows(twoStepIdle, text)).toContain('data-two-step="start"');
+    expect(twoStepRows(twoStepIdle, text)).not.toContain("two-step-code");
+    const on = twoStepRows({ ...twoStepIdle, enabled: true, recoveryLeft: 8 }, text);
+    expect(on).toContain('data-two-step="new-codes"');
+    expect(on).toContain('data-two-step="off"');
+    const setup = twoStepRows({ ...twoStepIdle, step: "setup", secret: "ABCD", qr: "<svg></svg>" }, text);
+    expect(setup).toContain("two-step-code");
+    expect(setup).not.toContain('data-two-step="start"');
+  });
+
+  test("a passkey is added from its row, which says why when it cannot be", () => {
+    expect(passkeyRows({ canAdd: true, items: [] }, text)).toContain("data-add-passkey>");
+    const plain = passkeyRows({ canAdd: false, items: [] }, text);
+    expect(plain).toContain("data-add-passkey disabled");
+    expect(plain).toContain("[passkey.needHttps]");
   });
 });
 
 describe("the server's pages", () => {
-  test("the channels are listed on Notifications itself and tried from the head", () => {
+  test("the channels are listed on Notifications, with the next one filled in under them", () => {
     const server = { channels: [{ id: 7, kind: "ntfy" }], updates: false };
     const html = notificationsScreen(server, null, text);
     expect(html).toContain('href="/panel/notifications/channel/7"');
-    expect(headAct(html)).toContain('href="/panel/notifications/channel/new"');
-    const page = notificationsScreen(server, null, text, "new");
-    expect(headAct(page)).toContain("data-channel-test");
-    expect(boxes(page)).toEqual(["[channels.connection]"]);
-    expect(page).toContain("set-foot");
+    expect(boxes(html)).toEqual(["[notifications.serverChannels]", "[notifications.tellOf]"]);
+    expect(html).toContain("data-channel-test");
+    const saved = notificationsScreen(server, null, text, "7");
+    expect(headAct(saved)).toContain("data-channel-test");
+    expect(boxes(saved)).toEqual(["[channels.connection]"]);
   });
 
-  test("the panel's name has one box with its button beside it, and the logo is in the head", () => {
+  test("the panel's name is a box with its button beside it, and the logo is in the head", () => {
     const html = personalizationScreen({ name: "Acme", logo: "", accent: "" }, text);
     expect(headAct(html)).toContain("data-pick-logo");
     expect(html).toContain("set-head__logo");
-    const page = personalizationScreen({ name: "Acme", logo: "", accent: "" }, text, "name");
-    expect(boxes(page)).toEqual(["[profile.boxName]"]);
-    expect(page).toContain("set-form");
+    expect(html).toContain("set-form");
   });
 
-  test("backups are two rows, each with its page", () => {
-    const html = backupScreen(text);
-    expect(html).toContain('href="/panel/backups/save"');
-    expect(html).toContain('href="/panel/backups/restore"');
-    expect(headAct(backupScreen(text, "save"))).toContain("data-backup");
-    expect(headAct(backupScreen(text, "restore"))).toContain("data-pick-restore");
+  test("backups are one page: create, restore and what the copy carries", () => {
+    const html = backupScreen(text, { database_bytes: 9, contents: { accounts: 3, projects: 4, reports: 12, images: 8 } });
+    expect(boxes(html)).toEqual(["[backups.take]", "[backups.restore]", "[backups.contents]"]);
+    expect(html).toContain("backup-create");
+    expect(html).toContain("data-pick-restore");
+    expect(html).not.toContain("/panel/backups/");
+    // A server that could not count says nothing, rather than zero.
+    expect(boxes(backupScreen(text))).toEqual(["[backups.take]", "[backups.restore]"]);
   });
 
   test("an account is its fields in a row and its roles", () => {

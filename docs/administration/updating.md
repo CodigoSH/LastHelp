@@ -28,15 +28,14 @@ time.
 
 ![About in the panel](../images/about.png)
 
-Under the card, one box, **This server**, holds what the server needs, its details
-and the release channel. Following betas is remembered on
-the server rather than in a browser, because a setting that forgets itself
-between visits is one nobody trusts.
+Under the card, the box **This server** holds what the server needs and the
+release channel. Following betas is remembered on the server rather than in a
+browser, because a setting that forgets itself between visits is one nobody
+trusts.
 
-Its first row, **Needs you**, says **All in order** or names what the server
-has measured needs a hand, worst first, each with why it matters and the one
-thing to do; pressing the row opens the whole list. Only problems the server sees go
-in it, never suggestions:
+It starts with **Needs you**: **All in order**, or everything the server has
+measured needs a hand, worst first, each with why it matters and the one thing to
+do. Only problems the server sees go in it, never suggestions:
 
 - **The disk is almost full** — with a quarter of it or less free it turns
   amber, with a tenth or less red. The database, and the copy taken before each
@@ -59,7 +58,7 @@ in it, never suggestions:
   plain whatever the visitor used, and the notice is judged again once the
   setting is on. The log says once where the first one came from.
 
-**Server details**, in the row below, shows
+Below, the boxes **Machine** and **Installation** show
 the machine (CPU, memory, disk, uptime), the installation (version, database
 size and schema, LastHelp's own memory, platform) and the configuration: the
 proxy in front and its hops, the public address, and whether outgoing mail,

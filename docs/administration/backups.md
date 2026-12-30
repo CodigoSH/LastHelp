@@ -7,9 +7,23 @@ those tokens**: keep it on another machine, where only you can read it.
 
 ## Making one
 
-As the administrator, open **Backups**, under **This server**, then **Create a backup**,
-and press **Download a backup**, which asks for your password. LastHelp takes a consistent snapshot of the running database and offers it
-as `lasthelp-<date>-<time>.db`, with the time in UTC. There is nothing to stop first.
+As the administrator, open **Backups**, under **This server**. In the box **Create a
+backup**, type your own password and press **Download a backup**. LastHelp takes a
+consistent snapshot of the running database and offers it as
+`lasthelp-<date>-<time>.db`, with the time in UTC. There is nothing to stop first. The
+box **What the copy carries** says how many accounts, projects, reports and pictures
+there are in it.
+
+### With a password of its own
+
+Fill in **Password for the copy**, twice, and the file is encrypted with it (AES-256-GCM,
+the key derived with Argon2id). Left empty, the copy is the database as it is. There is no
+way back from a forgotten password.
+
+A protected copy can only be restored **from the panel**: it is not a database until it
+has been opened, so the steps under *By hand* do not work on it. The password protects the
+file that was downloaded. The server's own database, the copy the updater takes and the
+one a restore sets aside are not encrypted.
 
 Backups and restores run one at a time: a second one asked for meanwhile is told to wait.
 With the disk full, either says so and leaves nothing half written behind.
@@ -25,9 +39,10 @@ since the copy was made does not come back.
 
 ### From the panel
 
-As the administrator, open **Backups**, under **This server**, then **Restore a backup**,
-press **Choose backup file** and pick the copy. LastHelp checks that it is one of its own backups, from a
-version no newer than the one installed, and leaves it waiting. **Restart the server
+As the administrator, open **Backups**, under **This server**. In the box **Restore a
+backup**, press **Choose backup file** and pick the copy. Type your password, and the
+copy's own if it has one, and press **Restore**. LastHelp checks that it is one of its own
+backups, from a version no newer than the one installed, and leaves it waiting. **Restart the server
 to apply it** (`sudo systemctl restart lasthelp`, or `docker restart lasthelp`):
 until then everything carries on as before.
 

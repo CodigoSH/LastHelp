@@ -57,6 +57,12 @@ func derive(plain, salt []byte, time, memory uint32, threads uint8, length uint3
 	return argon2.IDKey(plain, salt, time, memory, threads, length)
 }
 
+// Key makes a 256-bit key out of a passphrase, at the same cost as a stored
+// password and in the same queue.
+func Key(passphrase string, salt []byte) []byte {
+	return derive([]byte(passphrase), salt, timeCost, memoryCost, parallelism, keyLength)
+}
+
 // Hash returns a PHC-format string: the algorithm, its parameters, the salt and
 // the digest, all in one column. Storing the parameters alongside is what makes
 // them changeable.

@@ -57,7 +57,7 @@ func TestOneCopyAtATime(t *testing.T) {
 }
 
 // sendRestore uploads a file to be restored, as the panel does.
-func sendRestore(t *testing.T, admin *instance, content []byte) (int, any) {
+func sendRestore(t *testing.T, admin *instance, content []byte, passphrase ...string) (int, any) {
 	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
@@ -67,6 +67,11 @@ func sendRestore(t *testing.T, admin *instance, content []byte) (int, any) {
 	}
 	if _, err := part.Write(content); err != nil {
 		t.Fatal(err)
+	}
+	for _, one := range passphrase {
+		if err := form.WriteField("password", one); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := form.Close(); err != nil {
 		t.Fatal(err)

@@ -25,9 +25,9 @@ const text = {
 const boxes = (html: string) => [...html.matchAll(/<section class="bento-card set-box"><h2>([^<]*)</g)].map((m) => m[1]);
 
 describe("the panel's pages", () => {
-  test("the profile is split into the account and its access, and the head counts the sessions", () => {
-    const html = profileScreen({ username: "ana", role: "Admin" }, text, [{} as never], null, null);
-    expect(boxes(html)).toEqual(["[profile.boxAccount]", "[profile.boxAccess]"]);
+  test("the profile is split into its subjects, and the head counts the sessions", () => {
+    const html = profileScreen({ username: "ana", role: "Admin" }, text, [{ id: "a", current: true, last_seen: 1, user_agent: "", ip: "" }], null, null);
+    expect(boxes(html)).toEqual(["[profile.boxAccount]", "[profile.password]", "[sessions.boxDevices]"]);
     expect(html).toContain("data-pick-avatar");
     expect(html).toContain('data-tone="ok"');
     expect(html).toContain("Admin · [sessions.count 1]");
@@ -40,22 +40,21 @@ describe("the panel's pages", () => {
     expect(html.match(/class="theme-pick__board/g)).toHaveLength(3);
   });
 
-  test("notifications count the channels and add one from the head", () => {
+  test("notifications count the channels and add one under them", () => {
     const html = notificationsScreen({ channels: [], updates: false }, null, text);
     expect(html).toContain("<h1>[shell.notifications]</h1>");
     expect(html).toContain("[channels.none]");
     expect(html).toContain('data-tone="warn"');
-    expect(html).toContain('href="/panel/notifications/channel/new"');
+    expect(html).toContain('class="channel"');
+    expect(html).toContain("data-channel-test");
   });
 
-  test("personalization is rows: the name has its own page and the colour is picked in the row", () => {
+  test("personalization is one page: the name and the colour", () => {
     const html = personalizationScreen({ name: "Acme", logo: "", accent: "" }, text);
     expect(html).toContain("<h1>Acme</h1>");
-    expect(html).toContain('href="/panel/personalization/name"');
+    expect(boxes(html)).toEqual(["[setup.instanceName]", "[personalization.accent]"]);
+    expect(html).toContain('class="instance-settings"');
     expect(html).toContain("data-accent-row");
-    expect(html).not.toContain("<form");
-    const page = personalizationScreen({ name: "Acme", logo: "", accent: "" }, text, "name");
-    expect(page).toContain('class="instance-settings"');
   });
 
   test("the lists say how many they hold", () => {
@@ -64,21 +63,22 @@ describe("the panel's pages", () => {
         { id: 1, username: "a", admin: true, grants: [] } as never,
         { id: 2, username: "b", admin: false, grants: [] } as never,
       ],
+      [["en", "English"]],
       text,
     );
     expect(people).toContain("<h1>[people.count 2]</h1>");
     expect(people).toContain("[people.byKind 1 1]");
     const words = antiabuseScreen({ words: [], layers: [{ count: 3, repo_name: "r", org_name: "o", layer: "l" }], max_words: 5, max_length: 9 } as never, text);
-    expect(words).toContain("<h1>[antiabuse.count 0]</h1>");
-    expect(words).toContain('href="/panel/antiabuse/words"');
+    expect(words).toContain("[antiabuse.count 0] · [antiabuse.refused] 3");
+    expect(boxes(words)).toEqual(["[antiabuse.wordsTitle]", "[antiabuse.layersTitle]"]);
   });
 
-  test("Info is a card across, one box about this server and the links", () => {
+  test("Info is a card across, then this server, the machine, the installation and the links", () => {
     const facts = { version: "v1", host: { cpu_percent: 37, cores: 4, mem_used_bytes: 60, mem_total_bytes: 100 }, disk_free_bytes: 43, disk_total_bytes: 100 };
     const html = aboutScreen(facts as never, [], text);
-    expect(boxes(html)).toEqual(["[shell.groupSystem]"]);
-    expect(html).toContain("[about.cpu]: 37 % · [about.hostMemory]: 60 % · [about.diskLabel]: 57 %");
-    expect(html).toContain('href="/panel/about/server"');
+    expect(boxes(html)).toEqual(["[shell.groupSystem]", "[about.machine]", "[about.install]"]);
+    expect(html).toContain('class="about-kpis"');
+    expect(html).not.toContain('href="/panel/about/');
   });
 
   test("a form dialog has one action, and the cross is the way out", () => {

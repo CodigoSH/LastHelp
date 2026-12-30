@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aboutScreen, attentionCard, attentionInOrder, attentionList, EDIT_COMMAND, RESTART_COMMAND, serverScreen, supportText, type AttentionItem, type Text } from "./templates";
+import { aboutScreen, attentionInOrder, attentionList, attentionRows, EDIT_COMMAND, RESTART_COMMAND, supportText, type AttentionItem, type Text } from "./templates";
 import { escapeHTML } from "../escape";
 
 const text: Text = {
@@ -30,22 +30,19 @@ describe("what needs the administrator", () => {
     expect(attentionInOrder(items).map((i) => i.key)).toEqual(["disk", "proxy", "public_url", "https"]);
   });
 
-  test("the card names the worst three and counts the rest, and leads to their page", () => {
-    const html = attentionCard(items, text);
-    expect(html).toContain('href="/panel/about/needs"');
+  test("every item is on the page itself, worst first", () => {
+    const html = attentionRows(items, text);
     expect(html.indexOf("[attention.disk]")).toBeLessThan(html.indexOf("[attention.proxy]"));
-    expect(html).not.toContain("[attention.https]");
-    expect(html).toContain("[attention.more {&quot;count&quot;:&quot;1&quot;}]");
+    expect(html).toContain("[attention.https]");
+    expect(html).not.toContain("href=\"/panel/about/");
   });
 
-  test("with nothing to say it says so and still leads to the page", () => {
-    const html = attentionCard([], text);
-    expect(html).toContain("[attention.allGood]");
-    expect(html).toContain('href="/panel/about/needs"');
+  test("with nothing to say it says so", () => {
+    expect(attentionRows([], text)).toContain("[attention.allGood]");
   });
 
   test("a kind this page does not know is left out, not shown as a key", () => {
-    expect(attentionCard([{ key: "from-the-future", tone: "bad" }], text)).toContain("[attention.allGood]");
+    expect(attentionRows([{ key: "from-the-future", tone: "bad" }], text)).toContain("[attention.allGood]");
     expect(attentionList([{ key: "from-the-future", tone: "bad" }], text)).not.toContain("from-the-future");
   });
 
@@ -92,7 +89,7 @@ describe("what to do about a setting, by how LastHelp is installed", () => {
   });
 });
 
-describe("the server's page", () => {
+describe("the server's facts, on Info", () => {
   const facts = {
     version: "1.4.0",
     go: "go1.27.4",
@@ -103,7 +100,7 @@ describe("the server's page", () => {
   };
 
   test("holds the machine, the installation and the setup, with what a person typed escaped", () => {
-    const html = serverScreen(facts, text);
+    const html = aboutScreen(facts, [], text);
     for (const k of ["[about.machine]", "[about.install]", "[about.cpu]", "[about.proxyRow]", "data-copy-support"]) {
       expect(html).toContain(k);
     }
@@ -111,12 +108,12 @@ describe("the server's page", () => {
   });
 
   test("the cores sit under the processor's use, and the temperature is a fact only where the machine has a sensor", () => {
-    const without = serverScreen(facts, text);
+    const without = aboutScreen(facts, [], text);
     expect(without).toContain("12 <small>%</small>");
     expect(without).toContain('class="about-kpi__s">[about.cores');
     expect(without).not.toContain("[about.hostTemperature]");
     expect(without).not.toContain("°C");
-    const withSensor = serverScreen({ ...facts, host: { ...facts.host, temperature: 56.6 } }, text);
+    const withSensor = aboutScreen({ ...facts, host: { ...facts.host, temperature: 56.6 } }, [], text);
     expect(withSensor).toContain("[about.hostTemperature]");
     expect(withSensor).toContain("57 °C");
     // With the facts of the installation, not among the figures of the machine.
@@ -124,7 +121,7 @@ describe("the server's page", () => {
   });
 
   test("leaves out the machine where the system says nothing", () => {
-    expect(serverScreen({ version: "1.4.0" }, text)).not.toContain("[about.machine]");
+    expect(aboutScreen({ version: "1.4.0" }, [], text)).not.toContain("[about.machine]");
   });
 
   test("the text for support carries the version, the platform and the schema", () => {
@@ -134,17 +131,16 @@ describe("the server's page", () => {
     expect(s).toContain("schema 19");
   });
 
-  test("About leads to both pages and holds no wall of numbers", () => {
+  test("About holds them, with no page or window of their own", () => {
     const html = aboutScreen(facts, items, text);
-    expect(html).toContain('href="/panel/about/needs"');
-    expect(html).toContain('href="/panel/about/server"');
+    expect(html).not.toContain('href="/panel/about/');
     expect(html).not.toContain("<dialog");
-    expect(html).not.toContain("about-kpis");
+    expect(html).toContain("about-kpis");
   });
 });
 
 test("a list that could not be read is not shown as nothing to do", () => {
-  const card = attentionCard(null, { t: (k: string) => k } as never);
+  const card = attentionRows(null, { t: (k: string) => k } as never);
   expect(card).toContain("error.internal");
   expect(card).not.toContain("attention.allGood");
 });

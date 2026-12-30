@@ -58,6 +58,8 @@ export async function askingOnce<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+const passwordHeader = (password: string): Record<string, string> => ({ "X-Password": encodeURIComponent(password) });
+
 /**
  * Sends a request again with the password, as long as the server asks for one.
  * Closing the question ends it with the error that asked.
@@ -72,7 +74,7 @@ async function withPassword(
   const headers = async (wrong: boolean) => {
     const password = (!wrong && action?.password) || (await ask(wrong));
     if (action) action.password = password;
-    return password === null ? null : { "X-Password": encodeURIComponent(password) };
+    return password === null ? null : passwordHeader(password);
   };
   let typed = false;
   let extra: Record<string, string> = {};
@@ -160,20 +162,25 @@ export const api = {
   patch: <T>(path: string, body?: unknown, headers?: Record<string, string>) => request<T>("PATCH", path, body, headers),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   /** A multipart upload. Not JSON, so it does not go through request(). */
-  upload: async <T>(path: string, form: FormData): Promise<T> => {
-    const response = await withPassword(
-      (password) => fetch(path, { method: "POST", headers: { ...writeHeaders(), ...password }, body: form }),
-      true,
-    );
+  upload: async <T>(path: string, form: FormData, own?: string): Promise<T> => {
+    const send = (password: Record<string, string>) =>
+      fetch(path, { method: "POST", headers: { ...writeHeaders(), ...password }, body: form });
+    // Typed into the page already, or asked for in the window.
+    const response = own === undefined ? await withPassword(send, true) : await send(passwordHeader(own));
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new ApiError(response.status, body.error ?? "error.internal");
     return body as T;
   },
   /** A file the server writes, asked for with a POST, with the name it gives it. */
-  download: async (path: string): Promise<{ blob: Blob; name: string }> => {
-    const response = await withPassword((password) =>
-      fetch(path, { method: "POST", headers: { ...writeHeaders(), ...password }, credentials: "same-origin" }),
-    );
+  download: async (path: string, body?: unknown, own?: string): Promise<{ blob: Blob; name: string }> => {
+    const send = (password: Record<string, string>) =>
+      fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...writeHeaders(), ...password },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: "same-origin",
+      });
+    const response = own === undefined ? await withPassword(send) : await send(passwordHeader(own));
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new ApiError(response.status, body.error ?? "error.internal");

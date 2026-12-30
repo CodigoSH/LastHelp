@@ -66,16 +66,13 @@ describe("the page", () => {
     expect(html).toContain("[push.title]");
     expect(html).toContain("data-push-toggle");
     expect(html).toContain('href="/panel/notifications/channel/7"');
-    expect(html).toContain('href="/panel/notifications/channel/new"');
+    expect(html).toContain('class="channel"');
 
     const saved = notificationsScreen(channel, ready, text, "7");
     expect(saved).toContain('class="channel"');
     expect(saved).toContain('data-id="7"');
     expect(saved).toContain("data-channel-delete");
     expect(saved).toContain('class="set-back" href="/panel/notifications"');
-    const fresh = notificationsScreen(channel, ready, text, "new");
-    expect(fresh).toContain('class="channel"');
-    expect(fresh).not.toContain("data-channel-delete");
   });
 
   test("a list says how each channel did, and stops at ten", () => {

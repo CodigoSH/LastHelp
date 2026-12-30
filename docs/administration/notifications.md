@@ -20,7 +20,7 @@ signed up to without choosing it is a channel everybody eventually silences, and
 installation that updates does not start telling a team something it never chose to hear.
 
 The one exception is a project made **after** the administrator has set a channel for the
-server (under **Notifications**, **Add channel**): it is created with
+server (under **Notifications**, in **Server channels**): it is created with
 **The server's channels** already on its list, and the project can keep that, add others
 or remove it. If the server has no channel when a project is made, the project has none.
 Projects that existed before are not moved.
@@ -76,8 +76,8 @@ somebody does, nobody is told anything. A person can turn on as many browsers as
 
 **Notifications** is in everybody's menu who is on a team somewhere — the administrator, the
 leads of an organization and the collaborators on a project — under **Your account**. It
-holds their devices. Only the administrator also sees **Channels** there, where the
-channels every project can choose are set, with **Add channel** at the top. An account that
+holds their devices. Only the administrator also sees **Server channels** there, where
+the channels every project can choose are set, each new one filled in under the list. An account that
 was given no role is not offered the page: nothing could reach it.
 
 So that nobody has to go looking for it, the overview says **Turn on notifications on this
@@ -132,7 +132,7 @@ and `POST /api/push/test`.
 ### Channels for the whole server
 
 An administrator can set channels once, under **Notifications** in the **Your account**
-group of the menu, with **Add channel**, and a project that wants them adds
+group of the menu, under **Server channels**, and a project that wants them adds
 **The server's channels** to its own list. For a project that already exists it is still
 opt-in: one that does not add it is not touched, and one that does is told where its
 messages go. A project made after a channel was set starts on them, as described above.
