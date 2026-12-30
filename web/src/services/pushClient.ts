@@ -134,16 +134,26 @@ export async function resyncPush(): Promise<void> {
 export async function leavePush(): Promise<void> {
   const own = await ownSubscription();
   if (!own) return;
-  const { devices } = await api.get<{ devices: PushDevice[] }>("/api/push/subscriptions");
-  const ref = await deviceRef(own.endpoint);
-  await disablePush(devices.find((d) => d.ref === ref)?.id ?? null);
+  let id: number | null = null;
+  try {
+    const { devices } = await api.get<{ devices: PushDevice[] }>("/api/push/subscriptions");
+    const ref = await deviceRef(own.endpoint);
+    id = devices.find((d) => d.ref === ref)?.id ?? null;
+  } finally {
+    // Even with a list that cannot be read, the browser lets go.
+    await disablePush(id);
+  }
 }
 
 /** Turns notifications off for this browser: the server forgets it and the browser lets go of the subscription. */
 export async function disablePush(deviceId: number | null): Promise<void> {
-  if (deviceId !== null) await api.del(`/api/push/subscriptions/${deviceId}`);
-  const own = await ownSubscription();
-  if (own) await own.unsubscribe();
+  try {
+    if (deviceId !== null) await api.del(`/api/push/subscriptions/${deviceId}`);
+  } finally {
+    // A server that could not be told finds out on its next message: the subscription is gone.
+    const own = await ownSubscription();
+    if (own) await own.unsubscribe();
+  }
 }
 
 /** Removes a device of the account, which may be another one. */

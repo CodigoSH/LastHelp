@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { deviceRef } from "./pushSupport";
-import { resyncPush } from "./pushClient";
+import { disablePush, leavePush, resyncPush } from "./pushClient";
 
 // What a browser that took part in push has: permission, a worker, and a subscription it still holds.
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc";
@@ -85,5 +85,26 @@ describe("putting a browser back on the server list when the panel opens", () =>
       await resyncPush();
       expect(calls).toEqual([]);
     }
+  });
+});
+
+describe("a server that fails does not leave the browser subscribed", () => {
+  const broken = () => {
+    let gone = false;
+    browser({ permission: "granted", subscription: { ...own(KEY_BYTES), unsubscribe: async () => ((gone = true), true) } as ReturnType<typeof own> });
+    put("fetch", async () => new Response("{}", { status: 500, headers: { "Content-Type": "application/json" } }));
+    return () => gone;
+  };
+
+  test("turning it off", async () => {
+    const gone = broken();
+    await expect(disablePush(7)).rejects.toThrow();
+    expect(gone()).toBe(true);
+  });
+
+  test("signing out", async () => {
+    const gone = broken();
+    await expect(leavePush()).rejects.toThrow();
+    expect(gone()).toBe(true);
   });
 });
