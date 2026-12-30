@@ -42,7 +42,7 @@ jobs:
     # openssl 3 to install, not even from backports. So the check that our
     # signer and install.sh agree could not run there and skipped itself,
     # leaving CI green over the one thing it exists to prove.
-    container: node:24-trixie
+    container: node:26-trixie
     # A step that hangs must not hold the runner's only slot.
     timeout-minutes: 20
     env:
@@ -86,7 +86,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.5.0"
 
       # Without this there is no `tsc`: it is a devDependency and nothing else
       # here installs one.
@@ -159,7 +159,7 @@ jobs:
       # nobody touched the code, which teaches people to ignore it.
       - name: govulncheck
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           "$(go env GOPATH)/bin/govulncheck" ./...
 
       - name: Build backend

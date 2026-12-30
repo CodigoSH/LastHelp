@@ -113,7 +113,7 @@ STATICCHECK_VERSION="v0.8.2"
 # turns the repository red after the tag is public, which is where a user sees it;
 # here it stops the release before anything is written. Pinned for the reason above:
 # the tool is, the advisory database it reads is not, and that is the point.
-GOVULNCHECK_VERSION="v1.9.0"
+GOVULNCHECK_VERSION="v1.11.0"
 
 PREFLIGHT=(
     "gofmt|test -z \"\$(gofmt -l ./cmd ./internal)\""

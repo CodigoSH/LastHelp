@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     # See ci.yml: the label lands on a 2021 Debian image by default. Pinned so
     # what the release is built and published on is a decision in the diff.
-    container: node:24-trixie
+    container: node:26-trixie
     # A step that hangs must not hold the runner's only slot.
     timeout-minutes: 45
     # Without cgo, like ci.yml and like what is published.
@@ -67,7 +67,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.4"
+          bun-version: "1.5.0"
 
       # The checks that fail in seconds, before anything is published. A tag can be
       # deleted; a release people have already downloaded cannot.
@@ -176,16 +176,16 @@ jobs:
           # it was when the version was pinned.
 
           # Docker CLI static binary (pinned, no apt/systemd deps)
-          $CURL "https://download.docker.com/linux/static/stable/x86_64/docker-29.9.2.tgz" \
+          $CURL "https://download.docker.com/linux/static/stable/x86_64/docker-29.10.2.tgz" \
             -o /tmp/docker-cli.tgz
-          echo "9ac225999fd5e863f7694c728ef23d480616b1e5639328fa309befd4243d69eb  /tmp/docker-cli.tgz" | sha256sum -c -
+          echo "6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9  /tmp/docker-cli.tgz" | sha256sum -c -
           tar xzf /tmp/docker-cli.tgz --strip-components=1 -C /usr/local/bin docker/docker
 
           # Buildx plugin (pinned)
           mkdir -p /usr/lib/docker/cli-plugins
-          $CURL "https://github.com/docker/buildx/releases/download/v0.38.1/buildx-v0.38.1.linux-amd64" \
+          $CURL "https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-amd64" \
             -o /tmp/docker-buildx
-          echo "e25d5cd675092bb5d1d03632fdc46cdf3fede7b514dc5f023a105e00d3ce5ad4  /tmp/docker-buildx" | sha256sum -c -
+          echo "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4  /tmp/docker-buildx" | sha256sum -c -
           install -m 0755 /tmp/docker-buildx /usr/lib/docker/cli-plugins/docker-buildx
 
       - name: Set lowercase image name
@@ -247,7 +247,7 @@ jobs:
           # The builder runs in its own container. Pinned by tag and digest, so the
           # image that builds a release is the one chosen, not whatever is newest.
           docker buildx create --name multiarch --driver docker-container \
-            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+            --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c \
             --use
           docker buildx inspect --bootstrap
 

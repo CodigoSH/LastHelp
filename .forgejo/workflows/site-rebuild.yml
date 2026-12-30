@@ -32,7 +32,7 @@ jobs:
     # what this runs on is a decision in the diff rather than a line in a config
     # file on the server that nothing versions. See the house rule in
     # codigosh/releases.md.
-    container: node:24-trixie
+    container: node:26-trixie
     timeout-minutes: 20
     steps:
       - name: Ask the web host to rebuild codigosh-web
