@@ -43,6 +43,8 @@ jobs:
     # signer and install.sh agree could not run there and skipped itself,
     # leaving CI green over the one thing it exists to prove.
     container: node:24-trixie
+    # A step that hangs must not hold the runner's only slot.
+    timeout-minutes: 20
     env:
       # What the release publishes is built without cgo, and Go keeps a separate
       # build cache for each setting: vet, staticcheck and the build compile the

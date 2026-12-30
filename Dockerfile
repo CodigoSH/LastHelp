@@ -18,7 +18,7 @@ ARG BINARIES=source
 # ---- frontend -------------------------------------------------------------
 # Pinned, and to the same version the CI installs: a floating tag means the
 # image that built the release is not the one the tests ran against.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4-alpine AS frontend
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a AS frontend
 WORKDIR /src
 COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile
@@ -27,7 +27,7 @@ COPY web ./web
 RUN bun run build
 
 # ---- binaries, built here -------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS bins-source
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS bins-source
 WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download
@@ -60,7 +60,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs
 # On the build platform too, so nothing here runs under emulation. Only what is
 # named is copied: image-bin/ holds the server and the health check for each
 # architecture, and the server is the file published on the release page.
-FROM --platform=$BUILDPLATFORM alpine:3.24 AS bins-prebuilt
+FROM --platform=$BUILDPLATFORM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS bins-prebuilt
 ARG TARGETARCH
 COPY image-bin/lasthelp-linux-${TARGETARCH} /out/lasthelp
 COPY image-bin/healthcheck-linux-${TARGETARCH} /out/healthcheck
@@ -74,7 +74,7 @@ FROM bins-${BINARIES} AS bins
 # in as files instead: the CA bundle (text, the same on every architecture), and
 # a data directory already owned by the account the server runs as, which is
 # named by number because there is no passwd entry to name it by.
-FROM alpine:3.24
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 COPY --from=bins /out/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=bins /out/lasthelp /usr/local/bin/lasthelp

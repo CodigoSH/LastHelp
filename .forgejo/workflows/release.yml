@@ -28,6 +28,8 @@ jobs:
     # See ci.yml: the label lands on a 2021 Debian image by default. Pinned so
     # what the release is built and published on is a decision in the diff.
     container: node:24-trixie
+    # A step that hangs must not hold the runner's only slot.
+    timeout-minutes: 45
     # Without cgo, like ci.yml and like what is published.
     env:
       CGO_ENABLED: "0"

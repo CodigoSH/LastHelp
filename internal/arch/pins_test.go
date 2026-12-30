@@ -138,3 +138,43 @@ func TestTheReleaseRunsTheVulnerabilityScanBeforeTagging(t *testing.T) {
 		t.Fatal("the scan is listed after the version is computed: it has to run in the preflight")
 	}
 }
+
+// The images a release is built from and carries are pinned by digest: a tag
+// is moved by whoever publishes it, so the same tag can be another image
+// tomorrow.
+func TestTheBaseImagesArePinnedByDigest(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join(repoRoot(t), "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A FROM that names an earlier stage has no tag, so it is not an image.
+	images := regexp.MustCompile(`(?m)^FROM (?:--platform=\S+ )?\S+:\S+`).FindAllString(string(body), -1)
+	if len(images) < 4 {
+		t.Fatalf("found %d images in the Dockerfile, expected the frontend, the builder and Alpine twice", len(images))
+	}
+	pinned := regexp.MustCompile(`:[0-9][^@\s]*@sha256:[0-9a-f]{64}$`)
+	for _, image := range images {
+		if !pinned.MatchString(image) {
+			t.Errorf("not pinned by tag and digest: %s", image)
+		}
+	}
+}
+
+// A job with no limit can hold the runner's only slot for hours.
+func TestEveryJobHasATimeLimit(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join(repoRoot(t), ".forgejo", "workflows", "*.yml"))
+	if err != nil || len(files) < 4 {
+		t.Fatalf("found %d workflows: %v", len(files), err)
+	}
+	for _, file := range files {
+		body, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		jobs := strings.Count(string(body), "\n    runs-on:")
+		limits := strings.Count(string(body), "\n    timeout-minutes:")
+		if jobs == 0 || limits != jobs {
+			t.Errorf("%s: %d jobs and %d time limits", filepath.Base(file), jobs, limits)
+		}
+	}
+}

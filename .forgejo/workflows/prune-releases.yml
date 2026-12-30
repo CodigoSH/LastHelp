@@ -37,6 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     # See ci.yml: the label lands on a 2021 Debian image by default.
     container: node:24-trixie
+    # A step that hangs must not hold the runner's only slot.
+    timeout-minutes: 10
     steps:
       - name: Prune
         env:
