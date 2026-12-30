@@ -1202,7 +1202,7 @@ async function main() {
         if (c.backgroundImage !== "none" || !/rgba\\(0, 0, 0, 0\\)|transparent/.test(c.backgroundColor) || c.borderTopWidth !== "2px" || c.textTransform !== "none")
           fallos.push("button " + b.textContent.trim().slice(0, 20) + ": " + c.backgroundColor + " " + c.borderTopWidth);
       }
-      for (const t of document.querySelectorAll(".admin-main .card-top h3, .admin-main .bento-card .card-head h3")) {
+      for (const t of document.querySelectorAll(".admin-main .card-top h2, .admin-main .bento-card .card-head h2")) {
         n++;
         const c = getComputedStyle(t);
         const cardTop = t.offsetParent.getBoundingClientRect().top;

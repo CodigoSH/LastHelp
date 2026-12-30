@@ -3361,6 +3361,9 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
       .catch(() => null);
     if (words.querySelector("form.rewrite")) return;
     pencil.hidden = true;
+    // The title is a field now: the heading kept aside takes its place.
+    const heading = scope?.querySelector<HTMLElement>("[data-edit-heading]");
+    if (heading) heading.hidden = false;
     words.innerHTML = views.rewriteForm(
       { title: item.title ?? "", body: item.body ?? "" },
       text,
@@ -3380,6 +3383,7 @@ function wireTeamItem(publicID: string, item: ItemDetail, host: TeamItemHost = {
     words.querySelector<HTMLInputElement>("input[name=title]")?.focus();
     words.querySelector("[data-rewrite-cancel]")?.addEventListener("click", () => {
       words.innerHTML = kept;
+      if (heading) heading.hidden = true;
       pencil.hidden = false;
       if (answered) answered.hidden = false;
     });

@@ -5499,7 +5499,8 @@ a.bento-card:hover {
   color: var(--accent-text);
 }
 
-.bento-card h3 {
+.bento-card h3,
+.bento-card .card-head h2 {
   margin: 0;
   font-size: 1.05rem;
   color: var(--text-main);
@@ -6810,7 +6811,8 @@ a.bento-card:hover,
 
 /* The dialog title bar and the card heads pick up the section-title weight
    used on the public side, so a heading is a heading everywhere. */
-.bento-card h3 { letter-spacing: -0.015em; }
+.bento-card h3,
+.bento-card .card-head h2 { letter-spacing: -0.015em; }
 
 /* ---------------------------------------------------- one report, refined */
 
@@ -8847,8 +8849,8 @@ button.project:first-child { border-width: 0; }
 .admin-main .bento-card .card-head > .icon { display: none; }
 
 /* The card's own name: a small label on its top border, in the mono face. */
-.admin-main .bento-card .card-head h3,
-.admin-main .card-top h3 {
+.admin-main .bento-card .card-head h2,
+.admin-main .card-top h2 {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 14px;
@@ -8883,7 +8885,7 @@ button.project:first-child { border-width: 0; }
 /* When the title and its action do not fit side by side — a phone, a long word
    in German — the action drops to a line of its own instead of squeezing the
    title onto three lines or running past the card's edge. */
-.card-top > h3 { flex: 1 1 12rem; }
+.card-top > h2 { flex: 1 1 12rem; }
 .card-top > .button { flex: 0 0 auto; }
 
 .admin-main .bento-card .card-sub {
@@ -9002,7 +9004,7 @@ button.project:first-child { border-width: 0; }
    group reads as one block of settings rather than as more fields. */
 .toggle-rows { margin-block-start: 8px; border-block-start: 1px solid var(--border); }
 .toggle-rows .settings-row:last-child { border-block-end: 0; padding-block-end: 0; }
-.settings-info h4 { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+.settings-info h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; letter-spacing: normal; }
 .settings-info p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); max-inline-size: 56ch; }
 .settings-info .settings-danger { color: var(--danger-text); font-weight: 600; }
 

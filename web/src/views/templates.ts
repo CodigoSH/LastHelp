@@ -1015,7 +1015,7 @@ export function submitted(
     </header>
     ${sent.problem ? `<p class="notice">${icons.info()}<span>${escapeHTML(sent.problem)}</span></p>` : ""}
     <section class="bento-card">
-      <div class="card-head">${icons.copy()}<h3>${escapeHTML(text.t("sent.copy"))}</h3></div>
+      <div class="card-head">${icons.copy()}<h2>${escapeHTML(text.t("sent.copy"))}</h2></div>
       <span class="card-sub">${escapeHTML(text.t("sent.keepLink"))}</span>
       <div class="follow-link">
         <input readonly value="${escapeAttr(sent.link)}" aria-label="${escapeAttr(text.t("sent.copy"))}" />
@@ -1264,7 +1264,7 @@ export function itemView(
   // this is the one place they can find it again without a browser history.
   const yours = item.mine
     ? `<section class="bento-card yours">
-        <div class="card-head">${icons.person()}<h3>${escapeHTML(text.t("item.yours"))}</h3></div>
+        <div class="card-head">${icons.person()}<h2>${escapeHTML(text.t("item.yours"))}</h2></div>
         <span class="card-sub">${escapeHTML(text.t("item.yoursHelp"))}</span>
         <div class="follow-link">
           <input readonly data-follow-link value="" aria-label="${escapeAttr(text.t("sent.copy"))}" />
@@ -1858,7 +1858,7 @@ export function visibilityField(text: Text, isPrivate: boolean): string {
 function toggleRow(name: string, title: string, help: string, on: boolean): string {
   return `<div class="settings-row">
     <div class="settings-info">
-      <h4>${escapeHTML(title)}${help ? infoTip(help) : ""}</h4>
+      <h3>${escapeHTML(title)}${help ? infoTip(help) : ""}</h3>
     </div>
     <label class="toggle">
       <input type="checkbox" role="switch" name="${escapeAttr(name)}"${on ? " checked" : ""}
@@ -3382,7 +3382,7 @@ export function reviewDetail(text: Text, comment?: WaitingComment | null): strin
  */
 function settingsCard(title: string, body: string, opts: { lead?: string; action?: string; tag?: string } = {}): string {
   return `<section class="bento-card settings-card">
-    <div class="card-top"><h3>${escapeHTML(title)}</h3>${opts.action ?? ""}</div>
+    <div class="card-top"><h2>${escapeHTML(title)}</h2>${opts.action ?? ""}</div>
     ${opts.lead ? `<p class="card-sub">${escapeHTML(opts.lead)}</p>` : ""}
     ${body}
   </section>`;
@@ -4475,7 +4475,7 @@ export function organizationScreen(
           text.t("repo.danger"),
           `<div class="settings-row">
           <div class="settings-info">
-            <h4>${escapeHTML(text.t("org.delete"))}</h4>
+            <h3>${escapeHTML(text.t("org.delete"))}</h3>
             <p class="settings-danger">${escapeHTML(text.t("org.deleteHelp"))}</p>
           </div>
           ${actionButton("remove", text.t("action.delete"), `data-delete-org="${escapeAttr(org.slug)}" data-name="${escapeAttr(org.name)}"`, "danger")}
@@ -4652,7 +4652,7 @@ function organizationForge(data: OrganizationPanel, origin: string, text: Text):
     text.t("panel.connection"),
     `<div class="settings-row">
       <div class="settings-info">
-        <h4>${escapeHTML(where)}${infoTip(text.t(connected ? "org.connectedHelp" : "org.notConnectedHelp"))}</h4>
+        <h3>${escapeHTML(where)}${infoTip(text.t(connected ? "org.connectedHelp" : "org.notConnectedHelp"))}</h3>
       </div>
       <span class="mono-tag${connected ? " accent" : ""}" data-connected="${connected}">${escapeHTML(text.t(connected ? "org.connected" : "org.notConnected"))}</span>
     </div>
@@ -4667,7 +4667,7 @@ function organizationForge(data: OrganizationPanel, origin: string, text: Text):
       org.webhook_path
         ? `<div class="settings-row">
             <div class="settings-info">
-              <h4>${escapeHTML(text.t("panel.webhookPath"))}${infoTip(text.t("panel.webhookPathHelp"))}</h4>
+              <h3>${escapeHTML(text.t("panel.webhookPath"))}${infoTip(text.t("panel.webhookPathHelp"))}</h3>
               <code class="fact-value" data-webhook>${escapeHTML(origin + org.webhook_path)}</code>
             </div>
             ${actionButton("copy", text.t("action.copy"), "data-copy-webhook")}
@@ -4767,7 +4767,7 @@ export function repositoryScreen(
           text.t("repo.danger"),
           `<div class="settings-row">
           <div class="settings-info">
-            <h4>${escapeHTML(text.t("repo.delete"))}</h4>
+            <h3>${escapeHTML(text.t("repo.delete"))}</h3>
             <p class="settings-danger">${escapeHTML(text.t("repo.deleteHelp"))}</p>
           </div>
           ${actionButton("remove", text.t("action.delete"), `data-delete-repo="${escapeAttr(repo.slug)}" data-name="${escapeAttr(repo.name)}"`, "danger")}
@@ -5084,7 +5084,7 @@ export function itemTeamView(
 
   // The title is the heading even while its words are a form being changed.
   return `<div class="item-team">
-    <h1 class="visually-hidden">${escapeHTML(item.title)}</h1>
+    <h1 class="visually-hidden" data-edit-heading hidden>${escapeHTML(item.title)}</h1>
     <div class="team-bar">${crumb}${decide}</div>
     ${merged}
     <div class="team-body"><div class="team-cols">
